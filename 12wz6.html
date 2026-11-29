@@ -4,8 +4,9 @@
 <meta charset="UTF-8">
 <!-- 首屏底色：CSS 加载前就铺好暗色，微信浏览器慢解析时不出现纯白屏 -->
 <style>html,body{background:#161310;margin:0}</style>
-<script src="/assets/qh-log.js" data-page="game12" data-ver="2026.11.28.1"></script>
+<!-- qhAct 兜底先定义（零阻塞）；日志脚本 defer 异步加载，避免微信下同步请求卡住首屏白屏 -->
 <script>window.qhAct=window.qhAct||function(){};</script>
+<script defer src="/assets/qh-log.js" data-page="game12" data-ver="2026.11.28.1"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <!--
   ============================================================
