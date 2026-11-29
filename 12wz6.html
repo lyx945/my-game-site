@@ -581,14 +581,14 @@
 #splash.done{opacity:0;visibility:hidden;pointer-events:none}
 #splash .sp-inner{text-align:center;padding:24px;transform:translateY(6px)}
 #splash .sp-brand{font-family:'Fraunces',Georgia,serif;font-size:clamp(2.1rem,9vw,3.4rem);font-weight:500;letter-spacing:.16em;
-  line-height:1.1;opacity:0;transform:translateY(14px);animation:spIn .9s cubic-bezier(.2,.75,.25,1) .15s forwards}
+  line-height:1.1;opacity:0;transform:translateY(14px);animation:spIn 1.6s cubic-bezier(.2,.75,.25,1) .15s forwards}
 #splash .sp-brand span{color:#f6f1e7}
 #splash .sp-brand em{font-style:normal;color:#d8b46c;margin-left:.28em}
 #splash .sp-rule{width:0;height:1px;margin:20px auto 18px;background:linear-gradient(90deg,transparent,#c9a961,transparent);
-  animation:spRule .8s ease .95s forwards}
+  animation:spRule .8s ease 1.8s forwards}
 #splash .sp-by{display:flex;align-items:center;justify-content:center;gap:9px;opacity:0;transform:translateY(10px);
   font-family:'Fraunces',Georgia,serif;font-size:clamp(.8rem,3.4vw,1rem);letter-spacing:.1em;color:#b8ab93;
-  animation:spIn .8s ease 1.25s forwards}
+  animation:spIn .8s ease 2.1s forwards}
 #splash .sp-by b{font-weight:500;color:#e7d7b4}
 /* 官方 WorkBuddy 图标：screen 混合吃掉黑底，只留青绿发光图形；尺寸克制不抢主标题 */
 #splash .sp-wb{width:22px;height:22px;flex:none;object-fit:contain;mix-blend-mode:screen;
@@ -2614,7 +2614,7 @@ function checkOrientation(){ layoutStage(); }
   }
   function finish(){
     if(done)return;done=true;
-    var wait=Math.max(0,2400-(Date.now()-started));  // splash 至少 2.4s
+    var wait=Math.max(0,3400-(Date.now()-started));  // splash 至少 3.4s（LYX STUDIO 动画拉长后顺延）
     setTimeout(function(){
       runCredit();                                  // 先盖住署名遮罩（在 splash 之下）
       sp.classList.add('done');                     // 再淡出 splash，过渡期间不露游戏
