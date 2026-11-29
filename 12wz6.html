@@ -303,6 +303,30 @@
   /* ===== v1.4：设置按钮 / 设置面板 / 人物图鉴 ===== */
   .menu-btn.gray{background:linear-gradient(150deg,#b2bec3,#7f8c8d);}
   .menu-btn.teal{background:linear-gradient(150deg,#00cec9,#0984e3);}
+  .menu-btn.pink{background:linear-gradient(150deg,#ff9a9e,#f3687d);}
+  /* 人物点评区 */
+  .comments-modal{max-height:88vh;overflow-y:auto;}
+  #cm-person-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px;margin:12px 0;}
+  .cm-person{border:2px solid #dfe6e9;border-radius:10px;padding:6px 4px;text-align:center;cursor:pointer;background:#fff;transition:transform .12s}
+  .cm-person:hover{transform:translateY(-2px);border-color:var(--accent)}
+  .cm-person img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block}
+  .cm-person .n{font-size:11px;font-weight:700;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cm-detail-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0;}
+  .cm-stats{font-size:13px;font-weight:700;color:#2c3e50;margin-bottom:8px;}
+  .cm-actions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;}
+  .mini-btn.green{background:#27ae60;}
+  .cm-reason{display:block;width:100%;text-align:left;border:1px solid #dfe6e9;background:#fff;border-radius:9px;
+    padding:10px 12px;margin:6px 0;cursor:pointer;font-size:13px;}
+  .cm-reason:hover{border-color:#f3687d;background:#fff5f6;}
+  .cm-input-row{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0;}
+  .cm-input-row input{flex:1;min-width:110px;border:1px solid #dfe6e9;border-radius:8px;padding:8px 10px;font-size:13px;}
+  .cm-reply{background:#eaf7ee;border:1px solid #b7e2c3;border-radius:9px;padding:10px 12px;margin:8px 0;font-size:13px;color:#1e7a3d;}
+  .cm-list{max-height:260px;overflow-y:auto;margin-top:10px;}
+  .cm-item{border-bottom:1px solid #eef0f2;padding:9px 4px;font-size:13px;line-height:1.6;}
+  .cm-item .meta{font-size:11px;color:#999;}
+  .cm-item .tag{display:inline-block;background:#f3687d;color:#fff;border-radius:5px;padding:1px 6px;font-size:10px;margin-right:5px;}
+  .cm-item .tag.fb{background:#8e44ad;}
+  .cm-item .auto{color:#7a8;font-size:12px;margin-top:3px;}
   /* 画布右上常驻设置小按钮：z-index 高于菜单遮罩(20)，菜单与游戏中都可见可点 */
   #gear-btn{position:absolute;top:206px;right:12px;z-index:46;border:none;border-radius:10px;cursor:pointer;
     background:rgba(20,30,40,.72);color:#fff;font-size:16px;font-weight:700;line-height:1;
@@ -681,6 +705,7 @@
       <button class="menu-btn blue" id="menu-help">📖 游戏说明</button>
       <button class="menu-btn gray" id="menu-settings">⚙️ 游戏设置</button>
       <button class="menu-btn teal" id="menu-album">📖 人物图鉴</button>
+      <button class="menu-btn pink" id="menu-comments">💬 人物点评（匿名）</button>
     </div>
 
     <!-- 说明 -->
@@ -814,6 +839,40 @@
         <div class="qmeta">共 <b id="album-count">21</b> 位 · 点任意卡片看大图，或点合成链任一行直达</div>
         <div id="album-grid"></div>
         <div class="set-actions"><button class="primary" id="album-close">关闭</button></div>
+      </div>
+    </div>
+
+    <!-- v1.9 人物点评：匿名点赞/点踩/评论/肖像反馈 -->
+    <div class="overlay" id="comments-overlay">
+      <div class="modal comments-modal">
+        <h2>💬 人物点评 <span style="font-size:12px;color:#888;font-weight:400">（匿名，所有人均可）</span></h2>
+        <div class="qmeta">点一个人物，给它点赞/点踩/留言，或反馈肖像问题</div>
+        <div id="cm-person-grid"></div>
+        <div id="cm-detail" style="display:none;">
+          <div class="cm-detail-head">
+            <button class="mini-btn gray" id="cm-back">← 返回人物列表</button>
+            <b id="cm-who"></b>
+          </div>
+          <div class="cm-stats" id="cm-stats"></div>
+          <div class="cm-actions">
+            <button class="mini-btn green" id="cm-like">👍 点赞</button>
+            <button class="mini-btn gray" id="cm-dislike">👎 点踩</button>
+            <button class="mini-btn blue" id="cm-feedback-btn">📢 反馈</button>
+          </div>
+          <div class="cm-feedback-panel" id="cm-feedback-panel" style="display:none;">
+            <div class="qmeta" style="margin:8px 0">请选择反馈原因：</div>
+            <button class="cm-reason" data-reason="肖像">不希望使用我的肖像</button>
+            <button class="cm-reason" data-reason="照片">希望使用我的好看的照片</button>
+          </div>
+          <div class="cm-input-row">
+            <input id="cm-nickname" maxlength="12" placeholder="昵称（可不填）">
+            <input id="cm-content" maxlength="300" placeholder="说点什么…（可不填）">
+            <button class="mini-btn orange" id="cm-send">发布</button>
+          </div>
+          <div class="cm-reply" id="cm-reply" style="display:none;"></div>
+          <div class="cm-list" id="cm-list"></div>
+        </div>
+        <div class="set-actions"><button class="primary" id="cm-close">关闭</button></div>
       </div>
     </div>
   </div>
@@ -1450,6 +1509,133 @@ document.addEventListener("keydown", function(e){
 document.getElementById("album-close").addEventListener("click", closeAlbum);
 document.getElementById("menu-album").addEventListener("click", function(){ openAlbum(); });
 document.getElementById("chain-album-btn").addEventListener("click", function(){ openAlbum(); });
+
+/* ================== v1.9 人物点评：匿名云端评论 / 赞踩 / 肖像反馈 ================== */
+const FB_API = "https://znqiksqldqthcnlbrwzi.supabase.co/rest/v1/class12_person_feedback";
+const FB_HEAD = {"apikey":"sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg",
+  "Authorization":"Bearer sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg","Content-Type":"application/json"};
+const FB_NICK_KEY = "class12_fb_nick_v1";
+let cmIdx = -1, cmRecords = [], cmReason = "", cmBusy = false;
+function cmNick(){ try{ return localStorage.getItem(FB_NICK_KEY)||""; }catch(e){ return ""; } }
+function cmRememberNick(n){ try{ localStorage.setItem(FB_NICK_KEY,n); }catch(e){} }
+function escHtml(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function openComments(){
+  const grid=document.getElementById("cm-person-grid");
+  grid.innerHTML="";
+  LEVELS.forEach(function(L,i){
+    const d=document.createElement("div");d.className="cm-person";
+    d.innerHTML='<img src="'+FACES[L.face]+'" alt=""><div class="n">Lv.'+(i+1)+' '+escHtml(L.name)+'</div>';
+    d.onclick=function(){ openCmPerson(i); };
+    grid.appendChild(d);
+  });
+  document.getElementById("cm-detail").style.display="none";
+  grid.style.display="grid";
+  document.getElementById("cm-nickname").value=cmNick();
+  document.getElementById("comments-overlay").classList.add("show");
+  qhAct('comments_open');
+}
+function closeComments(){ document.getElementById("comments-overlay").classList.remove("show"); }
+async function openCmPerson(i){
+  cmIdx=i; cmReason="";
+  const L=LEVELS[i];
+  document.getElementById("cm-who").textContent="Lv."+(i+1)+" "+L.name;
+  document.getElementById("cm-grid-wrap"); // noop
+  document.getElementById("cm-person-grid").style.display="none";
+  const det=document.getElementById("cm-detail"); det.style.display="block";
+  document.getElementById("cm-feedback-panel").style.display="none";
+  document.getElementById("cm-reply").style.display="none";
+  document.getElementById("cm-reply").textContent="";
+  renderCmList();
+  await loadCmRecords();
+}
+async function loadCmRecords(){
+  try{
+    const ctl=new AbortController(); setTimeout(function(){ctl.abort();},6000);
+    const res=await fetch(FB_API+"?person_idx=eq."+cmIdx+"&order=created_at.desc&limit=200",{headers:FB_HEAD,signal:ctl.signal});
+    if(!res.ok)throw new Error("http "+res.status);
+    cmRecords=await res.json();
+  }catch(e){ cmRecords=[]; toast("评论加载失败，稍后再试"); }
+  renderCmList();
+}
+function renderCmList(){
+  const box=document.getElementById("cm-list"); if(!box)return;
+  const likes=cmRecords.filter(function(r){return r.kind==='like';}).length;
+  const dislikes=cmRecords.filter(function(r){return r.kind==='dislike';}).length;
+  const stats=document.getElementById("cm-stats");
+  if(stats)stats.innerHTML="👍 "+likes+" 赞 · 👎 "+dislikes+" 踩 · 💬 "+cmRecords.filter(function(r){return r.kind==='comment'||r.kind==='feedback';}).length+" 条留言";
+  box.innerHTML="";
+  cmRecords.forEach(function(r){
+    const d=document.createElement("div");d.className="cm-item";
+    let html="";
+    if(r.kind==='feedback')html+='<span class="tag fb">反馈</span>';
+    if(r.kind==='comment')html+='<span class="tag">评论</span>';
+    const who=r.nickname?escHtml(r.nickname):"匿名用户";
+    html+='<b>'+who+'</b> <span class="meta">'+escHtml((r.created_at||"").replace("T"," ").slice(5,16))+'</span>';
+    if(r.reason)html+='<div>原因：'+escHtml(r.reason)+'</div>';
+    if(r.content)html+='<div>'+escHtml(r.content)+'</div>';
+    if(r.auto_reply)html+='<div class="auto">↳ '+escHtml(r.auto_reply)+'</div>';
+    d.innerHTML=html;box.appendChild(d);
+  });
+  if(!cmRecords.length)box.innerHTML='<div class="meta">还没有人点评，来当第一个吧～</div>';
+}
+async function cmSubmit(kind){
+  if(cmBusy||cmIdx<0)return;
+  cmBusy=true;
+  const nick=document.getElementById("cm-nickname").value.trim().slice(0,12);
+  cmRememberNick(nick);
+  const typed=document.getElementById("cm-content").value.trim().slice(0,300);
+  let reason="",autoReply="",content="";
+  if(kind==='feedback'){
+    reason=cmReason;
+    if(!reason){ toast("请先选择反馈原因"); cmBusy=false; return; }
+    autoReply = reason==='肖像'
+      ? "管理员已收到消息，以后会删除。你也可以私信他。"
+      : "如果你私信发给管理员你的好看照片，管理员会采用。";
+    content=typed;   // 反馈可附加文字
+  }else if(kind==='comment'){
+    if(!typed){ toast("写点什么再发布吧"); cmBusy=false; return; }
+    content=typed;
+  }
+  const payload={person_idx:cmIdx,kind:kind,nickname:nick,content:content,reason:reason,auto_reply:autoReply};
+  try{
+    const ctl=new AbortController(); setTimeout(function(){ctl.abort();},6000);
+    const res=await fetch(FB_API,{method:"POST",headers:Object.assign({},FB_HEAD,{"Prefer":"return=representation"}),body:JSON.stringify(payload),signal:ctl.signal});
+    if(!res.ok)throw new Error("http "+res.status);
+    qhAct('cm_submit',{kind:kind,idx:cmIdx});
+    if(kind==='feedback'){
+      const rp=document.getElementById("cm-reply");rp.textContent="💬 "+autoReply;rp.style.display="block";
+      document.getElementById("cm-feedback-panel").style.display="none";
+      document.getElementById("cm-content").value="";cmReason="";
+    }
+    if(kind==='comment')document.getElementById("cm-content").value="";
+    toast(kind==='like'?"👍 已点赞":kind==='dislike'?"👎 已点踩":"已发布，谢谢！");
+    await loadCmRecords();
+  }catch(e){ toast("提交失败："+(e&&e.message||"网络异常")); }
+  finally{ cmBusy=false; }
+}
+document.getElementById("menu-comments").addEventListener("click", openComments);
+document.getElementById("cm-close").addEventListener("click", closeComments);
+document.getElementById("cm-back").addEventListener("click", function(){
+  document.getElementById("cm-detail").style.display="none";
+  document.getElementById("cm-person-grid").style.display="grid";
+  cmIdx=-1;
+});
+document.getElementById("cm-like").addEventListener("click", function(){ cmSubmit('like'); });
+document.getElementById("cm-dislike").addEventListener("click", function(){ cmSubmit('dislike'); });
+document.getElementById("cm-send").addEventListener("click", function(){ cmSubmit('comment'); });
+document.getElementById("cm-feedback-btn").addEventListener("click", function(){
+  const p=document.getElementById("cm-feedback-panel");
+  p.style.display=p.style.display==='none'?'block':'none';
+});
+Array.prototype.forEach.call(document.querySelectorAll(".cm-reason"),function(b){
+  b.onclick=function(){
+    cmReason=b.getAttribute("data-reason");
+    document.getElementById("cm-reply").style.display="none";
+    toast("已选原因："+b.textContent+"（可在下方补充文字，然后点发布）");
+  };
+});
+document.getElementById("comments-overlay").addEventListener("click",function(e){if(e.target===this)closeComments();});
 document.getElementById("album-overlay").addEventListener("click", function(e){
   if(e.target === this) closeAlbum();
 });
@@ -1499,15 +1685,10 @@ function updProps(){
   document.getElementById("cnt-bomb").textContent = props.bomb;
   document.getElementById("cnt-super").textContent = props.super;
   document.getElementById("cnt-fast").textContent = props.fast;
-  // 数量为 0 的道具：保留灰色视觉但保持可点，点击时提示「做题可获得」，不弹对话框
-  const playing = state==="playing" && !gameOver;
+  // 道具按钮永不 disabled：灰色仅由 .empty 视觉表达，点击一律有反馈（避免开局时序导致按钮锁死）
   const bBlender=document.getElementById("prop-blender"),bBomb=document.getElementById("prop-bomb"),
         bSuper=document.getElementById("prop-super"),bFast=document.getElementById("prop-fast");
-  bBlender.disabled = !playing || blenderTimer>0;
-  bBomb.disabled = !playing;
-  bSuper.disabled = !playing;
-  // 加速球：未达 2 万分也保持可点，由点击给出专门提示
-  bFast.disabled = !playing;
+  bBlender.disabled=false; bBomb.disabled=false; bSuper.disabled=false; bFast.disabled=false;
   bBlender.classList.toggle("empty", props.blender<=0 || blenderTimer>0);
   bBomb.classList.toggle("empty", props.bomb<=0);
   bSuper.classList.toggle("empty", props.super<=0);
@@ -1755,7 +1936,10 @@ function hintNoProp(){
   toast("📝 做题可以获得道具！连对题目就能领～");
   beep(240,.08,"sine",.08);
 }
+// 统一守卫：菜单/结算等非游戏态给轻提示，游戏态放行
+function propGuard(){ if(state!=="playing" || gameOver){ toast("🚀 先开始游戏，再使用道具哦"); return false; } return true; }
 document.getElementById("prop-blender").addEventListener("click", function(){
+  if(!propGuard()) return;
   if(props.blender<=0){ hintNoProp(); return; }
   if(blenderTimer>0) return;
   props.blender--; blenderTimer = BLENDER_FRAMES; updProps();
@@ -1763,18 +1947,21 @@ document.getElementById("prop-blender").addEventListener("click", function(){
   beep(340,.1,"sawtooth",.15);
 });
 document.getElementById("prop-bomb").addEventListener("click", function(){
+  if(!propGuard()) return;
   if(props.bomb<=0){ hintNoProp(); return; }
   bombArmed = !bombArmed;
   this.classList.toggle("armed", bombArmed);
   toast(bombArmed ? "💣 点击一颗球安放炸弹（只炸比自己小的球，5000分后最多连锁3次）" : "已取消");
 });
 document.getElementById("prop-super").addEventListener("click", function(){
+  if(!propGuard()) return;
   if(props.super<=0){ hintNoProp(); return; }
   superArmed = !superArmed;
   this.classList.toggle("armed", superArmed);
   toast(superArmed ? "⚡ 下一颗将是强化球！" : "已取消");
 });
 document.getElementById("prop-fast").addEventListener("click", function(){
+  if(!propGuard()) return;
   if(props.fast<=0){ hintNoProp(); return; }
   if(score < MS_EXPAND3){ toast("⏩ 加速球需要 2 万分后才可使用"); return; }
   props.fast--; fastBuff = FAST_BUFF_FRAMES; updProps();
