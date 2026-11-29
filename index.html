@@ -2,13 +2,16 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
+<!-- 首屏底色：在 CSS 加载前就铺好暗色，微信浏览器慢加载时不出现纯白屏 -->
+<style>html,body{background:#161310;margin:0}</style>
 <script src="/assets/qh-log.js" data-page="index" data-ver="2026.11.28.1"></script>
 <script>window.qhAct=window.qhAct||function(){};</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>LYX STUDIO — 独立设计工作室</title>
 <meta name="description" content="LYX STUDIO — 专注品牌识别、数字体验与视觉叙事的独立设计工作室。" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23161310'/%3E%3Ctext x='32' y='45' font-family='Georgia,serif' font-size='40' font-style='italic' fill='%23d8b46c' text-anchor='middle'%3EL%3C/text%3E%3C/svg%3E" />
-<script type="module" src="/assets/model-viewer.min.js"></script>
+<!-- 3D 模型库近 1MB，只在打开校徽详情时才需要；改异步加载，绝不阻塞首屏（微信浏览器尤为重要） -->
+<script type="module" src="/assets/model-viewer.min.js" async></script>
 <style>
 /* 字体自托管：不依赖 fonts.googleapis.com（国内直连会被墙，阻塞首屏渲染导致白屏） */
 @font-face{font-family:'Fraunces';font-style:italic;font-weight:300 700;font-display:swap;src:url('/assets/fonts/fraunces-italic.woff2') format('woff2')}
@@ -532,7 +535,7 @@ footer{border-top:1px solid var(--border);padding:2.5rem 0}
       <div class="hero-visual">
         <div class="orbit"><i></i></div>
         <div class="orbit rev"><i></i></div>
-        <img class="hero-orb" src="/assets/lyx-hero-orb.jpg" alt="LYX STUDIO 主视觉 — 鎏金环形雕塑" draggable="false" />
+        <img class="hero-orb" src="/assets/lyx-hero-orb.jpg" alt="LYX STUDIO 主视觉 — 鎏金环形雕塑" draggable="false" fetchpriority="high" decoding="async" />
       </div>
     </div>
     <div class="hero-foot"><div class="container">
