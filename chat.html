@@ -3111,13 +3111,27 @@ $('lobbyInput').addEventListener('paste',e=>{
   if(files&&files.length){e.preventDefault();sendLobbyFiles(Array.from(files));}
 });
 $('lobbyFileInput').addEventListener('change',e=>{
-  const files=e.target.files;e.target.value='';
-  if(files&&files.length)sendLobbyFiles(Array.from(files));
+  // FileList 是活对象：必须先快照再清空 value，否则清空后引用会变空导致漏发
+  const files=Array.from(e.target.files||[]);e.target.value='';
+  if(files.length)sendLobbyFiles(files);
 });
 $('lobbyFolderInput').addEventListener('change',e=>{
-  const files=e.target.files;e.target.value='';
-  if(files&&files.length)sendLobbyFolder(Array.from(files));
+  const files=Array.from(e.target.files||[]);e.target.value='';
+  if(files.length)sendLobbyFolder(files);
 });
+/* 上传并发锁：引用计数，全部完成才解锁，避免多文件并发时按钮状态错乱 */
+const uploadLocks={lobby:0,private:0};
+function lockUpload(scope){
+  uploadLocks[scope]++;
+  if(scope==='lobby'){$('lobbyAttachBtn').disabled=true;$('lobbySendBtn').disabled=true;}
+  else{$('attachBtn').disabled=true;$('sendBtn').disabled=true;}
+}
+function unlockUpload(scope){
+  uploadLocks[scope]=Math.max(0,uploadLocks[scope]-1);
+  if(uploadLocks[scope]>0)return;              // 还有其它上传在进行，保持锁定
+  if(scope==='lobby'){$('lobbyAttachBtn').disabled=!isLoggedIn;$('lobbySendBtn').disabled=false;}
+  else{$('attachBtn').disabled=false;$('sendBtn').disabled=groupView?false:(canSendPrivate?false:true);}
+}
 /* 大厅批量发送 */
 function sendLobbyFiles(files){
   if(!files||!files.length)return;
@@ -3131,12 +3145,18 @@ function sendLobbyFiles(files){
   if(badSize.length)toast('已跳过超限文件：'+badSize.slice(0,2).join('、')+(badSize.length>2?' 等'+badSize.length+'个':''));
   if(!ok.length)return;
   toast(`开始发送 ${ok.length} 个文件…`);
-  ok.forEach(f=>handleLobbyFile(f));
+  // 串行上传：避免并发争抢按钮状态与带宽；引用计数锁全程持有
+  (async()=>{
+    lockUpload('lobby');
+    try{
+      for(const f of ok)await handleLobbyFile(f,false);
+    }finally{unlockUpload('lobby');}
+  })();
 }
 async function sendLobbyFolder(files){
   if(!files||!files.length)return;
   const zipName=guessFolderName(files)||'文件夹';
-  $('lobbyAttachBtn').disabled=true;$('lobbySendBtn').disabled=true;
+  lockUpload('lobby');
   toast('正在打包文件夹…');
   try{
     const {zipSync}=await import('/assets/fflate.browser.js');
@@ -3153,21 +3173,28 @@ async function sendLobbyFolder(files){
     const file=new File([blob],zipName+'.zip',{type:'application/zip'});
     if(file.size>LIMIT_USER){toast(`打包后 ${fmtSize(file.size)}，超过上限 5MB`);return;}
     toast('文件夹已打包 ('+fmtSize(file.size)+')，正在发送…');
-    await handleLobbyFile(file);
+    await handleLobbyFile(file,false); // 锁由本函数持有，避免重复计数
   }catch(err){
     console.error('[lobbyFolder]',err);toast('文件夹打包失败：'+(err.message||'请检查文件夹内容'));
   }finally{
-    $('lobbyAttachBtn').disabled=!isLoggedIn;$('lobbySendBtn').disabled=false;
+    unlockUpload('lobby');
   }
 }
-async function handleLobbyFile(file){
+async function handleLobbyFile(file,ownsLock){
+  if(ownsLock!==false)lockUpload('lobby');
+  try{
+    await _doLobbyFile(file);
+  }finally{
+    if(ownsLock!==false)unlockUpload('lobby');
+  }
+}
+async function _doLobbyFile(file){
   if(!file||!isLoggedIn)return;
   if(isDangerousFile(file.name)){toast('出于安全考虑，不支持上传该类型文件（'+safeExt(file.name)+'）');return;}
   if(file.size>LIMIT_USER){toast('大厅文件不能超过 5MB');return;}
   const now=new Date();
   const ext=safeExt(file.name);
   const path=`lobby/${myId}/${crypto.randomUUID?crypto.randomUUID():now.getTime()+'-'+Math.random().toString(36).slice(2)}${ext}`;
-  $('lobbyAttachBtn').disabled=true;$('lobbySendBtn').disabled=true;
   toast('正在上传 '+file.name+' …');
   try{
     const {error:upErr}=await sb.storage.from(BUCKET).upload(path,file,{
@@ -3186,8 +3213,6 @@ async function handleLobbyFile(file){
     toast('文件已发送到公共大厅');
   }catch(err){
     console.error('[lobbyFile]',err);toast('上传失败：'+err.message);
-  }finally{
-    $('lobbyAttachBtn').disabled=!isLoggedIn;$('lobbySendBtn').disabled=false;
   }
 }
 $('guestNickBtn').onclick=()=>openLoginModal('guest');
@@ -4254,12 +4279,13 @@ $('msgInput').addEventListener('paste',e=>{
   if(files&&files.length){e.preventDefault();sendPrivateFiles(Array.from(files));}
 });
 $('fileInput').addEventListener('change',e=>{
-  const files=e.target.files;e.target.value='';
-  if(files&&files.length)sendPrivateFiles(Array.from(files));
+  // FileList 是活对象：必须先快照再清空 value，否则清空后引用会变空导致漏发
+  const files=Array.from(e.target.files||[]);e.target.value='';
+  if(files.length)sendPrivateFiles(files);
 });
 $('folderInput').addEventListener('change',e=>{
-  const files=e.target.files;e.target.value='';
-  if(files&&files.length)sendPrivateFolder(Array.from(files));
+  const files=Array.from(e.target.files||[]);e.target.value='';
+  if(files.length)sendPrivateFolder(files);
 });
 /* ===== 批量/文件夹发送（私聊/群聊） ===== */
 function sendPrivateFiles(files){
@@ -4276,7 +4302,12 @@ function sendPrivateFiles(files){
   if(badSize.length)toast('已跳过超限文件：'+badSize.slice(0,2).join('、')+(badSize.length>2?' 等'+badSize.length+'个':''));
   if(!ok.length)return;
   toast(`开始发送 ${ok.length} 个文件…`);
-  ok.forEach(f=>handlePrivateFile(f));
+  (async()=>{
+    lockUpload('private');
+    try{
+      for(const f of ok)await handlePrivateFile(f,false);
+    }finally{unlockUpload('private');}
+  })();
 }
 /* 整个文件夹 → 打包成 zip 后作为单个文件发送 */
 async function sendPrivateFolder(files){
@@ -4284,6 +4315,7 @@ async function sendPrivateFolder(files){
   if(!groupView&&(!currentPeer||!canSendPrivate)){toast('游客只读，请先登录账号');return;}
   if(groupView&&!currentGroup){toast('请先打开一个群聊');return;}
   const zipName=guessFolderName(files)||'文件夹';
+  lockUpload('private');
   $('uploadBar').classList.add('show');$('uploadText').textContent='正在打包文件夹…';
   try{
     const {zipSync}=await import('/assets/fflate.browser.js');
@@ -4305,11 +4337,12 @@ async function sendPrivateFolder(files){
     const file=new File([blob],zipName+'.zip',{type:'application/zip'});
     if(file.size>maxFileSize){toast(`打包后 ${fmtSize(file.size)}，超过上限 ${fmtSize(maxFileSize)}`);return;}
     $('uploadText').textContent='打包完成，正在发送 '+file.name+' …';
-    await handlePrivateFile(file);
+    await handlePrivateFile(file,false); // 锁由本函数持有
   }catch(err){
     console.error('[folder]',err);toast('文件夹打包失败：'+(err.message||'请检查文件夹内容'));
   }finally{
     $('uploadBar').classList.remove('show');
+    unlockUpload('private');
   }
 }
 /* 从文件列表猜测文件夹名（取首个文件的 webkitRelativePath 顶层目录） */
@@ -4321,7 +4354,16 @@ function guessFolderName(files){
   return null;
 }
 
-async function handlePrivateFile(file){
+async function handlePrivateFile(file,ownsLock){
+  if(ownsLock!==false)lockUpload('private');
+  try{
+    await _doPrivateFile(file);
+  }finally{
+    $('uploadBar').classList.remove('show');   // 串行队列下每条结束都要收起进度条
+    if(ownsLock!==false)unlockUpload('private');
+  }
+}
+async function _doPrivateFile(file){
   if(!file||!sb)return;
   if(!groupView&&(!currentPeer||!canSendPrivate))return;
   if(groupView&&!currentGroup)return;
@@ -4332,7 +4374,6 @@ async function handlePrivateFile(file){
   const path=`${rid}/${myId}/${crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2)}${ext}`;
   qhAct('file_send',{scope:groupView?'group':'private',size:file.size,type:file.type||'?',ext:ext,count:1});
   $('uploadBar').classList.add('show');$('uploadText').textContent='正在上传 '+file.name+' …';
-  $('attachBtn').disabled=true;$('sendBtn').disabled=true;
   try{
     const {error:upErr}=await sb.storage.from(BUCKET).upload(path,file,{cacheControl:'3600',upsert:false,contentType:file.type||'application/octet-stream'});
     if(upErr)throw new Error(upErr.message);
@@ -4366,7 +4407,6 @@ async function handlePrivateFile(file){
       pushNotify([currentPeer.id],myNick,fHint,'/chat.html?push_peer='+encodeURIComponent(currentPeer.id)+'&name='+encodeURIComponent(currentPeer.name||''));
     }
   }catch(err){qhAct('file_fail',{scope:groupView?'group':'private',size:file.size,msg:(err&&err.message)||''});console.error('[sendFile]',err);toast('上传失败：'+err.message);}
-  finally{$('uploadBar').classList.remove('show');$('attachBtn').disabled=false;$('sendBtn').disabled=groupView?false:(canSendPrivate?false:true);}
 }
 
 /* ===== 文件快捷发送：按当前上下文分发（拖拽 / 全局粘贴共用） ===== */
