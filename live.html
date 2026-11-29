@@ -592,7 +592,7 @@
   var FUNC=SB_URL+'/functions/v1/account-guard';
   /* STUN 常开（拿到公网映射）；TURN 只在对端连不上时才启用。
      直连能通时不走中转，省带宽也更快；走不通才退到中继。
-     这里的 TURN 是公开免费中继，够小规模用；以后换成 Cloudflare TURN 只需替换这一段。 */
+     TURN_SERVERS 目前是公共中继（已不可靠）；将来换成自建 coturn 只需替换这一段。 */
   var STUN_SERVERS=[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun.cloudflare.com:3478']}];
   var TURN_SERVERS=[
     {urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turn:openrelay.metered.ca:443?transport=tcp'],
@@ -600,26 +600,8 @@
   ];
   function iceConfig(){
     var servers=STUN_SERVERS.slice();
-    if(state.relayEnabled){
-      // 优先用服务端签发的 Cloudflare 凭据；没有才退回内置的公共中继
-      var extra=(state.turnServers&&state.turnServers.length)?state.turnServers:TURN_SERVERS;
-      servers=servers.concat(extra);
-    }
+    if(state.relayEnabled)servers=servers.concat(TURN_SERVERS);
     return {iceServers:servers,iceCandidatePoolSize:0,bundlePolicy:'max-bundle'};
-  }
-  async function loadTurnCreds(){
-    try{
-      var r=await fetch(SB_URL+'/functions/v1/turn-credentials',{
-        method:'POST',
-        headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json'},
-        body:'{}'
-      });
-      if(!r.ok)return;
-      var d=await r.json();
-      var list=d&&d.iceServers;
-      if(list&&!Array.isArray(list))list=[list];
-      if(list&&list.length)state.turnServers=list;
-    }catch(e){}
   }
   /* ICE 候选必须等 remoteDescription 设好再 add，否则会报错并被丢弃。
      主播发 offer 后立刻发候选，观众往往先收到候选、后收到 offer，这是黑屏的常见原因之一。 */
@@ -673,7 +655,7 @@
     hostName:'',hostAvatar:'',banBtnShown:false,
     dmSize:16,dmPos:'middle',pipWin:null,pipLayer:null,
     rec:null,recParts:0,recTimer:null,
-    relayEnabled:false,failCount:0,turnServers:null,diagSent:false,
+    relayEnabled:false,failCount:0,diagSent:false,
     quota:null,peerBytes:new Map(),relayPending:0,quotaTimer:null,usageTimer:null,
     diag:{local:{},remote:{},attempts:0}};
 
@@ -1947,7 +1929,7 @@
       '<br>对端候选：'+fmt(d.remote)+
       '<br>重试：'+d.attempts+' 次'+
       '<br>中转：'+(state.relayEnabled?'已启用':'未启用')+
-      '<br>中继服务器：'+(state.turnServers?'已配置':'未配置');
+      '<br>中继来源：内置公共中继（待替换）';
   }
   function diagText(){
     var pc=state.pc;
@@ -2437,7 +2419,6 @@
     },function(){mav.textContent=(myNick||'?').charAt(0).toUpperCase();});
 
     loadDmPrefs();
-    loadTurnCreds();
     show('landing');
     var c=cap(),msgs=[];
     if(!c.secure)msgs.push('<b>当前不是 HTTPS 环境</b>，浏览器会拒绝访问摄像头/麦克风。');
