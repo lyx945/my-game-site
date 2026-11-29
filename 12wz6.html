@@ -598,9 +598,9 @@
 /* ===== 超大创作者署名弹层：splash 结束后单独登场 ===== */
 #creditBurst{position:fixed;inset:0;z-index:9998;background:radial-gradient(ellipse at 50% 50%,#211d15 0%,#14110e 60%,#0b0908 100%);
   display:flex;align-items:center;justify-content:center;opacity:0;visibility:hidden;pointer-events:none;
-  transition:opacity .8s ease,visibility .8s}
+  transition:none}                                  /* 遮罩瞬间盖住，衔接时不露出游戏主界面 */
 #creditBurst.show{opacity:1;visibility:visible}
-#creditBurst.done{opacity:0;visibility:hidden}
+#creditBurst.done{opacity:0;visibility:hidden;transition:opacity .8s ease,visibility .8s}
 #creditBurst .cb-inner{text-align:center;padding:24px;transform:scale(.88);opacity:0;
   transition:transform 1.1s cubic-bezier(.16,1,.3,1),opacity .9s ease}
 #creditBurst.show .cb-inner{transform:scale(1);opacity:1}
@@ -2606,9 +2606,9 @@ function checkOrientation(){ layoutStage(); }
   var started=Date.now(),done=false;
   function runCredit(){
     if(!cb)return;
-    cb.classList.add('show');                       // 超大署名登场
+    cb.classList.add('show');                       // 遮罩瞬间盖住，内部文字动画随后展开
     setTimeout(function(){
-      cb.classList.add('done');                     // 停留 2.4s 后淡出
+      cb.classList.add('done');                     // 停留后淡出
       setTimeout(function(){if(cb.parentNode)cb.parentNode.removeChild(cb);},900);
     },3600);
   }
@@ -2616,11 +2616,9 @@ function checkOrientation(){ layoutStage(); }
     if(done)return;done=true;
     var wait=Math.max(0,2400-(Date.now()-started));  // splash 至少 2.4s
     setTimeout(function(){
-      sp.classList.add('done');
-      setTimeout(function(){
-        if(sp.parentNode)sp.parentNode.removeChild(sp);
-        runCredit();
-      },750);
+      runCredit();                                  // 先盖住署名遮罩（在 splash 之下）
+      sp.classList.add('done');                     // 再淡出 splash，过渡期间不露游戏
+      setTimeout(function(){if(sp.parentNode)sp.parentNode.removeChild(sp);},800);
     },wait);
   }
   if(document.readyState==='complete')finish();
