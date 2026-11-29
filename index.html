@@ -803,17 +803,8 @@ var IMG = {
 };
 /* 详情页轮播：两个自研项目的展示图 */
 var P_BASE = '/assets/';
-/* 第 7 个作品（直播）的占位封面：内联 SVG，正式封面做好后替换 cover 字段即可 */
-var LIVE_COVER='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1200" viewBox="0 0 1600 1200">'+
-  '<rect width="1600" height="1200" fill="#161310"/>'+
-  '<rect x="40" y="40" width="1520" height="1120" fill="none" stroke="#c9a961" stroke-opacity=".28" stroke-width="2"/>'+
-  '<circle cx="800" cy="470" r="96" fill="none" stroke="#c9a961" stroke-opacity=".55" stroke-width="3"/>'+
-  '<circle cx="800" cy="470" r="26" fill="#c9a961" fill-opacity=".75"/>'+
-  '<text x="800" y="700" font-family="Georgia,serif" font-size="96" fill="#c9a961" text-anchor="middle" letter-spacing="14">LIVE</text>'+
-  '<text x="800" y="800" font-family="sans-serif" font-size="34" fill="#a89f8c" text-anchor="middle">直播功能 · 封面占位</text>'+
-  '<text x="800" y="930" font-family="sans-serif" font-size="26" fill="#6f695c" text-anchor="middle">LYX STUDIO</text>'+
-  '</svg>');
+/* 第 7 个作品（直播）的封面与预览图 */
+var LIVE_IMG = [P_BASE+'live-cover.jpg', P_BASE+'live-01.jpg', P_BASE+'live-02.jpg'];
 var CHAT_IMG = [P_BASE+'chat-01.jpg', P_BASE+'chat-02.jpg', P_BASE+'chat-03.jpg'];
 var GAME_IMG = [P_BASE+'game-01.jpg', P_BASE+'game-02.jpg', P_BASE+'game-03.jpg'];
 var XJ_IMG = [P_BASE+'xingjie-01.jpg', P_BASE+'xingjie-02.jpg', P_BASE+'xingjie-03.jpg'];
@@ -848,7 +839,12 @@ var PROJECTS = [
      {src:P_BASE+'crab-print1.jpg',caption:'与拓竹 P2S 合影。看着螃蟹笔托在机器里逐层成型，不禁感叹 3D 打印的神奇'},
      {src:P_BASE+'crab-print2.jpg',caption:'打印完成后与拓竹 P2S 合影留念'}
    ]}},
-  {id:'live',index:'07',title:'直播 · 实时互动',client:'待补充',category:'数字体验',year:'2026',creator:'刘易轩',cover:LIVE_COVER,tags:['实时直播','WebRTC','待完善'],desc:'这里先放占位介绍，等直播功能稳定后再补充完整说明。',role:'待补充',link:'/live.html',gallery:[{src:LIVE_COVER,label:'封面占位'}]}
+  {id:'live',index:'07',title:'直播 · 实时互动',client:'个人项目',category:'数字体验',year:'2026',creator:'刘易轩',cover:LIVE_IMG[0],tags:['实时直播','WebRTC','弹幕互动'],desc:'把直播间从零搭起来：摄像头与屏幕共享自由切换，弹幕像 B 站一样滚动，全屏、画中画和声音都能按自己的习惯调。WebRTC 点对点传流，Supabase 负责信令与账号，从唯一直播号、进场提示到离线重连、主播资料卡与私聊，把一场小规模直播该有的环节都串起来；主播还能录制分段回放，只让真正参与过的人查看。',role:'产品策划 / 全栈开发 / 实时通信调优',link:'https://303329.xyz/live.html',
+   gallery:[
+     {src:LIVE_IMG[0],label:'多端观看 · 同一场直播'},
+     {src:LIVE_IMG[1],label:'弹幕流动 · 实时互动'},
+     {src:LIVE_IMG[2],label:'全屏与画中画 · 自由切换'}
+   ]}
 ];
 var FILTERS = ['全部','数字体验','3D打印'];
 var SERVICES = [
