@@ -275,6 +275,33 @@
   .file-name{font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .file-size{font-size:11px;opacity:.75;margin-top:2px}
   .file-dl{font-size:16px;opacity:.8;flex:0 0 auto}
+  /* 文档卡片：与视频卡片同构，顶部封面 + 底部标题栏 */
+  .doc-card{position:relative;display:block;width:240px;max-width:240px;border-radius:9px;overflow:hidden;cursor:pointer;background:#fff;border:1px solid var(--line);text-decoration:none;color:inherit;transition:transform .15s,box-shadow .15s}
+  .doc-card:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(0,0,0,.15)}
+  .doc-cover{position:relative;height:150px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:linear-gradient(135deg,#f4f5f8,#e6e8ee)}
+  .doc-cover iframe{position:absolute;left:-25%;top:-25%;width:150%;height:150%;border:0;pointer-events:none;transform-origin:top left;opacity:.92}
+  .doc-cover .doc-fallback{display:flex;flex-direction:column;align-items:center;gap:8px;color:#8a8f9c;font-size:12px}
+  .doc-cover .doc-badge{position:absolute;left:9px;top:9px;padding:3px 8px;border-radius:6px;color:#fff;font-size:10px;font-weight:700;letter-spacing:.5px;background:rgba(0,0,0,.55)}
+  .doc-cover .doc-open{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.18);opacity:0;transition:opacity .15s}
+  .doc-card:hover .doc-open{opacity:1}
+  .doc-cover .doc-open::after{content:'🔍';width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.62);color:#fff;font-size:18px;display:flex;align-items:center;justify-content:center}
+  .doc-info{display:flex;align-items:center;gap:9px;padding:9px 10px;background:var(--panel-2,#fafafa)}
+  .doc-info .di-ic{font-size:21px;flex:0 0 auto}
+  .doc-info .di-tx{min-width:0;flex:1}
+  .doc-info .di-nm{font-weight:600;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .doc-info .di-sz{font-size:10px;opacity:.7;margin-top:1px}
+  .doc-info .di-dl{font-size:15px;opacity:.85;flex:0 0 auto;padding:2px 4px;border-radius:6px;cursor:pointer}
+  .doc-info .di-dl:hover{background:rgba(128,128,128,.18)}
+  /* 文档原位预览弹层 */
+  .doc-viewer{position:fixed;inset:0;z-index:165;background:rgba(8,10,16,.96);display:none;flex-direction:column;backdrop-filter:blur(4px)}
+  .doc-viewer.show{display:flex}
+  .dv-stage{flex:1;display:flex;align-items:center;justify-content:center;padding:14px;min-height:0;overflow:auto}
+  .dv-stage iframe{width:100%;height:100%;border:0;border-radius:8px;background:#fff}
+  .dv-stage audio{width:min(680px,92vw)}
+  .dv-stage .dv-fallback{color:#d8d8e0;text-align:center;max-width:520px;line-height:1.9}
+  .dv-stage .dv-fallback h3{font-size:26px;margin-bottom:10px}
+  .dv-stage .dv-fallback p{font-size:14px;opacity:.85}
+  .dv-stage .dv-fallback button{margin-top:16px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);color:#fff;border-radius:10px;padding:9px 16px;font-size:13px;font-weight:600;cursor:pointer}
 
   .composer{flex:0 0 auto;padding:10px;border-top:1px solid var(--line);display:flex;gap:7px;align-items:flex-end;background:#fff;position:relative}
   .icon-btn{width:40px;height:40px;flex:0 0 auto;border:1px solid var(--line);background:var(--panel-2);border-radius:11px;font-size:18px;display:grid;place-items:center}
@@ -722,6 +749,17 @@
     <button id="vvSpeed">1.0×</button>
     <button id="vvForward">🔁 转发</button>
     <button id="vvDownload">⬇️ 下载</button>
+  </div>
+</div>
+
+<!-- 文档原位预览弹层 -->
+<div class="doc-viewer" id="docViewer">
+  <div class="iv-top"><span class="iv-name" id="dvName">文档</span><button id="dvClose" title="关闭">✕</button></div>
+  <div class="dv-stage" id="dvStage"></div>
+  <div class="vv-bar">
+    <button id="dvForward">🔁 转发</button>
+    <button id="dvDownload">⬇️ 下载</button>
+    <button id="dvNewTab">↗️ 新窗口打开</button>
   </div>
 </div>
 
@@ -1267,6 +1305,53 @@ function grabVideoFrame(url){
     v.addEventListener('error',()=>{clear();finish(null);},{once:true});
   });
 }
+/* ===== 文档卡片：PDF / Word / Excel / PPT / 音频 / 压缩包，视频同款卡片 + 原位预览 ===== */
+const DOC_KINDS=[
+  {re:/\.pdf$/i, mime:/pdf/,          kind:'pdf',   label:'PDF',     color:'#d9483b', icon:'📕'},
+  {re:/\.docx?$/i, mime:/word|officedocument\.wordprocessing/, kind:'word', label:'WORD', color:'#2b5797', icon:'📘'},
+  {re:/\.(xlsx?|csv)$/i, mime:/sheet|officedocument\.spreadsheet/, kind:'excel', label:'EXCEL', color:'#1e7145', icon:'📗'},
+  {re:/\.pptx?$/i, mime:/presentation|officedocument\.presentation/, kind:'ppt', label:'PPT', color:'#b94a2b', icon:'📙'},
+  {re:/\.(mp3|wav|m4a|aac|ogg|flac)$/i, mime:/^audio\//, kind:'audio', label:'AUDIO', color:'#7b4fc7', icon:'🎵'},
+  {re:/\.(zip|rar|7z|tar|gz)$/i, mime:/zip|rar|compressed/, kind:'archive', label:'ZIP', color:'#8a6d3b', icon:'🗜️'},
+  {re:/\.(txt|md|json|log)$/i, mime:/^text\//, kind:'text', label:'TEXT', color:'#4a6572', icon:'📄'}
+];
+function detectDocKind(m){
+  const name=m.file_name||'', mime=m.file_mime||'';
+  return DOC_KINDS.find(k=>k.re.test(name)||(k.mime&&k.mime.test(mime))) || {kind:'other',label:'FILE',color:'#5b6472',icon:'📎'};
+}
+function docCoverInner(m,k){
+  if(k.kind==='pdf'&&m.file_url){
+    // iframe 抓第一页当缩略图（只用于静态预览，不响应点击）
+    const f=document.createElement('iframe');
+    f.src=m.file_url+'#view=FitH&toolbar=0&navpanes=0&scrollbar=0';
+    f.setAttribute('scrolling','no');f.tabIndex=-1;f.setAttribute('aria-hidden','true');
+    return f;
+  }
+  const box=document.createElement('div');box.className='doc-fallback';
+  box.innerHTML='<div style="font-size:52px;line-height:1">'+k.icon+'</div><div>'+k.label+' 文档</div>';
+  return box;
+}
+function buildDocCard(m){
+  const k=detectDocKind(m);
+  const card=document.createElement('div');card.className='doc-card';card.title='点击预览：'+(m.file_name||'文档');
+  const cover=document.createElement('div');cover.className='doc-cover';
+  cover.appendChild(docCoverInner(m,k));
+  const badge=document.createElement('div');badge.className='doc-badge';badge.style.background=k.color;badge.textContent=k.label;cover.appendChild(badge);
+  const open=document.createElement('div');open.className='doc-open';cover.appendChild(open);
+  card.appendChild(cover);
+  const info=document.createElement('div');info.className='doc-info';
+  const ic=document.createElement('div');ic.className='di-ic';ic.textContent=k.icon;
+  const tx=document.createElement('div');tx.className='di-tx';
+  const nm=document.createElement('div');nm.className='di-nm';nm.textContent=m.file_name||'文件';
+  const sz=document.createElement('div');sz.className='di-sz';sz.textContent=fmtSize(m.file_size);
+  tx.append(nm,sz);
+  const dl=document.createElement('div');dl.className='di-dl';dl.textContent='↧';dl.title='下载';
+  dl.onclick=e=>{e.stopPropagation();downloadDoc(m);};
+  info.append(ic,tx,dl);card.appendChild(info);
+  card.onclick=()=>openDocViewer(m);
+  return card;
+}
+
 function buildFileNode(m){
   if(isImageMsg(m)){
     const img=document.createElement('img');img.className='img-thumb';img.src=m.file_url;img.alt=m.file_name||'图片';
@@ -1306,13 +1391,7 @@ function buildFileNode(m){
     wrap.onclick=()=>openVideoViewer(m);
     return wrap;
   }
-  const a=document.createElement('a');a.className='file-card';a.href=m.file_url;a.target='_blank';a.rel='noopener';a.download=m.file_name||'file';
-  const ic=document.createElement('div');ic.className='file-icon';ic.textContent=fileIcon(m.file_mime,m.file_name);
-  const meta=document.createElement('div');meta.className='file-meta';
-  const nm=document.createElement('div');nm.className='file-name';nm.textContent=m.file_name||'文件';
-  const sz=document.createElement('div');sz.className='file-size';sz.textContent=fmtSize(m.file_size);
-  meta.append(nm,sz);const dl=document.createElement('div');dl.className='file-dl';dl.textContent='↧';
-  a.append(ic,meta,dl);return a;
+  return buildDocCard(m);
 }
 
 /* ===== 语音消息 / 消息引用 / 撤回 ===== */
@@ -2248,6 +2327,60 @@ $('vvForward').onclick=()=>{
   if(!vvMsg)return;
   ivState={url:vvMsg.file_url,name:vvMsg.file_name||'视频',msg:vvMsg,scale:1,rotate:0,x:0,y:0,drag:null};
   closeVideoViewer();
+  openForwardModal(null);
+};
+
+/* ===== 文档原位预览：PDF 浏览器内嵌 / Office 在线预览 / 音频播放器 / 其他降级 ===== */
+let dvMsg=null;
+function downloadDoc(m){
+  if(!m||!m.file_url)return;
+  const a=document.createElement('a');a.href=m.file_url;a.download=m.file_name||'file';a.target='_blank';a.rel='noopener';
+  document.body.appendChild(a);a.click();a.remove();
+  qhAct('doc_download',{name:(m.file_name||'').slice(0,80)});
+}
+function openDocViewer(m){
+  if(!m||!m.file_url)return;
+  dvMsg=m;
+  const k=detectDocKind(m),stage=$('dvStage');
+  $('dvName').textContent=m.file_name||'文档';
+  stage.innerHTML='';
+  qhAct('doc_open',{kind:k.kind,name:(m.file_name||'').slice(0,80)});
+  if(k.kind==='audio'){
+    const au=document.createElement('audio');
+    au.src=m.file_url;au.controls=true;au.preload='metadata';
+    stage.appendChild(au);
+  }else if(k.kind==='pdf'){
+    const f=document.createElement('iframe');
+    f.src=m.file_url;f.title=m.file_name||'PDF 预览';
+    stage.appendChild(f);
+  }else if(k.kind==='word'||k.kind==='excel'||k.kind==='ppt'){
+    const f=document.createElement('iframe');
+    f.src='https://view.officeapps.live.com/op/embed.aspx?src='+encodeURIComponent(m.file_url);
+    f.title=m.file_name||'在线预览';
+    stage.appendChild(f);
+  }else{
+    const box=document.createElement('div');box.className='dv-fallback';
+    box.innerHTML='<div style="font-size:64px">'+k.icon+'</div><h3>'+esc(m.file_name||'文档')+'</h3>'+
+      '<p>'+fmtSize(m.file_size)+' · 这类格式暂不支持在页面内预览<br>可下载到本地打开，或在新窗口中尝试浏览器预览。</p>';
+    const b=document.createElement('button');b.textContent='⬇️ 下载文件';b.onclick=()=>downloadDoc(m);
+    box.appendChild(b);stage.appendChild(box);
+  }
+  $('docViewer').classList.add('show');
+}
+function closeDocViewer(){
+  $('docViewer').classList.remove('show');
+  $('dvStage').innerHTML='';   // 停掉 iframe/audio，释放资源
+  dvMsg=null;
+}
+$('dvClose').onclick=closeDocViewer;
+$('docViewer').addEventListener('click',e=>{if(e.target===$('docViewer')||e.target===$('dvStage'))closeDocViewer();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('docViewer').classList.contains('show'))closeDocViewer();});
+$('dvDownload').onclick=()=>{if(dvMsg)downloadDoc(dvMsg);};
+$('dvNewTab').onclick=()=>{if(dvMsg){window.open(dvMsg.file_url,'_blank','noopener');qhAct('doc_newtab',{name:(dvMsg.file_name||'').slice(0,80)});}};
+$('dvForward').onclick=()=>{
+  if(!dvMsg)return;
+  ivState={url:dvMsg.file_url,name:dvMsg.file_name||'文件',msg:dvMsg,scale:1,rotate:0,x:0,y:0,drag:null};
+  closeDocViewer();
   openForwardModal(null);
 };
 
