@@ -349,6 +349,10 @@
   .bgm-item .bgm-f{font-size:10px;color:#999;font-family:monospace;}
   .bgm-item .bgm-s{flex:none;font-size:10px;padding:2px 6px;border-radius:8px;background:#eee;color:#777;font-weight:700;}
   .bgm-item.active .bgm-s{background:var(--accent);color:#fff;}
+  /* 12班特色歌曲：低调分区，与常规曲目同款样式，仅弱化标题与分隔 */
+  .bgm-class-sec{margin-top:9px;padding-top:7px;border-top-color:#edf0f2;}
+  .bgm-class-sec h4{font-size:12.5px;color:#7f8c8d;font-weight:600;opacity:.9;}
+  .bgm-class-sec .bgm-item{padding:6px 9px;font-size:12.5px;}
   /* BGM 进度条：只占一行，跟随曲目状态出现 */
   .bgm-progress{display:flex;align-items:center;gap:7px;margin:8px 2px 0;height:14px}
   .bgm-progress[hidden]{display:none}
@@ -701,6 +705,15 @@
             <span class="bp-time" id="bp-dur">0:00</span>
           </div>
         </div>
+        <div class="set-sec bgm-class-sec">
+          <h4>🎵 12班特色歌曲</h4>
+          <div class="bgm-list" id="class-bgm-list"></div>
+          <div class="bgm-progress" id="class-bgm-progress" hidden>
+            <span class="bp-time" id="cbp-cur">0:00</span>
+            <input type="range" id="cbp-range" min="0" max="1" step="0.1" value="0" aria-label="12班特色歌曲播放进度" />
+            <span class="bp-time" id="cbp-dur">0:00</span>
+          </div>
+        </div>
         <div class="set-sec">
           <h4>⚽ 物理手感</h4>
           <div class="set-row">
@@ -993,12 +1006,18 @@ function beep(freq, dur, type, vol){
    统一持久化到 localStorage(bioSettings)。                                   */
 const BGM_MUTE_KEY = "bioBgmMuted";
 const SETTINGS_KEY = "bioSettings";
+/* group: 'std' 常规曲目 / 'class' 12班特色歌曲（设置面板分区显示） */
 const BGM_TRACKS = [
-  {name:"BGM1 · 樱花树下的约定", title:"BGM1 · 《樱花树下的约定》",       file:"bgm.mp3",  ready:true},
-  {name:"BGM2 · 一路生花",       title:"BGM2 · 温奕心《一路生花》",       file:"bgm2.mp3", ready:true},
-  {name:"BGM3 · 玫瑰少年",       title:"BGM3 · Strictlyviolin荀博、王朝《玫瑰少年》", file:"bgm3.mp3", ready:true},
-  {name:"BGM4 · 繁华的寂静",     title:"BGM4 · 文武贝《繁华的寂静》",       file:"bgm4.mp3", ready:true},
-  {name:"BGM5 · 葬花",           title:"BGM5 · 《葬花》",                    file:"bgm5.mp3", ready:true}
+  {name:"BGM1 · 樱花树下的约定", title:"BGM1 · 《樱花树下的约定》",       file:"bgm.mp3",  ready:true, group:"std"},
+  {name:"BGM2 · 一路生花",       title:"BGM2 · 温奕心《一路生花》",       file:"bgm2.mp3", ready:true, group:"std"},
+  {name:"BGM3 · 玫瑰少年",       title:"BGM3 · Strictlyviolin荀博、王朝《玫瑰少年》", file:"bgm3.mp3", ready:true, group:"std"},
+  {name:"BGM4 · 繁华的寂静",     title:"BGM4 · 文武贝《繁华的寂静》",       file:"bgm4.mp3", ready:true, group:"std"},
+  {name:"BGM5 · 葬花",           title:"BGM5 · 《葬花》",                    file:"bgm5.mp3", ready:true, group:"std"},
+  {name:"特色1 · 孤独患者",      title:"12班特色 · 陈奕迅《孤独患者》",      file:"class-bgm1.mp3", ready:true, group:"class"},
+  {name:"特色2 · 计划生育好",    title:"12班特色 · 《计划生育好》",         file:"class-bgm2.mp3", ready:true, group:"class"},
+  {name:"特色3 · 五十五天在北京",title:"12班特色 · 《五十五天在北京》",     file:"class-bgm3.mp3", ready:true, group:"class"},
+  {name:"特色4 · 雨爱（司凤版）",title:"12班特色 · 《雨爱》司凤版",         file:"class-bgm4.mp3", ready:true, group:"class"},
+  {name:"特色5 · 苦行东南山",    title:"12班特色 · 《苦行东南山》",         file:"class-bgm5.mp3", ready:true, group:"class"}
 ];
 const DEFAULT_SETTINGS = {bgm:0, bounce:1, gravity:1.15};
 const bgmAudio = document.getElementById("bgm-audio");
@@ -1049,8 +1068,10 @@ function syncBgmBtn(){
 }
 function syncBgmList(){
   const box = document.getElementById("bgm-list");
+  const classBox = document.getElementById("class-bgm-list");
   if(!box) return;
   box.innerHTML = "";
+  if(classBox) classBox.innerHTML = "";
   BGM_TRACKS.forEach(function(t, i){
     const btn = document.createElement("button");
     btn.type = "button";
@@ -1064,7 +1085,9 @@ function syncBgmList(){
       '<span class="bgm-f">' + t.file + '</span>' +
       '<span class="bgm-s">' + st + '</span>';
     btn.addEventListener("click", function(){ selectBgm(i); });
-    box.appendChild(btn);
+    // 按 group 分到对应列表；未标记的按旧曲目（前 5 首）归入常规列表
+    const target = (t.group === "class" && classBox) ? classBox : box;
+    target.appendChild(btn);
   });
   /* v1.8：设置面板「正在播放」当前曲目行（矮屏横屏随 .set-hint 一起隐藏） */
   const now = document.getElementById("bgm-now");
@@ -1074,55 +1097,72 @@ function syncBgmList(){
       (bgmMuted ? "（已静音）" : "");
   }
 }
-/* ---- BGM 进度条：曲目可播时出现，拖动松手后按秒精确跳转 ---- */
-var bpBox = document.getElementById("bgm-progress"),
-    bpRange = document.getElementById("bp-range"),
-    bpCur = document.getElementById("bp-cur"),
-    bpDur = document.getElementById("bp-dur");
-var bpSeeking = false, bpDurVal = 0;
+/* ---- BGM 进度条：两组同款（常规 / 12班特色），当前曲目所在组显示，拖动松手按秒跳转 ---- */
+var bpSets = {
+  std:   {box:document.getElementById("bgm-progress"),      range:document.getElementById("bp-range"),  cur:document.getElementById("bp-cur"),  dur:document.getElementById("bp-dur")},
+  class: {box:document.getElementById("class-bgm-progress"), range:document.getElementById("cbp-range"), cur:document.getElementById("cbp-cur"),  dur:document.getElementById("cbp-dur")}
+};
 function bpFmt(s){
   if(!isFinite(s) || s < 0) s = 0;
   s = Math.floor(s);
   return Math.floor(s/60) + ":" + String(s%60).padStart(2,"0");
 }
-function bpShow(){ if(bpBox) bpBox.hidden = false; }
-function bpHide(){ if(bpBox) bpBox.hidden = true; }
+function bpActiveSet(){
+  var t = BGM_TRACKS[bgmIndex];
+  return bpSets[t && t.group === "class" ? "class" : "std"];
+}
+function bpShow(){
+  var activeKey = (BGM_TRACKS[bgmIndex] && BGM_TRACKS[bgmIndex].group === "class") ? "class" : "std";
+  Object.keys(bpSets).forEach(function(k){
+    if(bpSets[k].box) bpSets[k].box.hidden = (k !== activeKey);
+  });
+}
+// bpHide()：切歌时两组都收起，等新曲可播再显示
+function bpHide(){ Object.keys(bpSets).forEach(function(k){ if(bpSets[k].box) bpSets[k].box.hidden = true; }); }
 function bpReset(){
-  bpSeeking = false; bpDurVal = 0;
-  bpRange.max = 1; bpRange.value = 0; bpRange.disabled = true;
-  bpRange.style.setProperty("--bp","0%");
-  bpCur.textContent = "0:00"; bpDur.textContent = "0:00";
+  Object.keys(bpSets).forEach(function(k){
+    var s = bpSets[k]; if(!s.range) return;
+    s._seeking = false; s._dur = 0;
+    s.range.max = 1; s.range.value = 0; s.range.disabled = true;
+    s.range.style.setProperty("--bp","0%");
+    if(s.cur) s.cur.textContent = "0:00";
+    if(s.dur) s.dur.textContent = "0:00";
+  });
   bpHide();
 }
 function bpRefresh(){
-  if(bpBox.hidden || !bpRange) return;
+  var s = bpActiveSet();
+  if(!s || !s.box || s.box.hidden || !s.range) return;
   var d = bgmAudio.duration;
-  if(isFinite(d) && d > 0){ bpDurVal = d; bpRange.max = d.toFixed(2); bpRange.disabled = false; }
-  else{ bpRange.disabled = true; }
-  if(!bpSeeking){
+  if(isFinite(d) && d > 0){ s._dur = d; s.range.max = d.toFixed(2); s.range.disabled = false; }
+  else{ s.range.disabled = true; }
+  if(!s._seeking){
     var c = bgmAudio.currentTime || 0;
-    bpRange.value = Math.min(c, parseFloat(bpRange.max) || 0);
-    bpCur.textContent = bpFmt(c);
+    s.range.value = Math.min(c, parseFloat(s.range.max) || 0);
+    if(s.cur) s.cur.textContent = bpFmt(c);
   }
-  bpDur.textContent = bpFmt(bpDurVal);
-  var pct = bpDurVal > 0 ? (parseFloat(bpRange.value) / bpDurVal * 100) : 0;
-  bpRange.style.setProperty("--bp", Math.max(0, Math.min(100, pct)).toFixed(2) + "%");
+  if(s.dur) s.dur.textContent = bpFmt(s._dur || 0);
+  var pct = s._dur > 0 ? (parseFloat(s.range.value) / s._dur * 100) : 0;
+  s.range.style.setProperty("--bp", Math.max(0, Math.min(100, pct)).toFixed(2) + "%");
 }
-bpRange.addEventListener("input", function(){
-  bpSeeking = true;
-  var v = parseFloat(bpRange.value);
-  bpCur.textContent = bpFmt(v);
-  bpRange.style.setProperty("--bp",(bpDurVal > 0 ? v/bpDurVal*100 : 0).toFixed(2)+"%");
+Object.keys(bpSets).forEach(function(k){
+  var s = bpSets[k]; if(!s.range) return;
+  s.range.addEventListener("input", function(){
+    s._seeking = true;
+    var v = parseFloat(s.range.value);
+    if(s.cur) s.cur.textContent = bpFmt(v);
+    s.range.style.setProperty("--bp",((s._dur||0) > 0 ? v/s._dur*100 : 0).toFixed(2)+"%");
+  });
+  function bpCommit(){
+    if(!s._seeking) return;
+    s._seeking = false;
+    try{ bgmAudio.currentTime = parseFloat(s.range.value); }catch(e){}
+    bpRefresh();
+  }
+  s.range.addEventListener("change", bpCommit);
+  s.range.addEventListener("pointerup", bpCommit);
+  s.range.addEventListener("pointercancel", bpCommit);
 });
-function bpCommit(){
-  if(!bpSeeking) return;
-  bpSeeking = false;
-  try{ bgmAudio.currentTime = parseFloat(bpRange.value); }catch(e){}
-  bpRefresh();
-}
-bpRange.addEventListener("change", bpCommit);
-bpRange.addEventListener("pointerup", bpCommit);
-bpRange.addEventListener("pointercancel", bpCommit);
 /* 读到时长即认为资源有效：比 canplay 更早、且在部分浏览器/无头环境下也能显示 */
 bgmAudio.addEventListener("loadedmetadata", function(){ bpShow(); bpRefresh(); });
 bgmAudio.addEventListener("durationchange", function(){ bpShow(); bpRefresh(); });
@@ -1158,6 +1198,7 @@ function bgmApplySrc(idx, autoplay){
   if(trackState[idx] === "missing") trackState[idx] = "unknown";
   syncBgmList();
   syncBgmBtn();                     /* v1.8：切歌后同步刷新 HUD 音乐按钮的当前曲目 */
+  syncMediaSession();               /* 切歌同步系统媒体中心曲名 */
   if(autoplay && !bgmMuted) bgmPlay();
 }
 function selectBgm(i){
@@ -1194,10 +1235,37 @@ document.getElementById("bgm-btn").addEventListener("click", function(){
   else if(bgmStarted){ bgmPlay(); }
   syncBgmBtn(); syncBgmList();
 });
+/* 页面最小化 / 切到后台：音乐继续播放，不主动 pause。
+   浏览器对正在播放音频的标签页不会深度节流，因此后台可持续出声。
+   仅在回到前台时做一次兜底恢复（若因系统策略被挂起）。 */
 document.addEventListener("visibilitychange", function(){
-  if(document.hidden){ try{ bgmAudio.pause(); }catch(e){} }
-  else if(bgmStarted && !bgmMuted && !bgmFailed){ bgmPlay(); }
+  if(!document.hidden && bgmStarted && !bgmMuted && !bgmFailed && bgmAudio.paused){
+    bgmPlay();
+  }
 });
+/* Media Session：系统媒体中心 / 锁屏可显示曲名并控制，也降低后台被掐断的概率 */
+function syncMediaSession(){
+  try{
+    if(!("mediaSession" in navigator)) return;
+    var t = BGM_TRACKS[bgmIndex];
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: (t && (t.title || t.name)) || "12班我最溜 · 背景音乐",
+      artist: "LYX STUDIO",
+      album: "合成大西瓜 BGM"
+    });
+    navigator.mediaSession.playbackState = (bgmMuted || bgmAudio.paused) ? "paused" : "playing";
+  }catch(e){}
+}
+try{
+  if("mediaSession" in navigator){
+    navigator.mediaSession.setActionHandler("play", function(){ bgmMuted=false; bgmAudio.muted=false; bgmStarted=true; syncBgmBtn(); syncBgmList(); bgmPlay(); syncMediaSession(); });
+    navigator.mediaSession.setActionHandler("pause", function(){ try{ bgmAudio.pause(); }catch(e){} syncMediaSession(); });
+    navigator.mediaSession.setActionHandler("nexttrack", function(){ selectBgm((bgmIndex+1)%BGM_TRACKS.length); });
+    navigator.mediaSession.setActionHandler("previoustrack", function(){ selectBgm((bgmIndex-1+BGM_TRACKS.length)%BGM_TRACKS.length); });
+  }
+}catch(e){}
+bgmAudio.addEventListener("play", syncMediaSession);
+bgmAudio.addEventListener("pause", syncMediaSession);
 
 /* ---- 设置面板 ---- */
 function syncPhysicsUI(){
