@@ -571,15 +571,12 @@
     <div class="sp-brand"><span>LYX</span><em>STUDIO</em></div>
     <div class="sp-rule"></div>
     <div class="sp-by">
-      <svg class="sp-wb" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-        <defs><linearGradient id="spg" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
-          <stop stop-color="#f3e2b3"/><stop offset="1" stop-color="#b98f45"/>
-        </linearGradient></defs>
-        <path d="M16 2.6 27.6 9v14L16 29.4 4.4 23V9L16 2.6Z" stroke="url(#spg)" stroke-width="1.5" stroke-linejoin="round"/>
-        <path d="M16 8.4 22.8 12.4v7.2L16 23.6l-6.8-4v-7.2L16 8.4Z" stroke="url(#spg)" stroke-width="1.1" stroke-linejoin="round" opacity=".75"/>
-        <circle cx="16" cy="16" r="2.2" fill="url(#spg)"/>
-      </svg>
+      <img class="sp-wb" src="/assets/workbuddy-logo.png" alt="" aria-hidden="true" />
       <span>made by <b>work buddy</b></span>
+    </div>
+    <div class="sp-credit">
+      <div class="sp-credit-rule"></div>
+      <div class="sp-credit-line">创作者：<em>苏泊睿</em><i></i><em>刘易轩</em></div>
     </div>
   </div>
 </div>
@@ -596,16 +593,30 @@
 #splash .sp-brand em{font-style:normal;color:#d8b46c;margin-left:.28em}
 #splash .sp-rule{width:0;height:1px;margin:20px auto 18px;background:linear-gradient(90deg,transparent,#c9a961,transparent);
   animation:spRule .8s ease .95s forwards}
-#splash .sp-by{display:flex;align-items:center;justify-content:center;gap:10px;opacity:0;transform:translateY(10px);
+#splash .sp-by{display:flex;align-items:center;justify-content:center;gap:9px;opacity:0;transform:translateY(10px);
   font-family:'Fraunces',Georgia,serif;font-size:clamp(.8rem,3.4vw,1rem);letter-spacing:.1em;color:#b8ab93;
   animation:spIn .8s ease 1.25s forwards}
 #splash .sp-by b{font-weight:500;color:#e7d7b4}
-#splash .sp-wb{width:24px;height:24px;flex:none;filter:drop-shadow(0 0 6px rgba(201,169,97,.35))}
+/* 官方 WorkBuddy 图标：screen 混合吃掉黑底，只留青绿发光图形；尺寸克制不抢主标题 */
+#splash .sp-wb{width:22px;height:22px;flex:none;object-fit:contain;mix-blend-mode:screen;
+  filter:drop-shadow(0 1px 3px rgba(0,0,0,.5))}
+/* 第二段动画：创作者署名（独立于第一段，延迟登场） */
+#splash .sp-credit{margin-top:30px;opacity:0;transform:translateY(12px);
+  animation:spIn .85s cubic-bezier(.2,.75,.25,1) 2.5s forwards}
+#splash .sp-credit-rule{width:0;height:1px;margin:0 auto 16px;background:linear-gradient(90deg,transparent,rgba(201,169,97,.7),transparent);
+  animation:spRule .7s ease 2.35s forwards}
+#splash .sp-credit-line{display:flex;align-items:center;justify-content:center;gap:.5em;
+  font-family:'Fraunces','Songti SC','STSong',Georgia,serif;
+  font-size:clamp(.92rem,4vw,1.2rem);letter-spacing:.18em;color:#c9a961;font-weight:500;
+  text-shadow:0 1px 12px rgba(201,169,97,.18)}
+#splash .sp-credit-line em{font-style:normal;color:#f3e8d2;font-weight:500}
+#splash .sp-credit-line i{display:inline-block;width:5px;height:5px;border-radius:50%;background:#c9a961;
+  opacity:.65;transform:translateY(-1px)}
 @keyframes spIn{to{opacity:1;transform:translateY(0)}}
 @keyframes spRule{to{width:min(240px,60vw)}}
 @media (prefers-reduced-motion:reduce){
-  #splash .sp-brand,#splash .sp-by{animation-duration:.01ms;animation-delay:0s}
-  #splash .sp-rule{animation-duration:.01ms;animation-delay:0s}
+  #splash .sp-brand,#splash .sp-by,#splash .sp-credit{animation-duration:.01ms;animation-delay:0s}
+  #splash .sp-rule,#splash .sp-credit-rule{animation-duration:.01ms;animation-delay:0s}
 }
 </style>
     <!-- v1.7 人物全屏详情层 -->
@@ -2597,13 +2608,13 @@ document.getElementById("portrait-ok").addEventListener("click", function(){
   document.getElementById("rotate-tip").style.display = "none";
   layoutStage();   // 竖屏下重新量一次画布尺寸
 });
-/* ===== 启动画面收尾：最短展示 2.4s（让两段动画播完），最长 5s 兜底 ===== */
+/* ===== 启动画面收尾：最短展示 4.1s（两段动画播完），最长 6.5s 兜底 ===== */
 (function(){
   var sp=document.getElementById('splash');if(!sp)return;
   var started=Date.now(),done=false;
   function finish(){
     if(done)return;done=true;
-    var wait=Math.max(0,2400-(Date.now()-started));
+    var wait=Math.max(0,4100-(Date.now()-started));
     setTimeout(function(){
       sp.classList.add('done');
       setTimeout(function(){if(sp.parentNode)sp.parentNode.removeChild(sp);},800);
@@ -2611,7 +2622,7 @@ document.getElementById("portrait-ok").addEventListener("click", function(){
   }
   if(document.readyState==='complete')finish();
   else window.addEventListener('load',finish);
-  setTimeout(finish,5000);   // 网络再慢也不会把玩家卡在 logo
+  setTimeout(finish,6500);   // 网络再慢也不会把玩家卡在 logo
 })();
 window.addEventListener("resize", checkOrientation);
 window.addEventListener("orientationchange", function(){ setTimeout(checkOrientation, 120); });
