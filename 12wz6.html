@@ -1106,6 +1106,43 @@ const KING_INC  = "https://znqiksqldqthcnlbrwzi.supabase.co/rest/v1/rpc/class12_
 const KING_PUB  = "sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg";
 const KING_HEAD = {"apikey":KING_PUB,"Authorization":"Bearer "+KING_PUB,"Content-Type":"application/json"};
 const KING_KEY  = "bioKingCount";
+
+/* ===== 站点访问统计：直接打开游戏页也计入主域名看板 =====
+   与主页共用 site_visits 表和 get-ip，但用独立 session key（不同页面各记一次） */
+function trackVisit(){
+  try{
+    var last=Number(sessionStorage.getItem('qh_visit_game_ts')||0);
+    if(Date.now()-last<30*60*1000)return;   // 同一次浏览只记一次
+    sessionStorage.setItem('qh_visit_game_ts',String(Date.now()));
+  }catch(e){}
+  var head={'apikey':KING_PUB,'Authorization':'Bearer '+KING_PUB,'Content-Type':'application/json'};
+  var ua=navigator.userAgent||'';
+  var device=/iPad|Tablet/i.test(ua)?'平板':(/Mobi|Android|iPhone|iPod/i.test(ua)?'手机':'电脑');
+  function prefix(ip){
+    if(!ip)return null;
+    if(ip.indexOf(':')>=0)return ip.split(':').filter(Boolean).slice(0,3).join(':')+':x';
+    var p=ip.split('.');return p.length===4?(p[0]+'.'+p[1]+'.x.x'):ip;
+  }
+  var payload={path:'/12wz6.html',device:device,ip_prefix:null,region:null,ip:null};
+  var post=function(){
+    return fetch("https://znqiksqldqthcnlbrwzi.supabase.co/rest/v1/site_visits",{
+      method:'POST',headers:Object.assign({},head,{'Prefer':'return=minimal'}),
+      body:JSON.stringify(payload),keepalive:true
+    }).catch(function(){});
+  };
+  // 先尝试取 IP/地区（1.5s 超时），无论成功失败都只写一条记录
+  function finish(){ post(); }
+  var done=false, finished=false;
+  var timer=setTimeout(function(){ if(!done){done=true;} finish(); },1500);
+  fetch("https://znqiksqldqthcnlbrwzi.supabase.co/functions/v1/get-ip",{method:'POST',headers:head,body:'{}'})
+    .then(function(r){return r.ok?r.json():null;})
+    .then(function(d){
+      if(d&&d.ip){payload.ip=d.ip;payload.ip_prefix=prefix(d.ip);payload.region=d.ip_location||null;}
+    })
+    .catch(function(){})
+    .then(function(){ if(!done){done=true;clearTimeout(timer);finish();} });
+}
+try{trackVisit();}catch(e){}
 let kingCount = (function(){ try{ return parseInt(localStorage.getItem(KING_KEY)||"0",10)||0; }catch(e){ return 0; } })();
 let kingChain = Promise.resolve();
 function kingGet(){ return kingCount; }
