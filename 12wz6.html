@@ -881,7 +881,8 @@
             <button class="mini-btn blue" id="cm-feedback-btn">📢 反馈</button>
           </div>
           <div class="cm-feedback-panel" id="cm-feedback-panel" style="display:none;">
-            <div class="qmeta" style="margin:8px 0">请选择反馈原因：</div>
+            <div class="qmeta" style="margin:8px 0">可补充说明（可不填），然后点下方原因<b>立即提交</b>：</div>
+            <input id="cm-fb-text" maxlength="300" placeholder="例如：这是第几张照片…" style="width:100%;box-sizing:border-box;border:1px solid #dfe6e9;border-radius:8px;padding:8px 10px;font-size:13px;margin-bottom:8px;">
             <button class="cm-reason" data-reason="肖像">不希望使用我的肖像</button>
             <button class="cm-reason" data-reason="照片">希望使用我的好看的照片</button>
           </div>
@@ -1623,7 +1624,7 @@ async function cmSubmit(kind){
     autoReply = reason==='肖像'
       ? "管理员已收到消息，以后会删除。你也可以私信他。"
       : "如果你私信发给管理员你的好看照片，管理员会采用。";
-    content=typed;   // 反馈可附加文字
+    content=(document.getElementById("cm-fb-text").value || "").trim().slice(0,300);
   }else if(kind==='comment'){
     if(!typed){ toast("写点什么再发布吧"); cmBusy=false; return; }
     content=typed;
@@ -1639,6 +1640,7 @@ async function cmSubmit(kind){
       document.getElementById("cm-result-text").textContent=autoReply;
       document.getElementById("cm-result").classList.add("show");
       document.getElementById("cm-feedback-panel").style.display="none";
+      document.getElementById("cm-fb-text").value="";
       document.getElementById("cm-content").value="";cmReason="";
     }else{
       document.getElementById("cm-content").value="";
@@ -1670,9 +1672,8 @@ document.getElementById("cm-feedback-btn").addEventListener("click", function(){
 });
 Array.prototype.forEach.call(document.querySelectorAll(".cm-reason"),function(b){
   b.onclick=function(){
-    cmReason=b.getAttribute("data-reason");
-    document.getElementById("cm-reply").style.display="none";
-    toast("已选原因："+b.textContent+"（可在下方补充文字，然后点发布）");
+    cmReason=b.getAttribute("data-reason");   // 选完原因立即提交，无需再点发布
+    cmSubmit('feedback');
   };
 });
 document.getElementById("comments-overlay").addEventListener("click",function(e){if(e.target===this)closeComments();});
