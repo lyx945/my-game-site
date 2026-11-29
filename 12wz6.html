@@ -336,6 +336,17 @@
   .cm-item .tag{display:inline-block;background:#f3687d;color:#fff;border-radius:5px;padding:1px 6px;font-size:10px;margin-right:5px;}
   .cm-item .tag.fb{background:#8e44ad;}
   .cm-item .auto{color:#7a8;font-size:12px;margin-top:3px;}
+  /* 赞踩用户名单：桌面端悬停显示 */
+  .cm-vote-host{position:relative;cursor:help;border-bottom:1px dotted #bbb}
+  .cm-vote-host.voted{color:#c0392b;border-bottom-color:#c0392b}
+  .cm-vote-pop{display:none;position:absolute;left:50%;top:100%;transform:translateX(-50%);
+    z-index:30;background:#fff;border:1px solid #dfe6e9;border-radius:10px;box-shadow:0 6px 22px rgba(0,0,0,.18);
+    padding:10px 12px;min-width:170px;max-width:260px;max-height:220px;overflow-y:auto;
+    font-size:12px;font-weight:400;color:#34495e;text-align:left;line-height:1.8}
+  .cm-vote-pop div span{color:#999;font-size:10px;margin-left:6px}
+  @media (hover:hover) and (pointer:fine){
+    .cm-vote-host:hover .cm-vote-pop{display:block}
+  }
   /* 反馈结果弹窗：盖在评论区之上 */
   .cm-result{display:none;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.65);
     align-items:center;justify-content:center;padding:24px}
@@ -627,14 +638,14 @@
 #splash.done{opacity:0;visibility:hidden;pointer-events:none}
 #splash .sp-inner{text-align:center;padding:24px;transform:translateY(6px)}
 #splash .sp-brand{font-family:'Fraunces',Georgia,serif;font-size:clamp(2.1rem,9vw,3.4rem);font-weight:500;letter-spacing:.16em;
-  line-height:1.1;opacity:0;transform:translateY(14px);animation:spIn 1.6s cubic-bezier(.2,.75,.25,1) .15s forwards}
+  line-height:1.1;opacity:0;transform:translateY(14px);animation:spIn 1.3s cubic-bezier(.2,.75,.25,1) .1s forwards}
 #splash .sp-brand span{color:#f6f1e7}
 #splash .sp-brand em{font-style:normal;color:#d8b46c;margin-left:.28em}
 #splash .sp-rule{width:0;height:1px;margin:20px auto 18px;background:linear-gradient(90deg,transparent,#c9a961,transparent);
-  animation:spRule .8s ease 1.8s forwards}
+  animation:spRule .6s ease 1.4s forwards}
 #splash .sp-by{display:flex;align-items:center;justify-content:center;gap:9px;opacity:0;transform:translateY(10px);
   font-family:'Fraunces',Georgia,serif;font-size:clamp(.8rem,3.4vw,1rem);letter-spacing:.1em;color:#b8ab93;
-  animation:spIn .8s ease 2.1s forwards}
+  animation:spIn .6s ease 1.65s forwards}
 #splash .sp-by b{font-weight:500;color:#e7d7b4}
 /* 官方 WorkBuddy 图标：screen 混合吃掉黑底，只留青绿发光图形；尺寸克制不抢主标题 */
 #splash .sp-wb{width:22px;height:22px;flex:none;object-fit:contain;mix-blend-mode:screen;
@@ -1547,7 +1558,25 @@ const FB_API = "https://znqiksqldqthcnlbrwzi.supabase.co/rest/v1/class12_person_
 const FB_HEAD = {"apikey":"sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg",
   "Authorization":"Bearer sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg","Content-Type":"application/json"};
 const FB_NICK_KEY = "class12_fb_nick_v1";
+const CM_VOTE_KEY = "class12_cm_vote_v1";   // 本机对每个人物的赞/踩记录（防重复）
+function voteLoad(){ try{ return JSON.parse(localStorage.getItem(CM_VOTE_KEY)) || {}; }catch(e){ return {}; } }
+function voteSave(o){ try{ localStorage.setItem(CM_VOTE_KEY, JSON.stringify(o)); }catch(e){} }
 let cmIdx = -1, cmRecords = [], cmReason = "", cmBusy = false;
+let cmVoters = {like:[], dislike:[]};   // 赞/踩用户名单（悬停显示）
+function uniqueVoters(list){
+  const seen={},out=[];
+  list.forEach(function(r){
+    const n=(r.nickname||"").trim()||"匿名用户";
+    if(!seen[n]){ seen[n]=1; out.push({name:n, t:(r.created_at||"").replace("T"," ").slice(5,16)}); }
+  });
+  return out;
+}
+function syncVoteButtons(){
+  const v=voteLoad()[String(cmIdx)];
+  const like=document.getElementById("cm-like"), dis=document.getElementById("cm-dislike");
+  if(like)like.classList.toggle("voted", v==='like');
+  if(dis)dis.classList.toggle("voted", v==='dislike');
+}
 function cmNick(){ try{ return localStorage.getItem(FB_NICK_KEY)||""; }catch(e){ return ""; } }
 function cmRememberNick(n){ try{ localStorage.setItem(FB_NICK_KEY,n); }catch(e){} }
 function escHtml(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){
@@ -1578,6 +1607,7 @@ async function openCmPerson(i){
   document.getElementById("cm-feedback-panel").style.display="none";
   document.getElementById("cm-reply").style.display="none";
   document.getElementById("cm-reply").textContent="";
+  syncVoteButtons();
   renderCmList();
   await loadCmRecords();
 }
@@ -1592,12 +1622,24 @@ async function loadCmRecords(){
 }
 function renderCmList(){
   const box=document.getElementById("cm-list"); if(!box)return;
-  const likes=cmRecords.filter(function(r){return r.kind==='like';}).length;
-  const dislikes=cmRecords.filter(function(r){return r.kind==='dislike';}).length;
+  const likeList=cmRecords.filter(function(r){return r.kind==='like';});
+  const dislikeList=cmRecords.filter(function(r){return r.kind==='dislike';});
+  // 悬停名单：按昵称去重
+  cmVoters.like=uniqueVoters(likeList);
+  cmVoters.dislike=uniqueVoters(dislikeList);
   const stats=document.getElementById("cm-stats");
-  if(stats)stats.innerHTML="👍 "+likes+" 赞 · 👎 "+dislikes+" 踩 · 💬 "+cmRecords.filter(function(r){return r.kind==='comment'||r.kind==='feedback';}).length+" 条留言";
+  function popHtml(list){
+    if(!list.length)return '<div class="cm-vote-pop">还没有人</div>';
+    return '<div class="cm-vote-pop"><b>'+list.length+' 位用户：</b>'+
+      list.map(function(v){return '<div>'+escHtml(v.name)+' <span>'+escHtml(v.t)+'</span></div>';}).join('')+'</div>';
+  }
+  if(stats)stats.innerHTML='<span class="cm-vote-host" id="stat-like">👍 '+likeList.length+' 赞'+popHtml(cmVoters.like)+'</span> · '+
+    '<span class="cm-vote-host" id="stat-dislike">👎 '+dislikeList.length+' 踩'+popHtml(cmVoters.dislike)+'</span> · 💬 '+
+    cmRecords.filter(function(r){return r.kind==='comment'||r.kind==='feedback';}).length+" 条留言";
   box.innerHTML="";
-  cmRecords.forEach(function(r){
+  // 赞/踩不写入评论列表，只显示留言与反馈
+  const shown=cmRecords.filter(function(r){return r.kind==='comment'||r.kind==='feedback';});
+  shown.forEach(function(r){
     const d=document.createElement("div");d.className="cm-item";
     let html="";
     if(r.kind==='feedback')html+='<span class="tag fb">反馈</span>';
@@ -1609,10 +1651,18 @@ function renderCmList(){
     if(r.auto_reply)html+='<div class="auto">↳ '+escHtml(r.auto_reply)+'</div>';
     d.innerHTML=html;box.appendChild(d);
   });
-  if(!cmRecords.length)box.innerHTML='<div class="meta">还没有人点评，来当第一个吧～</div>';
+  if(!shown.length)box.innerHTML='<div class="meta">还没有人留言，来当第一个吧～</div>';
 }
 async function cmSubmit(kind){
   if(cmBusy||cmIdx<0)return;
+  // 赞/踩防重复：同一设备对同一人物只能赞或踩一次（二选一）
+  if(kind==='like'||kind==='dislike'){
+    const votes=voteLoad(), key=String(cmIdx);
+    if(votes[key]){
+      toast(votes[key]===kind ? (kind==='like'?"你已经点过赞啦":"你已经点过踩啦") : "你已经"+(votes[key]==='like'?"点赞":"点踩")+"过了，不能重复");
+      return;
+    }
+  }
   cmBusy=true;
   const nick=document.getElementById("cm-nickname").value.trim().slice(0,12);
   cmRememberNick(nick);
@@ -1635,6 +1685,10 @@ async function cmSubmit(kind){
     const res=await fetch(FB_API,{method:"POST",headers:Object.assign({},FB_HEAD,{"Prefer":"return=representation"}),body:JSON.stringify(payload),signal:ctl.signal});
     if(!res.ok)throw new Error("http "+res.status);
     qhAct('cm_submit',{kind:kind,idx:cmIdx});
+    if(kind==='like'||kind==='dislike'){
+      const votes=voteLoad(); votes[String(cmIdx)]=kind; voteSave(votes);
+      syncVoteButtons();
+    }
     if(kind==='feedback'){
       // 直接弹窗把回复给用户看（不被游戏内 toast 遮挡）
       document.getElementById("cm-result-text").textContent=autoReply;
@@ -2383,19 +2437,25 @@ function resetGame(){
   document.getElementById("streak-tag").style.display = "none";
   updScore(); updProps();
 }
+/* 是否存在可恢复的活局：有球 / 有分数 / 已开过局，且未结束 */
+function hasLiveGame(){ return !gameOver && (balls.length>0 || score!==0 || frame>0); }
 function startGame(){
-  qhAct('game_start',{});
-  resetGame();
+  const resume = hasLiveGame();   // 返回主界面再进来：保留局面，不重置
+  qhAct('game_start',{resume:resume});
+  if(!resume) resetGame();
   state = "playing";
   bgmStart();   // v1.2：借「开始游戏」这一用户手势启动 BGM，符合自动播放策略
   document.getElementById("menu-overlay").classList.remove("show");
   document.getElementById("over-modal").classList.remove("show");
   document.getElementById("start-modal").classList.remove("show");
   toggleGameUI(true);
-  toast("🎯 移动瞄准，松手投球！");
+  toast(resume ? "▶️ 继续上一局，接着冲！" : "🎯 移动瞄准，松手投球！");
 }
 function showMenu(){
   state = "menu";
+  // 有活局时把开始按钮改成「继续游戏」，提示玩家局面还在
+  const sb=document.getElementById("menu-start");
+  if(sb) sb.textContent = hasLiveGame() ? "▶️ 继续上一局" : "🚀 开始游戏";
   toggleGameUI(false);
   document.getElementById("over-modal").classList.remove("show");
   document.getElementById("start-modal").classList.remove("show");
@@ -2927,21 +2987,21 @@ function checkOrientation(){ layoutStage(); }
     cb.classList.add('show');                       // 遮罩瞬间盖住，内部文字动画随后展开
     setTimeout(function(){
       cb.classList.add('done');                     // 停留后淡出
-      setTimeout(function(){if(cb.parentNode)cb.parentNode.removeChild(cb);},900);
-    },3600);
+      setTimeout(function(){if(cb.parentNode)cb.parentNode.removeChild(cb);},700);
+    },1900);
   }
   function finish(){
     if(done)return;done=true;
-    var wait=Math.max(0,3400-(Date.now()-started));  // splash 至少 3.4s（LYX STUDIO 动画拉长后顺延）
+    var wait=Math.max(0,2600-(Date.now()-started));  // splash 2.6s：两段动画播完即可，不拖沓
     setTimeout(function(){
       runCredit();                                  // 先盖住署名遮罩（在 splash 之下）
       sp.classList.add('done');                     // 再淡出 splash，过渡期间不露游戏
-      setTimeout(function(){if(sp.parentNode)sp.parentNode.removeChild(sp);},800);
+      setTimeout(function(){if(sp.parentNode)sp.parentNode.removeChild(sp);},600);
     },wait);
   }
   if(document.readyState==='complete')finish();
   else window.addEventListener('load',finish);
-  setTimeout(finish,5000);   // 网络再慢也不会卡在 logo
+  setTimeout(finish,4000);   // 网络再慢也不会卡在 logo
 })();
 window.addEventListener("resize", checkOrientation);
 window.addEventListener("orientationchange", function(){ setTimeout(checkOrientation, 120); });
