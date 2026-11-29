@@ -327,6 +327,15 @@
   .cm-item .tag{display:inline-block;background:#f3687d;color:#fff;border-radius:5px;padding:1px 6px;font-size:10px;margin-right:5px;}
   .cm-item .tag.fb{background:#8e44ad;}
   .cm-item .auto{color:#7a8;font-size:12px;margin-top:3px;}
+  /* 反馈结果弹窗：盖在评论区之上 */
+  .cm-result{display:none;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.65);
+    align-items:center;justify-content:center;padding:24px}
+  .cm-result.show{display:flex}
+  .cm-result-box{background:#fff;border-radius:16px;padding:28px 24px;max-width:380px;width:100%;text-align:center;
+    box-shadow:0 12px 40px rgba(0,0,0,.3)}
+  .cm-result-icon{font-size:40px;margin-bottom:8px}
+  .cm-result-box h3{margin:0 0 14px;font-size:19px;color:#2c3e50}
+  .cm-result-box p{margin:0 0 20px;font-size:14px;line-height:1.8;color:#555}
   /* 画布右上常驻设置小按钮：z-index 高于菜单遮罩(20)，菜单与游戏中都可见可点 */
   #gear-btn{position:absolute;top:206px;right:12px;z-index:46;border:none;border-radius:10px;cursor:pointer;
     background:rgba(20,30,40,.72);color:#fff;font-size:16px;font-weight:700;line-height:1;
@@ -873,6 +882,15 @@
           <div class="cm-list" id="cm-list"></div>
         </div>
         <div class="set-actions"><button class="primary" id="cm-close">关闭</button></div>
+      </div>
+      <!-- 反馈结果弹窗：盖在评论区之上，直接把回复弹给用户看 -->
+      <div id="cm-result" class="cm-result">
+        <div class="cm-result-box">
+          <div class="cm-result-icon">💬</div>
+          <h3>反馈已收到</h3>
+          <p id="cm-result-text"></p>
+          <button class="mini-btn orange" id="cm-result-ok">知道了</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1604,18 +1622,24 @@ async function cmSubmit(kind){
     if(!res.ok)throw new Error("http "+res.status);
     qhAct('cm_submit',{kind:kind,idx:cmIdx});
     if(kind==='feedback'){
-      const rp=document.getElementById("cm-reply");rp.textContent="💬 "+autoReply;rp.style.display="block";
+      // 直接弹窗把回复给用户看（不被游戏内 toast 遮挡）
+      document.getElementById("cm-result-text").textContent=autoReply;
+      document.getElementById("cm-result").classList.add("show");
       document.getElementById("cm-feedback-panel").style.display="none";
       document.getElementById("cm-content").value="";cmReason="";
+    }else{
+      document.getElementById("cm-content").value="";
+      toast(kind==='like'?"👍 已点赞":kind==='dislike'?"👎 已点踩":"已发布，谢谢！");
     }
-    if(kind==='comment')document.getElementById("cm-content").value="";
-    toast(kind==='like'?"👍 已点赞":kind==='dislike'?"👎 已点踩":"已发布，谢谢！");
     await loadCmRecords();
   }catch(e){ toast("提交失败："+(e&&e.message||"网络异常")); }
   finally{ cmBusy=false; }
 }
 document.getElementById("menu-comments").addEventListener("click", openComments);
 document.getElementById("cm-close").addEventListener("click", closeComments);
+document.getElementById("cm-result-ok").addEventListener("click", function(){
+  document.getElementById("cm-result").classList.remove("show");
+});
 document.getElementById("cm-back").addEventListener("click", function(){
   document.getElementById("cm-detail").style.display="none";
   document.getElementById("cm-person-grid").style.display="grid";
@@ -1623,7 +1647,10 @@ document.getElementById("cm-back").addEventListener("click", function(){
 });
 document.getElementById("cm-like").addEventListener("click", function(){ cmSubmit('like'); });
 document.getElementById("cm-dislike").addEventListener("click", function(){ cmSubmit('dislike'); });
-document.getElementById("cm-send").addEventListener("click", function(){ cmSubmit('comment'); });
+document.getElementById("cm-send").addEventListener("click", function(){
+  // 反馈模式下（已选原因），发布按钮提交反馈；否则提交普通评论
+  cmSubmit(cmReason ? 'feedback' : 'comment');
+});
 document.getElementById("cm-feedback-btn").addEventListener("click", function(){
   const p=document.getElementById("cm-feedback-panel");
   p.style.display=p.style.display==='none'?'block':'none';
