@@ -144,6 +144,7 @@
   .prop-btn .cnt{position:absolute;top:-7px;right:-5px;background:#e74c3c;color:#fff;font-size:11px;
     min-width:20px;height:20px;border-radius:10px;line-height:20px;padding:0 4px;box-shadow:0 2px 5px rgba(0,0,0,.4);}
   .prop-btn:disabled{filter:grayscale(.9);opacity:.55;cursor:not-allowed;}
+  .prop-btn.empty{filter:grayscale(.9);opacity:.55;}   /* 视觉灰但仍可点击，用于提示「做题可得」 */
   .prop-btn.armed{outline:3px solid #e74c3c;animation:pulse 1s infinite;}
   @keyframes pulse{50%{box-shadow:0 0 0 8px rgba(231,76,60,.25);}}
   #quiz-btn{position:absolute;top:70px;left:12px;z-index:5;border:none;border-radius:10px;cursor:pointer;
@@ -280,6 +281,7 @@
   .mini-btn{border:none;border-radius:10px;padding:11px 20px;font-size:14px;font-weight:700;cursor:pointer;color:#fff;
     background:#2e86de;box-shadow:0 3px 8px rgba(0,0,0,.3);}
   .mini-btn.orange{background:var(--accent);}
+  .mini-btn.blue{background:#2980b9;}
   .mini-btn.gray{background:#8395a7;}
   /* ===== 竖屏 / 窄屏适配（v1.3）=====
      注意：必须按「朝向」而不是「宽度」判断竖屏。手机横屏常见 844×390，
@@ -722,8 +724,10 @@
         <div class="qmeta">当前得分 <b id="settle-score" style="color:var(--accent)">0</b> · 将计入排行榜<br>
           本局做题正确率 <b id="settle-acc" style="color:#2980b9">—</b></div>
         <input id="settle-name" maxlength="12" placeholder="请写下你的大名（12字以内）">
+        <div class="qmeta" id="settle-save-hint" style="color:#7a8">💾 可先保存当前分数上榜，然后继续玩；下次保存会沿用这个名字。</div>
         <div class="btn-row">
-          <button class="mini-btn orange" id="settle-ok">确认上榜</button>
+          <button class="mini-btn blue" id="settle-save">💾 先保存，继续玩</button>
+          <button class="mini-btn orange" id="settle-ok">确认上榜并结束</button>
           <button class="mini-btn gray" id="settle-cancel">再打一会儿</button>
         </div>
       </div>
@@ -950,6 +954,19 @@ let autoDropT = AUTO_DROP_FRAMES, incomeAcc = 0;
 let zoomed3 = false, rookiePrompted = false;
 let zoomed = false, zoomed2 = false, streak = 0, wrongStreak = 0;
 const particles = [], floaties = [];
+/* 解锁横幅：首次合出某球种时在警戒线附近弹出，无需确认，自动淡出 */
+const UNLOCK_SEEN_KEY = "bioUnlockSeen_v1";
+let unlockBanner = null;   // {text, sub, color, life}
+function unlockSeenLoad(){ try{ return JSON.parse(localStorage.getItem(UNLOCK_SEEN_KEY)) || []; }catch(e){ return []; } }
+function showUnlockBanner(level){
+  const L = LEVELS[level]; if(!L) return;
+  const seen = unlockSeenLoad();
+  if(seen.indexOf(level) >= 0) return;      // 已提示过不再打扰
+  seen.push(level);
+  try{ localStorage.setItem(UNLOCK_SEEN_KEY, JSON.stringify(seen)); }catch(e){}
+  unlockBanner = {name:L.name, color:L.color, life:1};
+  beep(520,.09,"sine",.12); setTimeout(function(){beep(780,.12,"sine",.12);},90);
+}
 const props = {blender:0, bomb:0, super:0, fast:0};
 let fastArmed = false, fastBuff = 0;   // fastBuff: 加速剩余帧数
 
@@ -1482,10 +1499,19 @@ function updProps(){
   document.getElementById("cnt-bomb").textContent = props.bomb;
   document.getElementById("cnt-super").textContent = props.super;
   document.getElementById("cnt-fast").textContent = props.fast;
-  document.getElementById("prop-blender").disabled = props.blender<=0 || state!=="playing" || blenderTimer>0;
-  document.getElementById("prop-bomb").disabled = props.bomb<=0 || state!=="playing";
-  document.getElementById("prop-super").disabled = props.super<=0 || state!=="playing";
-  document.getElementById("prop-fast").disabled = props.fast<=0 || state!=="playing" || score < MS_EXPAND3;
+  // 数量为 0 的道具：保留灰色视觉但保持可点，点击时提示「做题可获得」，不弹对话框
+  const playing = state==="playing" && !gameOver;
+  const bBlender=document.getElementById("prop-blender"),bBomb=document.getElementById("prop-bomb"),
+        bSuper=document.getElementById("prop-super"),bFast=document.getElementById("prop-fast");
+  bBlender.disabled = !playing || blenderTimer>0;
+  bBomb.disabled = !playing;
+  bSuper.disabled = !playing;
+  // 加速球：未达 2 万分也保持可点，由点击给出专门提示
+  bFast.disabled = !playing;
+  bBlender.classList.toggle("empty", props.blender<=0 || blenderTimer>0);
+  bBomb.classList.toggle("empty", props.bomb<=0);
+  bSuper.classList.toggle("empty", props.super<=0);
+  bFast.classList.toggle("empty", props.fast<=0 || score < MS_EXPAND3);
 }
 
 /* ================== 碰撞 & 合成 ================== */
@@ -1568,6 +1594,7 @@ function doMerge(a, b){
   score += pts; updScore();
   burst(mx,my,col,16,4); floaty(mx,my-LEVELS[nl].r-8,"+"+pts + (scoreMult()>1?" ×2":""),"#fff");
   beep(300+nl*60,.09,"triangle",.18);
+  showUnlockBanner(nl);   // 首次合出新球种：警戒线附近弹出提示，无需确认
   if(LEVELS[nl].hi){
     shakeT = 18; burst(mx,my,"#feca57",40,8);
     floaty(mx,my-70,"🏆 高阶球解锁！" + LEVELS[nl].name,"#ffd54a");
@@ -1724,26 +1751,31 @@ function doDrop(){
 }
 
 /* ================== 道具按钮 ================== */
+function hintNoProp(){
+  toast("📝 做题可以获得道具！连对题目就能领～");
+  beep(240,.08,"sine",.08);
+}
 document.getElementById("prop-blender").addEventListener("click", function(){
-  if(props.blender<=0 || blenderTimer>0) return;
+  if(props.blender<=0){ hintNoProp(); return; }
+  if(blenderTimer>0) return;
   props.blender--; blenderTimer = BLENDER_FRAMES; updProps();
   toast("🌀 搅拌机启动！底部翻滚 3 秒（警戒线暂停判定）");
   beep(340,.1,"sawtooth",.15);
 });
 document.getElementById("prop-bomb").addEventListener("click", function(){
-  if(props.bomb<=0) return;
+  if(props.bomb<=0){ hintNoProp(); return; }
   bombArmed = !bombArmed;
   this.classList.toggle("armed", bombArmed);
   toast(bombArmed ? "💣 点击一颗球安放炸弹（只炸比自己小的球，5000分后最多连锁3次）" : "已取消");
 });
 document.getElementById("prop-super").addEventListener("click", function(){
-  if(props.super<=0) return;
+  if(props.super<=0){ hintNoProp(); return; }
   superArmed = !superArmed;
   this.classList.toggle("armed", superArmed);
   toast(superArmed ? "⚡ 下一颗将是强化球！" : "已取消");
 });
 document.getElementById("prop-fast").addEventListener("click", function(){
-  if(props.fast<=0) return;
+  if(props.fast<=0){ hintNoProp(); return; }
   if(score < MS_EXPAND3){ toast("⏩ 加速球需要 2 万分后才可使用"); return; }
   props.fast--; fastBuff = FAST_BUFF_FRAMES; updProps();
   autoDropT = autoDropFrames();
@@ -1993,21 +2025,46 @@ async function showLB(highlight){
 document.getElementById("lb-close").addEventListener("click", function(){
   document.getElementById("lb-overlay").classList.remove("show");
 });
+const LB_NAME_KEY = "class12_lb_name_v1";   // 记住上次填的名字，下次保存直接复用
+function savedName(){ try{ return localStorage.getItem(LB_NAME_KEY) || ""; }catch(e){ return ""; } }
+function rememberName(n){ try{ localStorage.setItem(LB_NAME_KEY, n); }catch(e){} }
 function openSettle(){
   qhAct('game_over',{score:score,acc:qTotal?quizAcc():null,qTotal:qTotal,king:kingCount});
   document.getElementById("settle-score").textContent = score;
   document.getElementById("settle-acc").textContent = qTotal ? (quizAcc() + "%（" + qCorrect + "/" + qTotal + " 题）") : "本局未做题";
-  document.getElementById("settle-name").value = "";
+  const nm = document.getElementById("settle-name");
+  nm.value = savedName();                       // 复用首次输入的名字
   document.getElementById("settle-overlay").classList.add("show");
-  setTimeout(function(){ document.getElementById("settle-name").focus(); }, 100);
+  setTimeout(function(){ if(!nm.value) nm.focus(); }, 100);
 }
 document.getElementById("settle-btn").addEventListener("click", openSettle);
 document.getElementById("settle-cancel").addEventListener("click", function(){
   document.getElementById("settle-overlay").classList.remove("show");
 });
+/* 💾 先保存：写入云端上榜记录，但不结束当前游戏，继续玩；下次保存复用名字 */
+let savingEarly = false;
+document.getElementById("settle-save").addEventListener("click", async function(){
+  const name = document.getElementById("settle-name").value.trim();
+  if(!name){ toast("要先写下你的名字哦！"); return; }
+  if(savingEarly) return;
+  savingEarly = true;
+  rememberName(name);
+  qhAct('lb_early_save',{score:score,acc:qTotal?quizAcc():null,qTotal:qTotal});
+  const btn = this; btn.disabled = true; btn.textContent = "保存中…";
+  try{
+    const rec = await lbAdd(name, score, qTotal ? quizAcc() : null, qTotal);
+    document.getElementById("settle-overlay").classList.remove("show");
+    toast("💾 已保存 " + score + " 分到排行榜！继续冲，下次保存还用这个名字");
+  }catch(e){
+    toast("保存失败：" + (e && e.message || "网络异常") + "，已存本地");
+  }finally{
+    savingEarly = false; btn.disabled = false; btn.textContent = "💾 先保存，继续玩";
+  }
+});
 document.getElementById("settle-ok").addEventListener("click", async function(){
   const name = document.getElementById("settle-name").value.trim();
   if(!name){ toast("要先写下你的名字哦！"); return; }
+  rememberName(name);
   qhAct('lb_submit',{score:score,acc:qTotal?quizAcc():null,qTotal:qTotal,nameLen:name.length});
   // 先发起云端写入，同时立刻收起结算界面，避免网络等待时界面卡住
   const saving = lbAdd(name, score, qTotal ? quizAcc() : null, qTotal);
@@ -2354,6 +2411,7 @@ function loop(now){
     f.y -= 1.1; f.life -= .016;
     if(f.life <= 0) floaties.splice(i,1);
   }
+  if(unlockBanner){ unlockBanner.life -= .012; if(unlockBanner.life <= 0) unlockBanner = null; }
   if(shakeT > 0) shakeT--;
 
   if(state === "menu"){ renderMenu(); }
@@ -2401,6 +2459,22 @@ function render(){
   ctx.textAlign = "right";
   ctx.fillText(warn ? "⚠️ 危险！快用道具！" : "⚠ 警戒线", fieldW-WALL-8, dY-8);
   ctx.restore();
+
+  // 首次解锁横幅：警戒线下方弹出，自动淡出，无需确认
+  if(unlockBanner){
+    const a = Math.max(0, Math.min(1, unlockBanner.life*1.6));  // 末尾更快淡出
+    const by = dY + 40, cx = fieldW/2;
+    const txt = "🎉 新球解锁：" + unlockBanner.name;
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.font = "bold 19px sans-serif"; ctx.textAlign = "center";
+    const tw = ctx.measureText(txt).width + 40;
+    ctx.fillStyle = "rgba(20,25,20,.82)";
+    ctx.beginPath(); ctx.roundRect(cx-tw/2, by-22, tw, 36, 18); ctx.fill();
+    ctx.strokeStyle = unlockBanner.color; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = "#ffd76a"; ctx.fillText(txt, cx, by+2);
+    ctx.restore();
+  }
 
   // 球（大球先画=在下层，避免遮挡小球）
   const drawList = balls.slice().sort(function(a,b){ return b.circleRadius - a.circleRadius; });
