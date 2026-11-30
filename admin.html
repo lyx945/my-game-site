@@ -329,20 +329,8 @@ const idToBuf = (v) => {
 const supported = !!(window.PublicKeyCredential && window.crypto && window.crypto.subtle && location.protocol==='https:');
 
 let fpEnrolled = false;   // 是否已绑定指纹（决定点按钮是录入还是登录）
-async function checkFingerprintStatus(){
-  const el=$('fpStatus'), label=$('fpBtnText');
-  if(!supported){
-    el.textContent = location.protocol!=='https:' ? '指纹登录需要 HTTPS 环境' : '此浏览器不支持指纹登录';
-    label.textContent='当前环境不支持指纹'; return;
-  }
-  try{
-    const s=await wa('status'); fpEnrolled=!!s.enrolled;
-    if(fpEnrolled){ el.textContent='已绑定指纹 · 直接验证即可进入'; label.textContent='用指纹进入后台'; }
-    else{ el.textContent='首次使用 · 点击下方按钮录入指纹'; label.textContent='绑定指纹并进入'; }
-  }catch(e){ el.textContent='无法连接指纹服务'; label.textContent='用指纹进入后台'; }
-}
 
-$('fpLoginBtn').onclick = async () => {
+async function doFingerprint(){
   const msg=$('loginMsg'); msg.className='msg'; msg.textContent='正在等待指纹验证…';
   const btn=$('fpLoginBtn'); btn.disabled=true;
   try{
@@ -408,14 +396,39 @@ $('fpLoginBtn').onclick = async () => {
     qhAct('admin_login_fail',{method:'webauthn',err:(e&&e.name)||'unknown'});
     msg.textContent='指纹验证失败：'+((e&&e.message)||'未知错误'); msg.className='msg err';
   }
-};
+}
+
+$('fpLoginBtn').onclick = doFingerprint;
+
+// 自动验证：已绑定指纹且无有效会话时，打开页面立即弹 Windows Hello
+async function autoVerify(){
+  const el=$('fpStatus'), label=$('fpBtnText');
+  if(!supported){
+    el.textContent = location.protocol!=='https:' ? '指纹登录需要 HTTPS 环境' : '此浏览器不支持指纹登录';
+    label.textContent='当前环境不支持指纹';
+    return;
+  }
+  if(admin){ showAdmin(); return; }   // 有会话直接进
+  try{
+    const s=await wa('status');
+    fpEnrolled=!!(s && s.enrolled);
+    if(fpEnrolled){
+      el.textContent='已绑定指纹 · 正在唤起 Windows Hello…';
+      label.textContent='重新验证指纹';
+      $('loginMsg').textContent='正在唤起 Windows Hello…';
+      await doFingerprint();   // 已绑定 → 立即验证
+    }else{
+      el.textContent='首次使用 · 点击下方按钮录入指纹';
+      label.textContent='绑定指纹并进入';
+    }
+  }catch(e){
+    el.textContent='无法连接指纹服务';
+    label.textContent='用指纹进入后台';
+  }
+}
 
 $('logoutBtn').onclick = () => { localStorage.removeItem(SESSION_KEY); location.reload(); };
-checkFingerprintStatus();
-
-// 注册账号
-// 点击已注册账号 → 跳聊天页的个人资料页
-if (admin) showAdmin();
+autoVerify();   // 已绑定则立即唤起 Windows Hello；未绑定则显示录入引导
 </script>
 </body>
 </html>
