@@ -224,6 +224,7 @@ const avatarColors=['#5b5bd6','#e0715a','#2f9e7e','#c9579b','#3d8bd6','#b8862f']
 function colorOf(s){let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))>>>0;return avatarColors[h%avatarColors.length];}
 
 // ===== 访问统计：方案3 设备指纹去重 + 完整画像 =====
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function arrJson(v){try{const a=JSON.parse(v||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
 async function loadVisitStats(){
   if(!sb) return;
@@ -414,10 +415,6 @@ checkFingerprintStatus();
 
 // 注册账号
 // 点击已注册账号 → 跳聊天页的个人资料页
-window.goProfile=function(id){
-  location.href='chat.html?profile='+encodeURIComponent(id);
-};
-
 if (admin) showAdmin();
 </script>
 </body>
