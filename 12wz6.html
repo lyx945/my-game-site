@@ -1432,6 +1432,9 @@ bgmAudio.addEventListener("canplay", function(){
   trackState[bgmIndex] = "ready";
   lastReadyIdx = bgmIndex;
   syncBgmList();
+  // BUG修复(张梓焱)：切歌时 load() 后立即 play() 常因资源未就绪被浏览器拒绝并被 catch 吞掉，
+  // 导致自动下落切歌后无声。这里在新曲就绪时补播一次。
+  if(bgmStarted && !bgmMuted && !bgmFailed && bgmAudio.paused) bgmPlay();
 });
 bgmAudio.addEventListener("error", function(){
   bgmFailed = true;
@@ -2251,7 +2254,8 @@ function answer(idx, btn){
   document.getElementById("side-thres").textContent = rewardTiers().join("/");
   document.getElementById("side-acc").textContent = qTotal ? (quizAcc() + "%") : "—";
   const QE = score >= MS_EXPAND3;   // 🔥 2万分后：答案只展示 1 秒，收起后自动进入下一题（做题不中断）
-  document.getElementById("quiz-close").style.display = QE ? "none" : "block";
+  // BUG修复(张梓焱)：QE 模式下也要保留「结束做题」按钮，否则玩家被迫无限答题
+  document.getElementById("quiz-close").style.display = "block";
   document.getElementById("quiz-next").style.display = QE ? "none" : "block";
   if(QE){
     fb.textContent += "　（答案 1 秒后收起，自动继续下一题）";
@@ -2609,12 +2613,14 @@ function loop(now){
     frame++;
     Matter.Engine.update(engine, 1000/60);
 
-    /* 弹性护栏：限制向上反弹速度防止弹回投放区；低速钳制消除持续微抖；squash 弹簧回正 */
+    /* 弹性护栏：限制向上反弹速度防止弹回投放区；低速钳制消除持续微抖；squash 弹簧回正
+       BUG修复(张梓焱)：钳制不再归零垂直速度——合成球跳起到顶点的瞬间 vy≈0 会被旧逻辑
+       强制归零而卡在半空；只钳水平抖动，垂直方向交给重力自然下落。 */
     for(const b of balls){
       const p = b.plugin;
       if(b.velocity.y < -8.5) Matter.Body.setVelocity(b, {x:b.velocity.x, y:-8.5});
-      if(Math.abs(b.velocity.x) < .22 && Math.abs(b.velocity.y) < .22 && Math.abs(b.angularVelocity) < .015){
-        Matter.Body.setVelocity(b, {x:0, y:0});
+      if(Math.abs(b.velocity.x) < .22 && Math.abs(b.angularVelocity) < .015){
+        Matter.Body.setVelocity(b, {x:0, y:b.velocity.y});   // 保留 vy，避免空中球被定住
         Matter.Body.setAngularVelocity(b, 0);
       }
       if(p.squash > 0){ p.squash *= .80; if(p.squash < .004) p.squash = 0; }
