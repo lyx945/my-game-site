@@ -629,7 +629,17 @@ async function wa(action, extra){
   const r = await fetch(WA_URL,{method:'POST',headers:WA_HEAD,body:JSON.stringify(Object.assign({action:action},extra||{}))});
   return await r.json();
 }
-const b64u2buf = (s) => { const pad=s.length%4?'='.repeat(4-s.length%4):''; const bin=atob(s.replace(/-/g,'+').replace(/_/g,'/')+pad); const o=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++)o[i]=bin.charCodeAt(i); return o; };
+// base64url → ArrayBuffer；兼容服务端把 Uint8Array 序列化成 {0:..,1:..} 对象的情况
+const b64u2buf = (s) => {
+  if (s && typeof s === 'object') {
+    const keys = Object.keys(s).filter(k=>/^\d+$/.test(k)).map(Number).sort((a,b)=>a-b);
+    return new Uint8Array(keys.map(k=>s[k]));
+  }
+  if (typeof s !== 'string') return new Uint8Array(0);
+  const pad=s.length%4?'='.repeat(4-s.length%4):'';
+  const bin=atob(s.replace(/-/g,'+').replace(/_/g,'/')+pad);
+  const o=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++)o[i]=bin.charCodeAt(i); return o;
+};
 const buf2b64u = (b) => { let s=''; for(const x of new Uint8Array(b))s+=String.fromCharCode(x); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); };
 // 兼容服务端返回的 user.id：可能是 base64url 字符串，也可能是 Uint8Array 序列化后的对象
 const idToBuf = (v) => {
