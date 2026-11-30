@@ -2,10 +2,10 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<script src="/assets/qh-log.js" data-page="admin" data-ver="2026.11.28.1"></script>
 <script>window.qhAct=window.qhAct||function(){};</script>
+<script defer src="/assets/qh-log.js" data-page="admin" data-ver="2026.11.28.1"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>悄悄话 · 管理员后台</title>
+<title>LYX STUDIO · 站点访问画像</title>
 <style>
   :root {
     --bg:#f5f6fa; --panel:#fff; --panel-2:#fafbfe; --line:#e8eaf1;
@@ -215,9 +215,9 @@ const sbPromise = (async () => {
   ]) { try { const mod = await import(url); sb = mod.createClient(SUPABASE_URL, SUPABASE_ANON_KEY); return; } catch(e) {} }
 })();
 
-const SESSION_KEY = 'lyx_site_admin_session';   // 本站管理员独立会话，与悄悄话聊天应用无关
-let admin = null;
-try { admin = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch(e) {}
+// 本站管理员不保存会话：每次打开/刷新都必须过指纹（用户明确要求）
+// 清理历史遗留的旧会话（从"记住登录"版本升级上来的）
+try { localStorage.removeItem('lyx_site_admin_session'); localStorage.removeItem('qiaohua_admin_session'); } catch(e) {}
 
 function toast(m) { const t=$('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove('show'),2200); }
 const avatarColors=['#5b5bd6','#e0715a','#2f9e7e','#c9579b','#3d8bd6','#b8862f'];
@@ -301,9 +301,11 @@ async function showAdmin() {
 // ===== WebAuthn 指纹登录（独立站点管理员，与聊天应用无关）=====
 const WA_URL = SUPABASE_URL + '/functions/v1/admin-webauthn';
 const WA_HEAD = {'apikey':SUPABASE_ANON_KEY,'Authorization':'Bearer '+SUPABASE_ANON_KEY,'Content-Type':'application/json'};
-async function wa(action, extra){ 
+async function wa(action, extra){
   const r = await fetch(WA_URL,{method:'POST',headers:WA_HEAD,body:JSON.stringify(Object.assign({action:action},extra||{}))});
-  return await r.json();
+  let data; try{ data = await r.json(); }catch(e){ throw new Error('服务返回异常('+r.status+')'); }
+  if(!r.ok && !data.ok) throw new Error(data.message||data.error||('请求失败('+r.status+')'));
+  return data;
 }
 // base64url → ArrayBuffer；兼容服务端把 Uint8Array 序列化成 {0:..,1:..} 对象的情况
 const b64u2buf = (s) => {
@@ -357,9 +359,6 @@ async function doFingerprint(){
       if(!reg.ok) throw new Error(reg.error||'指纹录入失败');
       fpEnrolled=true;
       msg.textContent='✅ 指纹绑定成功，正在进入…'; msg.className='msg ok';
-      admin={ id:'admin', username:'管理员', role:'admin' };
-      localStorage.setItem(SESSION_KEY,JSON.stringify(admin));
-      localStorage.removeItem('qiaohua_session');   // 本站管理员不继承聊天应用会话
       showAdmin();
       return;
     }
@@ -386,9 +385,6 @@ async function doFingerprint(){
     btn.disabled=false;
     if(!res.ok) throw new Error(res.error||'指纹验证失败');
     qhAct('admin_login_ok',{method:'webauthn'});
-    admin={ id:'admin', username:'管理员', role:'admin' };
-    localStorage.setItem(SESSION_KEY,JSON.stringify(admin));
-    localStorage.removeItem('qiaohua_session');   // 本站管理员不继承聊天应用会话
     msg.textContent='验证成功，正在进入…'; msg.className='msg ok';
     showAdmin();
   }catch(e){
@@ -408,7 +404,6 @@ async function autoVerify(){
     label.textContent='当前环境不支持指纹';
     return;
   }
-  if(admin){ showAdmin(); return; }   // 有会话直接进
   try{
     const s=await wa('status');
     fpEnrolled=!!(s && s.enrolled);
@@ -427,7 +422,7 @@ async function autoVerify(){
   }
 }
 
-$('logoutBtn').onclick = () => { localStorage.removeItem(SESSION_KEY); location.reload(); };
+$('logoutBtn').onclick = () => { location.reload(); };   // 刷新即重新验证指纹
 autoVerify();   // 已绑定则立即唤起 Windows Hello；未绑定则显示录入引导
 </script>
 </body>
