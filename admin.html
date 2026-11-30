@@ -160,22 +160,12 @@
   <div class="desc">使用此设备的 Windows Hello 指纹验证身份</div>
   <button class="fp-btn" id="fpLoginBtn">
     <span class="fp-btn-ico">🔒</span>
-    <span>用指纹进入后台</span>
+    <span id="fpBtnText">正在检测指纹状态…</span>
   </button>
   <div class="msg" id="loginMsg"></div>
   <div id="fpStatus" class="fp-status">正在检测指纹凭据…</div>
   <div class="fp-foot">
-    <button class="link-btn" id="showBindBtn" type="button">首次在这台电脑绑定指纹</button>
-  </div>
-  <!-- 隐藏的首次绑定入口：需管理员账号密码授权，绑定后正常使用指纹 -->
-  <div id="bindPanel" class="bind-panel hidden">
-    <div class="hint">首次绑定需要用管理员账号密码授权一次，之后登录只需指纹。请在本人的 Windows 电脑上操作。</div>
-    <div class="pick-label">选择管理员账号</div>
-    <div class="admin-pick" id="adminPick"><div class="empty">加载中…</div></div>
-    <div class="field"><label>账号</label><input id="loginUser" placeholder="管理员账号" autocomplete="off"></div>
-    <div class="field"><label>密码</label><input id="loginPass" type="password" placeholder="密码"></div>
-    <button class="btn" id="bindBtn" style="width:100%">绑定这台设备的指纹</button>
-    <div class="msg" id="bindMsg"></div>
+    <span style="font-size:11px;color:#8a7440">本站管理员独立于聊天应用 · 仅本机指纹可进入</span>
   </div>
   <div style="margin-top:16px;text-align:center"><a class="link-btn" href="chat.html">← 返回聊天页</a></div>
 </div>
@@ -284,7 +274,7 @@ for (const url of [
 if (!createClient) { $('loginMsg').textContent = 'Supabase SDK 加载失败，请检查网络'; $('loginMsg').className='msg err'; }
 const sb = createClient ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
-const SESSION_KEY = 'qiaohua_admin_session';
+const SESSION_KEY = 'lyx_site_admin_session';   // 本站管理员独立会话，与悄悄话聊天应用无关
 let admin = null;
 try { admin = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch(e) {}
 
@@ -292,24 +282,6 @@ function toast(m) { const t=$('toast'); t.textContent=m; t.classList.add('show')
 const avatarColors=['#5b5bd6','#e0715a','#2f9e7e','#c9579b','#3d8bd6','#b8862f'];
 function colorOf(s){let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))>>>0;return avatarColors[h%avatarColors.length];}
 
-// 登录页：加载所有管理员账号供点选（用户选择「全部公开」）
-async function loadAdminPick(){
-  const box=$('adminPick');
-  if(!sb){box.innerHTML='<div class="empty">SDK 未加载，可直接手动输入</div>';return;}
-  const {data,error}=await sb.from('accounts').select('id, username').eq('role','admin').order('created_at',{ascending:true});
-  if(error){box.innerHTML='<div class="empty">账号列表加载失败，可直接手动输入</div>';return;}
-  if(!(data||[]).length){box.innerHTML='<div class="empty">暂无管理员账号</div>';return;}
-  box.innerHTML='';
-  (data||[]).forEach(a=>{
-    const it=document.createElement('div');it.className='item';
-    const av=document.createElement('div');av.className='avatar';
-    av.style.background=colorOf(a.id);av.textContent=(a.username||'?').charAt(0).toUpperCase();
-    const nm=document.createElement('div');nm.style.fontWeight='600';nm.textContent=a.username;
-    it.append(av,nm);
-    it.onclick=()=>{$('loginUser').value=a.username;$('loginPass').focus();toast('已选择 '+a.username+'，请输入密码');};
-    box.appendChild(it);
-  });
-}
 // ===== 访问统计：方案3 设备指纹去重 + 完整画像 =====
 function arrJson(v){try{const a=JSON.parse(v||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
 async function loadVisitStats(){
@@ -661,11 +633,18 @@ const b64u2buf = (s) => { const pad=s.length%4?'='.repeat(4-s.length%4):''; cons
 const buf2b64u = (b) => { let s=''; for(const x of new Uint8Array(b))s+=String.fromCharCode(x); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); };
 const supported = !!(window.PublicKeyCredential && window.crypto && window.crypto.subtle && location.protocol==='https:');
 
+let fpEnrolled = false;   // 是否已绑定指纹（决定点按钮是录入还是登录）
 async function checkFingerprintStatus(){
-  const el=$('fpStatus');
-  if(!supported){ el.textContent = location.protocol!=='https:' ? '指纹登录需要 HTTPS 环境' : '此浏览器不支持指纹登录'; return; }
-  try{ const s=await wa('status'); el.textContent = s.enrolled ? '检测到已绑定的指纹凭据' : '尚未绑定指纹，请点下方「首次绑定」'; }
-  catch(e){ el.textContent='无法连接指纹服务'; }
+  const el=$('fpStatus'), label=$('fpBtnText');
+  if(!supported){
+    el.textContent = location.protocol!=='https:' ? '指纹登录需要 HTTPS 环境' : '此浏览器不支持指纹登录';
+    label.textContent='当前环境不支持指纹'; return;
+  }
+  try{
+    const s=await wa('status'); fpEnrolled=!!s.enrolled;
+    if(fpEnrolled){ el.textContent='已绑定指纹 · 直接验证即可进入'; label.textContent='用指纹进入后台'; }
+    else{ el.textContent='首次使用 · 点击下方按钮录入指纹'; label.textContent='绑定指纹并进入'; }
+  }catch(e){ el.textContent='无法连接指纹服务'; label.textContent='用指纹进入后台'; }
 }
 
 $('fpLoginBtn').onclick = async () => {
@@ -673,6 +652,34 @@ $('fpLoginBtn').onclick = async () => {
   const btn=$('fpLoginBtn'); btn.disabled=true;
   try{
     if(!supported) throw new Error('当前环境不支持指纹登录（需 HTTPS + Windows Hello）');
+    // 首次：直接弹出 Windows Hello 录入，无需任何账号密码
+    if(!fpEnrolled){
+      msg.textContent='请在弹出的 Windows Hello 窗口录入指纹…';
+      const begin=await wa('register/begin');
+      if(!begin || begin.error) throw new Error((begin&&begin.error)||'无法开始指纹绑定');
+      const credential=await navigator.credentials.create({publicKey:{
+        challenge:b64u2buf(begin.challenge),
+        rp:begin.rp, user:{...begin.user,id:b64u2buf(begin.user.id)},
+        pubKeyCredParams:begin.pubKeyCredParams,
+        authenticatorSelection:begin.authenticatorSelection,
+        timeout:begin.timeout, attestation:begin.attestation,
+        excludeCredentials:(begin.excludeCredentials||[]).map(c=>({...c,id:b64u2buf(c.id)}))
+      }});
+      if(!credential) throw new Error('已取消指纹录入');
+      const reg=await wa('register/complete',{deviceName:'Windows Hello · '+(navigator.userAgent.match(/Windows NT [\d.]+/)?.[0]?.replace('Windows NT ','Windows ')||'Windows'), response:{
+        id:credential.id, rawId:buf2b64u(credential.rawId), type:credential.type,
+        response:{ attestationObject:buf2b64u(credential.response.attestationObject), clientDataJSON:buf2b64u(credential.response.clientDataJSON) },
+        clientExtensionResults:credential.getClientExtensionResults()
+      }});
+      if(!reg.ok) throw new Error(reg.error||'指纹录入失败');
+      fpEnrolled=true;
+      msg.textContent='✅ 指纹绑定成功，正在进入…'; msg.className='msg ok';
+      admin={ id:'admin', username:'管理员', role:'admin' };
+      localStorage.setItem(SESSION_KEY,JSON.stringify(admin));
+      localStorage.removeItem('qiaohua_session');   // 本站管理员不继承聊天应用会话
+      showAdmin();
+      return;
+    }
     const begin=await wa('login/begin');
     if(begin.error) throw new Error(begin.error);
     const credential=await navigator.credentials.get({
@@ -698,7 +705,7 @@ $('fpLoginBtn').onclick = async () => {
     qhAct('admin_login_ok',{method:'webauthn'});
     admin={ id:'admin', username:'管理员', role:'admin' };
     localStorage.setItem(SESSION_KEY,JSON.stringify(admin));
-    localStorage.setItem('qiaohua_session',JSON.stringify({id:'admin',username:'管理员',role:'admin'}));
+    localStorage.removeItem('qiaohua_session');   // 本站管理员不继承聊天应用会话
     msg.textContent='验证成功，正在进入…'; msg.className='msg ok';
     showAdmin();
   }catch(e){
@@ -708,46 +715,7 @@ $('fpLoginBtn').onclick = async () => {
   }
 };
 
-// 首次绑定：账号密码授权 → Windows Hello 创建凭据
-$('showBindBtn').onclick = () => { $('bindPanel').classList.toggle('hidden'); if(!$('bindPanel').classList.contains('hidden')) loadAdminPick(); };
-$('bindBtn').onclick = async () => {
-  const u=$('loginUser').value.trim(), p=$('loginPass').value;
-  const msg=$('bindMsg'); msg.className='msg'; msg.textContent='';
-  if(!u||!p){ msg.textContent='请填写管理员账号和密码'; msg.className='msg err'; return; }
-  if(!supported){ msg.textContent='当前环境不支持指纹绑定（需 HTTPS + Windows Hello）'; msg.className='msg err'; return; }
-  const btn=$('bindBtn'); btn.disabled=true; msg.textContent='正在验证管理员身份…';
-  try{
-    const begin=await wa('register/begin',{username:u,password:p});
-    if(begin.error||begin.ok===false) throw new Error(begin.error||'管理员凭据错误');
-    msg.textContent='请在弹出的 Windows Hello 窗口完成指纹录入…';
-    const credential=await navigator.credentials.create({publicKey:{
-      challenge:b64u2buf(begin.challenge),
-      rp:begin.rp, user:{...begin.user,id:b64u2buf(begin.user.id)},
-      pubKeyCredParams:begin.pubKeyCredParams,
-      authenticatorSelection:begin.authenticatorSelection,
-      timeout:begin.timeout, attestation:begin.attestation,
-      excludeCredentials:(begin.excludeCredentials||[]).map(c=>({...c,id:b64u2buf(c.id)}))
-    }});
-    if(!credential) throw new Error('已取消指纹录入');
-    const res=await wa('register/complete',{deviceName:'Windows Hello · '+navigator.userAgent.match(/Windows NT [\d.]+/)?.[0]?.replace('Windows NT ','Windows ')||'Windows', response:{
-      id:credential.id, rawId:buf2b64u(credential.rawId), type:credential.type,
-      response:{
-        attestationObject:buf2b64u(credential.response.attestationObject),
-        clientDataJSON:buf2b64u(credential.response.clientDataJSON)
-      },
-      clientExtensionResults:credential.getClientExtensionResults()
-    }});
-    btn.disabled=false;
-    if(!res.ok) throw new Error(res.error||'绑定失败');
-    msg.textContent='✅ 指纹绑定成功！以后直接点「用指纹进入后台」即可。'; msg.className='msg ok';
-    $('bindPanel').classList.add('hidden');
-    checkFingerprintStatus();
-  }catch(e){
-    btn.disabled=false; msg.textContent='绑定失败：'+((e&&e.message)||'未知错误'); msg.className='msg err';
-  }
-};
-$('loginPass').addEventListener('keydown', e => { if (e.key==='Enter') $('bindBtn').click(); });
-$('logoutBtn').onclick = () => { localStorage.removeItem(SESSION_KEY); localStorage.removeItem('qiaohua_session'); location.reload(); };
+$('logoutBtn').onclick = () => { localStorage.removeItem(SESSION_KEY); location.reload(); };
 checkFingerprintStatus();
 
 // 注册账号
@@ -851,7 +819,6 @@ window.goProfile=function(id){
   location.href='chat.html?profile='+encodeURIComponent(id);
 };
 
-loadAdminPick();
 if (admin && sb) showAdmin();
 </script>
 </body>
