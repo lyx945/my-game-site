@@ -3150,40 +3150,72 @@ layoutStage();
 
 /* 屏幕方向变化：重新量一次画布，竖屏直接可玩（已移除横屏提示） */
 function checkOrientation(){ layoutStage(); }
-/* ===== 三段串行：启动画面 → 创作者署名 → 致谢 → 游戏 ===== */
+/* ===== 三段串行：启动画面 → 创作者署名 → 致谢 → 游戏 =====
+   点击任意位置可立刻跳到下一段；跳过去后下一段仍按完整时长播放，除非再次点击。 */
 (function(){
   var sp=document.getElementById('splash'),cb=document.getElementById('creditBurst'),th=document.getElementById('thanksBurst');
   if(!sp)return;
-  var started=Date.now(),done=false;
-  function runThanks(){
-    if(!th)return;
-    th.classList.add('show');                       // 先盖住致谢遮罩（在署名遮罩之下）
-    setTimeout(function(){
-      th.classList.add('done');                     // 停留后淡出，露出游戏
-      setTimeout(function(){if(th.parentNode)th.parentNode.removeChild(th);},700);
-    },5200);   // 致谢停留 5.2s（原 2.6s，延长 2.6s 便于看清人名）
+  var DUR=[5200,4400,5200];           // splash / 署名 / 致谢 的停留时长
+  var started=Date.now(),booted=false,stage=-1,timer=null,ended=false;
+  var hint=null;
+
+  function clearT(){ if(timer){clearTimeout(timer);timer=null;} }
+  function drop(el,ms){ setTimeout(function(){ if(el&&el.parentNode)el.parentNode.removeChild(el); },ms||700); }
+  function showHint(){
+    if(hint)return;
+    hint=document.createElement('div');
+    hint.textContent='点击任意处跳过 · TAP TO SKIP';
+    hint.style.cssText='position:fixed;left:0;right:0;bottom:24px;text-align:center;z-index:10000;'+
+      'pointer-events:none;font-family:Georgia,"Songti SC",serif;font-size:12px;letter-spacing:.2em;'+
+      'color:rgba(201,169,97,.5);text-shadow:0 1px 6px rgba(0,0,0,.6);opacity:0;transition:opacity .6s ease';
+    document.body.appendChild(hint);
+    requestAnimationFrame(function(){ if(hint)hint.style.opacity='1'; });
   }
-  function runCredit(){
-    if(!cb)return;
-    cb.classList.add('show');                       // 遮罩瞬间盖住，内部文字动画随后展开
-    setTimeout(function(){
-      runThanks();                                  // 先盖住致谢层（在署名层之下）
-      cb.classList.add('done');                     // 再淡出署名，过渡期间不露游戏
-      setTimeout(function(){if(cb.parentNode)cb.parentNode.removeChild(cb);},700);
-    },4400);   // 创作者署名停留 4.4s（原 1.9s，延长 2.5s）
+  function hideHint(){
+    if(!hint)return;
+    var h=hint; hint=null; h.style.opacity='0'; setTimeout(function(){if(h.parentNode)h.parentNode.removeChild(h);},600);
   }
-  function finish(){
-    if(done)return;done=true;
-    var wait=Math.max(0,5200-(Date.now()-started));  // splash 5.2s（原 2.6s，延长 2.6s）
-    setTimeout(function(){
-      runCredit();                                  // 盖住署名遮罩（在 splash 之下）
-      sp.classList.add('done');                     // 再淡出 splash
-      setTimeout(function(){if(sp.parentNode)sp.parentNode.removeChild(sp);},600);
-    },wait);
+
+  /* 进入第 n 段：n=0 splash / 1 署名 / 2 致谢 / >=3 游戏 */
+  function go(n){
+    if(ended)return;
+    clearT();
+    if(n===1){                                   // splash → 创作者署名
+      if(cb)cb.classList.add('show');            // 先盖住（在 splash 之下）
+      sp.classList.add('done'); drop(sp,600);
+    }else if(n===2){                             // 署名 → 致谢
+      if(th)th.classList.add('show');            // 先盖住（在署名之下）
+      if(cb){cb.classList.add('done');drop(cb,700);}
+    }else if(n>=3){                             // 致谢 → 游戏
+      if(cb&&cb.parentNode)cb.parentNode.removeChild(cb);   // 连点兜底：清掉残留上层遮罩
+      if(sp&&sp.parentNode)sp.parentNode.removeChild(sp);
+      if(th){th.classList.add('done');drop(th,700);}
+      ended=true; clearT(); hideHint();
+      document.removeEventListener('click',onSkip,true);
+      document.removeEventListener('touchstart',onSkip,true);
+      return;
+    }
+    stage=n;
+    // 首段扣除页面加载已耗时间；被点击跳过的后续段一律重新按完整时长计时
+    var dur=(n===0)?Math.max(0,DUR[0]-(Date.now()-started)):DUR[n];
+    timer=setTimeout(function(){go(n+1);},dur);
   }
-  if(document.readyState==='complete')finish();
-  else window.addEventListener('load',finish);
-  setTimeout(finish,8000);   // 兜底：网络再慢也不会卡在 logo（须大于 splash 5.2s）
+  function onSkip(e){
+    if(ended)return;
+    if(e){ e.preventDefault(); e.stopPropagation(); }  // 跳过用的点击不透传到游戏
+    if(!booted){boot();}                              // 极端早点击：先启动序列再跳
+    go(stage+1);                                       // 立刻跳到下一段
+  }
+  function boot(){
+    if(booted||ended)return; booted=true;
+    showHint();
+    go(0);
+  }
+  document.addEventListener('click',onSkip,true);
+  document.addEventListener('touchstart',onSkip,true);
+  if(document.readyState==='complete')boot();
+  else window.addEventListener('load',boot);
+  setTimeout(boot,8000);   // 兜底：网络再慢也不会卡在 logo（须大于 splash 5.2s）
 })();
 window.addEventListener("resize", checkOrientation);
 window.addEventListener("orientationchange", function(){ setTimeout(checkOrientation, 120); });
