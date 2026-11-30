@@ -93,6 +93,56 @@
   .grp-card .gc-meta{font-size:11px;color:var(--muted);margin-top:5px;line-height:1.7}
   .grp-card .gc-owner{color:var(--brand);font-weight:600;cursor:pointer;text-decoration:underline}
   .grp-card .gc-owner:hover{color:var(--brand-2)}
+  /* ===== Windows Hello 指纹登录：暗金高级风（与站点一致） ===== */
+  .fp-login{background:linear-gradient(160deg,#1c1a16,#12110e);border-color:#3a3327;color:#f4eee2;
+    box-shadow:0 20px 60px rgba(0,0,0,.35);padding:38px 34px}
+  .fp-login h2{color:#f4eee2;font-size:20px;letter-spacing:.02em}
+  .fp-login .desc{color:#a89f8c}
+  .fp-badge{display:flex;justify-content:center;margin-bottom:20px}
+  .fp-ring{width:82px;height:82px;border-radius:50%;display:grid;place-items:center;
+    background:radial-gradient(circle at 50% 40%,#2c2820,#17140f);
+    border:1px solid rgba(216,180,108,.45);box-shadow:0 0 26px rgba(216,180,108,.18),inset 0 0 20px rgba(216,180,108,.08)}
+  .fp-ring span{font-size:34px;filter:grayscale(.25)}
+  .fp-btn{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;
+    padding:14px 20px;border:1px solid #d8b46c;border-radius:13px;cursor:pointer;
+    background:linear-gradient(135deg,rgba(216,180,108,.16),rgba(216,180,108,.05));
+    color:#f6e9c9;font-size:15px;font-weight:700;letter-spacing:.03em;transition:all .2s}
+  .fp-btn:hover{background:linear-gradient(135deg,rgba(216,180,108,.28),rgba(216,180,108,.1));transform:translateY(-1px)}
+  .fp-btn:disabled{opacity:.55;cursor:wait;transform:none}
+  .fp-btn-ico{font-size:18px}
+  .fp-status{text-align:center;font-size:12px;color:#8a7440;margin-top:14px}
+  .fp-foot{text-align:center;margin-top:18px}
+  .fp-login .link-btn{background:transparent;border-color:rgba(216,180,108,.3);color:#c9a961}
+  .fp-login .link-btn:hover{border-color:#d8b46c;color:#f6e9c9}
+  .fp-login .hint{background:rgba(216,180,108,.08);border-color:rgba(216,180,108,.3);color:#d8c9a5}
+  .fp-login .field label{color:#c9a961}
+  .fp-login .field input{background:#211e18;border-color:#3a3327;color:#f4eee2}
+  .fp-login .field input:focus{background:#28241d;border-color:#d8b46c}
+  .fp-login .msg.err{color:#ff8a8a}
+  .fp-login .msg.ok{color:#7ddba0}
+  .bind-panel{margin-top:22px;padding-top:20px;border-top:1px solid rgba(216,180,108,.18)}
+  .fp-login .admin-pick .item{border-color:#3a3327;background:#211e18}
+  .fp-login .admin-pick .item:hover{border-color:#d8b46c;background:#2c2820}
+  .fp-login .pick-label{color:#8a7440}
+  /* ===== 访问统计板块 ===== */
+  .stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:16px 0}
+  .stat-box{background:linear-gradient(150deg,#1c1a16,#141210);border:1px solid rgba(201,169,97,.22);
+    border-radius:13px;padding:16px 12px;text-align:center}
+  .st-num{font-family:"Fraunces",Georgia,serif;font-size:28px;font-weight:600;color:#c9a961;line-height:1.2}
+  .st-label{font-size:11px;color:#a89f8c;margin-top:5px}
+  .sub-title{font-size:13px;font-weight:700;color:#8a7440;margin:22px 0 10px;padding-bottom:7px;border-bottom:1px solid rgba(201,169,97,.18)}
+  .dev-card{border:1px solid var(--line);border-radius:12px;padding:13px 15px;margin-bottom:10px;background:var(--panel-2)}
+  .dev-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+  .dev-id{font-family:monospace;font-size:12px;font-weight:700;color:var(--brand-2);word-break:break-all}
+  .dev-tag{font-size:10px;font-weight:700;padding:2px 8px;border-radius:10px;background:var(--brand-soft);color:var(--brand)}
+  .dev-tag.fp{background:#fff0e0;color:#b26a00}
+  .dev-meta{font-size:12px;color:#5a6172;line-height:1.85}
+  .dev-meta b{color:var(--text)}
+  .trend{display:flex;align-items:flex-end;gap:5px;height:120px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .trend-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px}
+  .trend-bar{width:100%;max-width:26px;background:linear-gradient(180deg,#d8b46c,#c9a961);border-radius:5px 5px 0 0;min-height:2px;transition:height .4s}
+  .trend-day{font-size:10px;color:var(--muted)}
+  .trend-val{font-size:10px;color:#8a7440;font-weight:700}
   .hidden { display:none !important; }
   #toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:#1f2434; color:#fff; padding:10px 18px; border-radius:10px; font-size:13px; opacity:0; pointer-events:none; transition:opacity .2s; z-index:80; }
   #toast.show { opacity:1; }
@@ -103,18 +153,30 @@
 
 <div id="toast"></div>
 
-<!-- 登录视图 -->
-<div id="loginCard" class="card">
-  <div class="lock">🔐</div>
+<!-- 登录视图：Windows Hello 指纹 -->
+<div id="loginCard" class="card fp-login">
+  <div class="fp-badge"><div class="fp-ring"><span>👆</span></div></div>
   <h2>管理员登录</h2>
-  <div class="desc">请输入管理员账号与密码。此入口不对外展示。</div>
-  <div class="hint">演示级安全：账号密码存于数据库且前端可读取，请勿在此填写真实重要密码。</div>
-  <div class="pick-label">选择已有管理员账号（或直接在下方手动输入）</div>
-  <div class="admin-pick" id="adminPick"><div class="empty">加载中…</div></div>
-  <div class="field"><label>账号</label><input id="loginUser" placeholder="管理员账号" autocomplete="off"></div>
-  <div class="field"><label>密码</label><input id="loginPass" type="password" placeholder="密码"></div>
-  <button class="btn" id="loginBtn" style="width:100%">登录后台</button>
+  <div class="desc">使用此设备的 Windows Hello 指纹验证身份</div>
+  <button class="fp-btn" id="fpLoginBtn">
+    <span class="fp-btn-ico">🔒</span>
+    <span>用指纹进入后台</span>
+  </button>
   <div class="msg" id="loginMsg"></div>
+  <div id="fpStatus" class="fp-status">正在检测指纹凭据…</div>
+  <div class="fp-foot">
+    <button class="link-btn" id="showBindBtn" type="button">首次在这台电脑绑定指纹</button>
+  </div>
+  <!-- 隐藏的首次绑定入口：需管理员账号密码授权，绑定后正常使用指纹 -->
+  <div id="bindPanel" class="bind-panel hidden">
+    <div class="hint">首次绑定需要用管理员账号密码授权一次，之后登录只需指纹。请在本人的 Windows 电脑上操作。</div>
+    <div class="pick-label">选择管理员账号</div>
+    <div class="admin-pick" id="adminPick"><div class="empty">加载中…</div></div>
+    <div class="field"><label>账号</label><input id="loginUser" placeholder="管理员账号" autocomplete="off"></div>
+    <div class="field"><label>密码</label><input id="loginPass" type="password" placeholder="密码"></div>
+    <button class="btn" id="bindBtn" style="width:100%">绑定这台设备的指纹</button>
+    <div class="msg" id="bindMsg"></div>
+  </div>
   <div style="margin-top:16px;text-align:center"><a class="link-btn" href="chat.html">← 返回聊天页</a></div>
 </div>
 
@@ -127,6 +189,24 @@
       <a class="link-btn" href="chat.html">去聊天页</a>
       <button class="link-btn" id="logoutBtn">退出登录</button>
     </div>
+  </div>
+
+  <!-- 访问统计：方案3 设备指纹去重 + 完整用户画像 -->
+  <div class="card" id="visitStatsCard">
+    <h2>📊 访问统计与设备画像</h2>
+    <div class="desc">按稳定设备 ID 去重：同一设备每天只计一次访问。下方为每台设备的完整画像。</div>
+    <div class="stat-grid" id="visitStatGrid">
+      <div class="stat-box"><div class="st-num" id="vsDevices">—</div><div class="st-label">设备总数</div></div>
+      <div class="stat-box"><div class="st-num" id="vsDays">—</div><div class="st-label">去重访问人次</div></div>
+      <div class="stat-box"><div class="st-num" id="vsHits">—</div><div class="st-label">原始打开次数</div></div>
+      <div class="stat-box"><div class="st-num" id="vsToday">—</div><div class="st-label">今日访问设备</div></div>
+    </div>
+    <div class="sub-title">设备画像清单 <button class="btn btn-outline btn-sm" id="vsRefresh" style="float:right">刷新</button></div>
+    <div id="deviceList"><div class="empty">加载中…</div></div>
+    <div class="sub-title">近 14 天去重访问趋势</div>
+    <div id="visitTrend" class="trend"></div>
+    <div class="sub-title">已绑定指纹设备</div>
+    <div id="credList"><div class="empty">加载中…</div></div>
   </div>
 
   <div class="card" id="requestCard">
@@ -230,6 +310,71 @@ async function loadAdminPick(){
     box.appendChild(it);
   });
 }
+// ===== 访问统计：方案3 设备指纹去重 + 完整画像 =====
+function arrJson(v){try{const a=JSON.parse(v||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
+async function loadVisitStats(){
+  if(!sb) return;
+  try{
+    const [{data:profiles,error:e1},{data:visits,error:e2},{data:creds}] = await Promise.all([
+      sb.from('device_profiles').select('*').order('last_seen',{ascending:false}),
+      sb.from('device_visits').select('device_id,visit_date,path,hits,ip,region,device_type,browser').order('visit_date',{ascending:false}),
+      wa('list_credentials').catch(()=>({credentials:[]}))
+    ]);
+    if(e1||e2) throw new Error((e1||e2).message);
+    const ps=profiles||[], vs=visits||[];
+    $('vsDevices').textContent=ps.length.toLocaleString('zh-CN');
+    $('vsDays').textContent=vs.length.toLocaleString('zh-CN');
+    $('vsHits').textContent=vs.reduce((s,v)=>s+(v.hits||0),0).toLocaleString('zh-CN');
+    const today=new Date().toISOString().slice(0,10);
+    $('vsToday').textContent=vs.filter(v=>v.visit_date===today).length.toLocaleString('zh-CN');
+
+    // 设备画像清单
+    const box=$('deviceList');
+    if(!ps.length){ box.innerHTML='<div class="empty">暂无访问数据</div>'; }
+    else{
+      box.innerHTML=ps.map(p=>{
+        const ips=arrJson(p.ip_prefixes), regions=arrJson(p.regions), paths=arrJson(p.paths);
+        const isFp=String(p.device_id).indexOf('fp-')===0;
+        return '<div class="dev-card">'+
+          '<div class="dev-head"><span class="dev-id">'+esc(p.device_id)+'</span>'+
+            '<span class="dev-tag '+(isFp?'fp':'')+'">'+(isFp?'特征指纹':'稳定UUID')+'</span>'+
+            '<span class="dev-tag">'+esc(p.active_days||0)+' 天活跃</span></div>'+
+          '<div class="dev-meta">'+
+            '<div>🌐 IP：<b>'+esc(p.first_ip||'—')+'</b>'+(p.last_ip&&p.last_ip!==p.first_ip?' → '+esc(p.last_ip):'')+
+              (ips.length?' <span style="color:var(--muted)">['+ips.map(esc).join(', ')+']</span>':'')+'</div>'+
+            '<div>📍 地区：<b>'+(regions.length?regions.map(esc).join(' / '):'未知')+'</b>　💻 设备：<b>'+esc(p.device_type||'—')+' · '+esc(p.os||'—')+' · '+esc(p.browser||'—')+'</b></div>'+
+            '<div>🕐 首次：<b>'+esc((p.first_seen||'').replace('T',' ').slice(0,16))+'</b>　最近：<b>'+esc((p.last_seen||'').replace('T',' ').slice(0,16))+'</b>　打开：<b>'+(p.total_hits||0)+'</b> 次</div>'+
+            '<div>🖥️ 屏幕：<b>'+esc(p.screen||'—')+'</b>　语言：<b>'+esc(p.language||'—')+'</b>　时区：<b>'+esc(p.timezone||'—')+'</b></div>'+
+            '<div>📄 访问页面：<b>'+paths.map(esc).join(', ')+'</b></div>'+
+            '<div style="color:var(--muted);font-size:11px;word-break:break-all;margin-top:4px">UA：'+esc((p.user_agent||'—').slice(0,140))+'</div>'+
+          '</div></div>';
+      }).join('');
+    }
+
+    // 近14天趋势（按去重人次）
+    const days=[], map={};
+    for(let i=13;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const k=d.toISOString().slice(0,10);days.push(k);map[k]=0;}
+    vs.forEach(v=>{ if(map[v.visit_date]!==undefined) map[v.visit_date]++; });
+    const max=Math.max(1,...Object.values(map));
+    $('visitTrend').innerHTML=days.map(k=>{
+      const n=map[k], h=Math.round(n/max*100);
+      return '<div class="trend-col"><span class="trend-val">'+(n||'')+'</span>'+
+        '<div class="trend-bar" style="height:'+Math.max(2,h)+'%"></div>'+
+        '<span class="trend-day">'+k.slice(5)+'</span></div>';
+    }).join('');
+
+    // 指纹设备
+    const cl=$('credList');
+    const cs=creds.credentials||[];
+    cl.innerHTML=cs.length?cs.map(c=>
+      '<div class="req-item"><div class="req-head"><span class="req-name">👆 '+esc(c.device_name)+'</span>'+
+      '<span class="req-time">'+esc((c.created_at||'').replace('T',' ').slice(0,16))+'</span></div>'+
+      '<div class="req-pass">最近使用：'+esc((c.last_used_at||'').replace('T',' ').slice(0,16))+'　计数器：'+esc(c.counter)+'</div></div>'
+    ).join('') : '<div class="empty">尚未绑定指纹设备</div>';
+  }catch(e){ $('deviceList').innerHTML='<div class="empty">统计加载失败：'+esc(e.message)+'</div>'; }
+}
+$('vsRefresh').onclick = loadVisitStats;
+
 function showAdmin() {
   $('loginCard').classList.add('hidden');
   $('adminView').classList.remove('hidden');
@@ -240,6 +385,7 @@ function showAdmin() {
   loadAllGroups();
   loadAIModelAdmin();
   loadLiveRooms();
+  loadVisitStats();
   if(window.__liveTimer)clearInterval(window.__liveTimer);
   window.__liveTimer=setInterval(function(){
     if(!$('adminView').classList.contains('hidden'))loadLiveRooms();
@@ -504,34 +650,105 @@ async function processRequest(req,action,rejectReason,grantRole){
   }catch(e){qhAct('admin_process_fail',{action:action,msg:(e&&e.message)||''});toast('处理失败：'+e.message);}
 }
 
-// 登录：查 accounts 表校验 role=admin
-$('loginBtn').onclick = async () => {
-  const u = $('loginUser').value.trim(), p = $('loginPass').value;
-  const msg = $('loginMsg'); msg.className='msg'; msg.textContent='';
-  if (!u || !p) { msg.textContent='请填写账号和密码'; msg.className='msg err'; return; }
-  if (!sb) { msg.textContent='SDK 未加载'; msg.className='msg err'; return; }
-  $('loginBtn').disabled = true;
-  qhAct('admin_login_try',{});
-  try {
-    const res = await fetch(SUPABASE_URL + '/functions/v1/account-guard', {
-      method:'POST',
-      headers:{'apikey':SUPABASE_ANON_KEY,'Authorization':'Bearer '+SUPABASE_ANON_KEY,'Content-Type':'application/json'},
-      body:JSON.stringify({ action:'login', username:u, password:p, role:'admin' })
+// ===== WebAuthn 指纹登录（Windows Hello）=====
+const WA_URL = SUPABASE_URL + '/functions/v1/admin-webauthn';
+const WA_HEAD = {'apikey':SUPABASE_ANON_KEY,'Authorization':'Bearer '+SUPABASE_ANON_KEY,'Content-Type':'application/json'};
+async function wa(action, extra){ 
+  const r = await fetch(WA_URL,{method:'POST',headers:WA_HEAD,body:JSON.stringify(Object.assign({action:action},extra||{}))});
+  return await r.json();
+}
+const b64u2buf = (s) => { const pad=s.length%4?'='.repeat(4-s.length%4):''; const bin=atob(s.replace(/-/g,'+').replace(/_/g,'/')+pad); const o=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++)o[i]=bin.charCodeAt(i); return o; };
+const buf2b64u = (b) => { let s=''; for(const x of new Uint8Array(b))s+=String.fromCharCode(x); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); };
+const supported = !!(window.PublicKeyCredential && window.crypto && window.crypto.subtle && location.protocol==='https:');
+
+async function checkFingerprintStatus(){
+  const el=$('fpStatus');
+  if(!supported){ el.textContent = location.protocol!=='https:' ? '指纹登录需要 HTTPS 环境' : '此浏览器不支持指纹登录'; return; }
+  try{ const s=await wa('status'); el.textContent = s.enrolled ? '检测到已绑定的指纹凭据' : '尚未绑定指纹，请点下方「首次绑定」'; }
+  catch(e){ el.textContent='无法连接指纹服务'; }
+}
+
+$('fpLoginBtn').onclick = async () => {
+  const msg=$('loginMsg'); msg.className='msg'; msg.textContent='正在等待指纹验证…';
+  const btn=$('fpLoginBtn'); btn.disabled=true;
+  try{
+    if(!supported) throw new Error('当前环境不支持指纹登录（需 HTTPS + Windows Hello）');
+    const begin=await wa('login/begin');
+    if(begin.error) throw new Error(begin.error);
+    const credential=await navigator.credentials.get({
+      publicKey:{
+        challenge:b64u2buf(begin.challenge), rpId:begin.rpId,
+        allowCredentials:(begin.allowCredentials||[]).map(c=>({...c,id:b64u2buf(c.id)})),
+        userVerification:'required', timeout:60000
+      }
     });
-    const data = await res.json();
-    $('loginBtn').disabled = false;
-    if (data.error) { qhAct('admin_login_fail',{err:data.error}); msg.textContent='登录失败：'+data.error; msg.className='msg err'; return; }
-    if (!data.ok) { qhAct('admin_login_fail',{err:'bad_credentials'}); msg.textContent='账号或密码错误，或该账号不是管理员'; msg.className='msg err'; return; }
-    qhAct('admin_login_ok',{});
-    admin = { id:data.id, username:data.username, password:p };
-    localStorage.setItem(SESSION_KEY, JSON.stringify(admin));
-    // 同步聊天页会话：后台跳个人主页时，聊天页需识别为管理员以显示管理操作
-    localStorage.setItem('qiaohua_session', JSON.stringify({id:data.id,username:data.username,role:'admin'}));
+    if(!credential) throw new Error('已取消指纹验证');
+    const res=await wa('login/complete',{response:{
+      id:credential.id, rawId:buf2b64u(credential.rawId), type:credential.type,
+      response:{
+        authenticatorData:buf2b64u(credential.response.authenticatorData),
+        clientDataJSON:buf2b64u(credential.response.clientDataJSON),
+        signature:buf2b64u(credential.response.signature),
+        userHandle:credential.response.userHandle?buf2b64u(credential.response.userHandle):null
+      },
+      clientExtensionResults:credential.getClientExtensionResults()
+    }});
+    btn.disabled=false;
+    if(!res.ok) throw new Error(res.error||'指纹验证失败');
+    qhAct('admin_login_ok',{method:'webauthn'});
+    admin={ id:'admin', username:'管理员', role:'admin' };
+    localStorage.setItem(SESSION_KEY,JSON.stringify(admin));
+    localStorage.setItem('qiaohua_session',JSON.stringify({id:'admin',username:'管理员',role:'admin'}));
+    msg.textContent='验证成功，正在进入…'; msg.className='msg ok';
     showAdmin();
-  } catch(e) { qhAct('admin_login_error',{msg:(e&&e.message)||''}); $('loginBtn').disabled = false; msg.textContent='登录失败：'+(e.message||'网络异常'); msg.className='msg err'; }
+  }catch(e){
+    btn.disabled=false;
+    qhAct('admin_login_fail',{method:'webauthn',err:(e&&e.name)||'unknown'});
+    msg.textContent='指纹验证失败：'+((e&&e.message)||'未知错误'); msg.className='msg err';
+  }
 };
-$('loginPass').addEventListener('keydown', e => { if (e.key==='Enter') $('loginBtn').click(); });
+
+// 首次绑定：账号密码授权 → Windows Hello 创建凭据
+$('showBindBtn').onclick = () => { $('bindPanel').classList.toggle('hidden'); if(!$('bindPanel').classList.contains('hidden')) loadAdminPick(); };
+$('bindBtn').onclick = async () => {
+  const u=$('loginUser').value.trim(), p=$('loginPass').value;
+  const msg=$('bindMsg'); msg.className='msg'; msg.textContent='';
+  if(!u||!p){ msg.textContent='请填写管理员账号和密码'; msg.className='msg err'; return; }
+  if(!supported){ msg.textContent='当前环境不支持指纹绑定（需 HTTPS + Windows Hello）'; msg.className='msg err'; return; }
+  const btn=$('bindBtn'); btn.disabled=true; msg.textContent='正在验证管理员身份…';
+  try{
+    const begin=await wa('register/begin',{username:u,password:p});
+    if(begin.error||begin.ok===false) throw new Error(begin.error||'管理员凭据错误');
+    msg.textContent='请在弹出的 Windows Hello 窗口完成指纹录入…';
+    const credential=await navigator.credentials.create({publicKey:{
+      challenge:b64u2buf(begin.challenge),
+      rp:begin.rp, user:{...begin.user,id:b64u2buf(begin.user.id)},
+      pubKeyCredParams:begin.pubKeyCredParams,
+      authenticatorSelection:begin.authenticatorSelection,
+      timeout:begin.timeout, attestation:begin.attestation,
+      excludeCredentials:(begin.excludeCredentials||[]).map(c=>({...c,id:b64u2buf(c.id)}))
+    }});
+    if(!credential) throw new Error('已取消指纹录入');
+    const res=await wa('register/complete',{deviceName:'Windows Hello · '+navigator.userAgent.match(/Windows NT [\d.]+/)?.[0]?.replace('Windows NT ','Windows ')||'Windows', response:{
+      id:credential.id, rawId:buf2b64u(credential.rawId), type:credential.type,
+      response:{
+        attestationObject:buf2b64u(credential.response.attestationObject),
+        clientDataJSON:buf2b64u(credential.response.clientDataJSON)
+      },
+      clientExtensionResults:credential.getClientExtensionResults()
+    }});
+    btn.disabled=false;
+    if(!res.ok) throw new Error(res.error||'绑定失败');
+    msg.textContent='✅ 指纹绑定成功！以后直接点「用指纹进入后台」即可。'; msg.className='msg ok';
+    $('bindPanel').classList.add('hidden');
+    checkFingerprintStatus();
+  }catch(e){
+    btn.disabled=false; msg.textContent='绑定失败：'+((e&&e.message)||'未知错误'); msg.className='msg err';
+  }
+};
+$('loginPass').addEventListener('keydown', e => { if (e.key==='Enter') $('bindBtn').click(); });
 $('logoutBtn').onclick = () => { localStorage.removeItem(SESSION_KEY); localStorage.removeItem('qiaohua_session'); location.reload(); };
+checkFingerprintStatus();
 
 // 注册账号
 $('createBtn').onclick = async () => {
