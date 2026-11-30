@@ -266,13 +266,14 @@ const SUPABASE_URL = 'https://znqiksqldqthcnlbrwzi.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg';
 const $ = (id) => document.getElementById(id);
 
-let createClient = null;
-for (const url of [
-  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm',
-  'https://esm.sh/@supabase/supabase-js@2'
-]) { try { ({ createClient } = await import(url)); break; } catch(e) {} }
-if (!createClient) { $('loginMsg').textContent = 'Supabase SDK 加载失败，请检查网络'; $('loginMsg').className='msg err'; }
-const sb = createClient ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+// Supabase SDK 异步加载：不阻塞指纹登录（指纹只依赖 Edge Function，不依赖 SDK）
+let sb = null;
+const sbPromise = (async () => {
+  for (const url of [
+    'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm',
+    'https://esm.sh/@supabase/supabase-js@2'
+  ]) { try { const mod = await import(url); sb = mod.createClient(SUPABASE_URL, SUPABASE_ANON_KEY); return; } catch(e) {} }
+})();
 
 const SESSION_KEY = 'lyx_site_admin_session';   // 本站管理员独立会话，与悄悄话聊天应用无关
 let admin = null;
@@ -347,7 +348,8 @@ async function loadVisitStats(){
 }
 $('vsRefresh').onclick = loadVisitStats;
 
-function showAdmin() {
+async function showAdmin() {
+  await sbPromise;   // 等 SDK 就绪再加载后台数据；指纹登录本身不依赖它
   $('loginCard').classList.add('hidden');
   $('adminView').classList.remove('hidden');
   $('whoami').textContent = '当前登录：' + admin.username + '（管理员）';
@@ -838,7 +840,7 @@ window.goProfile=function(id){
   location.href='chat.html?profile='+encodeURIComponent(id);
 };
 
-if (admin && sb) showAdmin();
+if (admin) showAdmin();
 </script>
 </body>
 </html>
