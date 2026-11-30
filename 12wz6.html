@@ -3161,7 +3161,7 @@ function checkOrientation(){ layoutStage(); }
     setTimeout(function(){
       th.classList.add('done');                     // 停留后淡出，露出游戏
       setTimeout(function(){if(th.parentNode)th.parentNode.removeChild(th);},700);
-    },2600);
+    },5200);   // 致谢停留 5.2s（原 2.6s，延长 2.6s 便于看清人名）
   }
   function runCredit(){
     if(!cb)return;
@@ -3170,11 +3170,11 @@ function checkOrientation(){ layoutStage(); }
       runThanks();                                  // 先盖住致谢层（在署名层之下）
       cb.classList.add('done');                     // 再淡出署名，过渡期间不露游戏
       setTimeout(function(){if(cb.parentNode)cb.parentNode.removeChild(cb);},700);
-    },1900);
+    },4400);   // 创作者署名停留 4.4s（原 1.9s，延长 2.5s）
   }
   function finish(){
     if(done)return;done=true;
-    var wait=Math.max(0,2600-(Date.now()-started));  // splash 2.6s
+    var wait=Math.max(0,5200-(Date.now()-started));  // splash 5.2s（原 2.6s，延长 2.6s）
     setTimeout(function(){
       runCredit();                                  // 盖住署名遮罩（在 splash 之下）
       sp.classList.add('done');                     // 再淡出 splash
@@ -3183,7 +3183,7 @@ function checkOrientation(){ layoutStage(); }
   }
   if(document.readyState==='complete')finish();
   else window.addEventListener('load',finish);
-  setTimeout(finish,4000);   // 网络再慢也不会卡在 logo
+  setTimeout(finish,8000);   // 兜底：网络再慢也不会卡在 logo（须大于 splash 5.2s）
 })();
 window.addEventListener("resize", checkOrientation);
 window.addEventListener("orientationchange", function(){ setTimeout(checkOrientation, 120); });
