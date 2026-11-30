@@ -27,28 +27,16 @@
     }
     return ('00000000' + h.toString(16)).slice(-8);
   }
-  function uuid() {
-    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
-    var b = new Uint8Array(16);
-    if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(b);
-    else for (var i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256);
-    b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
-    var h = Array.prototype.map.call(b, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
-    return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
-  }
   function getDeviceId() {
-    try {
-      var id = localStorage.getItem(ID_KEY);
-      if (id && id.length >= 8) return id;
-    } catch (e) {}
-    // localStorage 被清：用设备特征生成稳定 ID（同一设备仍可复现）
+    // 以设备特征哈希为主 ID：清缓存/无痕模式下同一设备仍可复现，画像不分裂
     var fp = [navigator.userAgent || '', navigator.language || '',
       (screen.width || 0) + 'x' + (screen.height || 0),
-      (screen.colorDepth || 0), Intl.DateTimeFormat().resolvedOptions().timeZone || '',
-      navigator.platform || ''].join('|');
-    var id2 = 'fp-' + hash(fp);
-    try { localStorage.setItem(ID_KEY, id2); } catch (e) {}
-    return id2;
+      (screen.colorDepth || 0), (function(){ try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch(e) { return ''; } })(),
+      navigator.platform || '', navigator.hardwareConcurrency || '',
+      (window.devicePixelRatio || 0)].join('|');
+    var id = 'fp-' + hash(fp);
+    try { localStorage.setItem(ID_KEY, id); } catch (e) {}
+    return id;
   }
   function deviceType(ua) {
     if (/iPad|Tablet/i.test(ua)) return '平板';
