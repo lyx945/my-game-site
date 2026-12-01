@@ -346,6 +346,10 @@
         <button class="btn" id="doJoin">加入直播</button>
       </div>
     </div>
+    <div class="quota-row" id="publicQuotaRow" style="margin-top:18px">
+      <span id="publicQuotaText">中转额度 —</span>
+      <span class="track"><i id="publicQuotaBar"></i></span>
+    </div>
   </section>
 
   <!-- ③ 开播设置 -->
@@ -592,15 +596,39 @@
   var FUNC=SB_URL+'/functions/v1/account-guard';
   /* STUN 常开（拿到公网映射）；TURN 只在对端连不上时才启用。
      直连能通时不走中转，省带宽也更快；走不通才退到中继。
-     TURN_SERVERS 目前是公共中继（已不可靠）；将来换成自建 coturn 只需替换这一段。 */
+     TURN 走云端 turn-credentials 函数（HF×Cloudflare，10GB/月免费、无需信用卡）；
+     Token 只在服务端，前端只拿到短期凭据。云端不可用时降级为公共中继兜底。 */
   var STUN_SERVERS=[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun.cloudflare.com:3478']}];
   var TURN_SERVERS=[
     {urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turn:openrelay.metered.ca:443?transport=tcp'],
      username:'openrelayproject',credential:'openrelayproject'}
   ];
+  var TURN_FUNC=SB_URL+'/functions/v1/turn-credentials';
+  var TURN_HEAD={'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json'};
+  /* 启动时拉取云端 TURN 凭据；失败静默降级到公共中继，不阻塞游戏主流程。
+     凭据 TTL 1 小时，进房前若过期会自动刷新。 */
+  function loadTurnCreds(){
+    return fetch(TURN_FUNC,{method:'POST',headers:TURN_HEAD,body:JSON.stringify({ttl:3600})})
+      .then(function(r){return r.json();})
+      .then(function(d){
+        if(d&&d.ok&&Array.isArray(d.iceServers)&&d.iceServers.length){
+          state.turnServers=d.iceServers;
+          state.turnSource=d.source||'cloud';
+          state.turnExpire=Date.now()+Math.max(60,(d.ttl||3600)-120)*1000;
+          qhAct('turn_creds_ok',{source:state.turnSource,n:d.iceServers.length});
+        }else{
+          qhAct('turn_creds_fail',{err:(d&&d.error)||'bad_response'});
+        }
+      })
+      .catch(function(e){qhAct('turn_creds_fail',{err:'network'});});
+  }
+  function turnServers(){
+    if(state.turnServers&&state.turnServers.length&&Date.now()<state.turnExpire)return state.turnServers;
+    return TURN_SERVERS;   // 云端凭据不可用 → 公共中继兜底
+  }
   function iceConfig(){
     var servers=STUN_SERVERS.slice();
-    if(state.relayEnabled)servers=servers.concat(TURN_SERVERS);
+    if(state.relayEnabled)servers=servers.concat(turnServers());
     return {iceServers:servers,iceCandidatePoolSize:0,bundlePolicy:'max-bundle'};
   }
   /* ICE 候选必须等 remoteDescription 设好再 add，否则会报错并被丢弃。
@@ -656,7 +684,8 @@
     dmSize:16,dmPos:'middle',pipWin:null,pipLayer:null,
     rec:null,recParts:0,recTimer:null,
     relayEnabled:false,failCount:0,diagSent:false,
-    quota:null,peerBytes:new Map(),relayPending:0,quotaTimer:null,usageTimer:null,
+    turnServers:null,turnSource:'',turnExpire:0,
+    quota:null,peerBytes:new Map(),relayPending:0,quotaTimer:null,usageTimer:null,turnTimer:null,
     diag:{local:{},remote:{},attempts:0}};
 
   /* ================= 基础工具 ================= */
@@ -1837,16 +1866,19 @@
     }catch(e){return null;}
   }
   function renderQuota(){
-    var el=$('quotaText'),bar=$('quotaBar'),row=$('quotaRow');
-    if(!el||!bar||!row)return;
     var q=state.quota;
-    if(!q){el.textContent='中转额度 —';return;}
-    var used=q.used||0,lim=q.limit_bytes||1;
-    var pct=Math.min(100,Math.round(used/lim*1000)/10);
-    el.textContent='中转额度 '+fmtBytes(used)+' / '+(q.limit_gb||0)+' GB（本月）';
-    bar.style.width=pct+'%';
-    row.classList.toggle('warn',pct>=70&&pct<100);
-    row.classList.toggle('over',pct>=100);
+    // 房间内与公共界面两处配额显示，共用同一份数据
+    [['quotaText','quotaBar','quotaRow'],['publicQuotaText','publicQuotaBar','publicQuotaRow']].forEach(function(ids){
+      var el=$(ids[0]),bar=$(ids[1]),row=$(ids[2]);
+      if(!el||!bar||!row)return;
+      if(!q){el.textContent='中转额度 —';bar.style.width='0%';row.classList.remove('warn','over');return;}
+      var used=q.used||0,lim=q.limit_bytes||1;
+      var pct=Math.min(100,Math.round(used/lim*1000)/10);
+      el.textContent='中转额度 '+fmtBytes(used)+' / '+(q.limit_gb||0)+' GB（本月）';
+      bar.style.width=pct+'%';
+      row.classList.toggle('warn',pct>=70&&pct<100);
+      row.classList.toggle('over',pct>=100);
+    });
   }
   function onQuotaExhausted(){
     if(!state.quota||!state.quota.blocked)return;
@@ -1908,10 +1940,13 @@
     loadQuota();
     state.quotaTimer=setInterval(loadQuota,60000);
     state.usageTimer=setInterval(sampleRelayUsage,10000);
+    // TURN 凭据 TTL 1 小时：每 50 分钟续一次，避免直播中途过期退回失效的公共中继
+    state.turnTimer=setInterval(loadTurnCreds,50*60*1000);
   }
   function stopQuotaTimers(){
     if(state.quotaTimer){clearInterval(state.quotaTimer);state.quotaTimer=null;}
     if(state.usageTimer){clearInterval(state.usageTimer);state.usageTimer=null;}
+    if(state.turnTimer){clearInterval(state.turnTimer);state.turnTimer=null;}
     flushRelayBytes();
   }
 
@@ -1929,7 +1964,8 @@
       '<br>对端候选：'+fmt(d.remote)+
       '<br>重试：'+d.attempts+' 次'+
       '<br>中转：'+(state.relayEnabled?'已启用':'未启用')+
-      '<br>中继来源：内置公共中继（待替换）';
+      '<br>中继来源：'+(state.turnSource==='hf-cloudflare'?'Cloudflare TURN（HF 免费 10GB/月）':
+        (state.turnServers&&state.turnServers.length?'云端 TURN':'内置公共中继（兜底）'));
   }
   function diagText(){
     var pc=state.pc;
@@ -2420,6 +2456,9 @@
 
     loadDmPrefs();
     show('landing');
+    // 公共界面：启动时拉云端 TURN 凭据 + 显示中转流量（未进房也能看）
+    loadTurnCreds();
+    startQuotaTimers();
     var c=cap(),msgs=[];
     if(!c.secure)msgs.push('<b>当前不是 HTTPS 环境</b>，浏览器会拒绝访问摄像头/麦克风。');
     if(c.wechat)msgs.push('<b>你正在微信内置浏览器中打开</b>，摄像头与屏幕共享很可能不可用。<br/>建议点右上角「···」→「在浏览器中打开」。');
