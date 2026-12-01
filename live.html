@@ -350,6 +350,14 @@
       <span id="publicQuotaText">中转额度 —</span>
       <span class="track"><i id="publicQuotaBar"></i></span>
     </div>
+    <div class="cards" style="margin-top:16px">
+      <div class="card">
+        <span class="ico">▶</span>
+        <h2>我的回放</h2>
+        <p>你看过或参与过的直播，结束后会保留分段回放。点开即可回看当时的画面。</p>
+        <button class="btn" id="toReplays">查看回放</button>
+      </div>
+    </div>
   </section>
 
   <!-- ③ 开播设置 -->
@@ -523,6 +531,20 @@
 </div>
 
 <!-- 个人资料 -->
+<!-- 回放列表与播放 -->
+<div class="modal" id="replayModal">
+  <div class="box" style="max-width:720px">
+    <h3>▶ 我的回放</h3>
+    <div id="replayList"><div class="kv"><span>加载中…</span></div></div>
+    <div id="replayPlayerWrap" class="hidden" style="margin-top:16px">
+      <video id="replayVideo" controls playsinline style="width:100%;border-radius:10px;background:#000"></video>
+      <div id="replayNow" class="kv"><span>正在播放</span><span>—</span></div>
+      <button class="btn btn-sm" id="replayBack" style="width:100%;margin-top:8px">返回列表</button>
+    </div>
+    <button class="btn btn-sm" id="replayClose" style="width:100%;margin-top:14px">关闭</button>
+  </div>
+</div>
+
 <div class="modal" id="pfModal">
   <div class="box">
     <div class="pf-head">
@@ -2199,6 +2221,67 @@
     }catch(e){console.warn('[participant]',e);}
   }
 
+  /* ================= 回放列表（我参与过的房间） ================= */
+  function fmtDur(sec){
+    sec=Math.max(0,Math.round(sec||0));
+    var m=Math.floor(sec/60),s=sec%60;
+    return m+':'+String(s).padStart(2,'0');
+  }
+  async function openReplays(){
+    $('replayModal').classList.add('open');
+    $('replayPlayerWrap').classList.add('hidden');
+    $('replayList').innerHTML='<div class="kv"><span>加载中…</span></div>';
+    if(!myId){
+      $('replayList').innerHTML='<div class="kv"><span>请先登录后再查看回放</span></div>';
+      return;
+    }
+    try{
+      // 我参与过的房间 → 这些房间的回放分段（主播或观众都算）
+      var pr=await sb.from('live_participants').select('room_id,title,host_name,joined_at')
+        .eq('user_id',myId).order('joined_at',{ascending:false});
+      var rooms=(pr.data||[]);
+      if(!rooms.length){$('replayList').innerHTML='<div class="kv"><span>还没有参与过直播，暂无回放</span></div>';return;}
+      var ids=rooms.map(function(r){return r.room_id;});
+      var rr=await sb.from('live_replays').select('*').in('room_id',ids).order('created_at',{ascending:true});
+      var parts=rr.data||[];
+      if(!parts.length){$('replayList').innerHTML='<div class="kv"><span>你参与的直播还没有回放片段</span></div>';return;}
+      // 按房间分组
+      var byRoom={};
+      parts.forEach(function(p){
+        var k=p.room_id;
+        if(!byRoom[k]){
+          var meta=rooms.find(function(r){return r.room_id===k;})||{};
+          byRoom[k]={title:p.title||meta.title||'未命名直播',host:p.host_name||meta.host_name||'—',code:p.code||'',date:p.created_at,list:[]};
+        }
+        byRoom[k].list.push(p);
+      });
+      var html=Object.keys(byRoom).map(function(k){
+        var g=byRoom[k];
+        var total=g.list.reduce(function(s,p){return s+(p.duration_sec||0);},0);
+        var head='<div class="kv" style="color:var(--gold)"><span>'+esc(g.title)+'</span><span>'+esc(g.host)+' · '+fmtDur(total)+'</span></div>';
+        var items=g.list.map(function(p,i){
+          return '<button class="btn btn-sm replay-item" data-url="'+esc(p.file_url)+'" data-label="'+esc(g.title)+' · 第'+p.part+'段" style="width:100%;margin:4px 0">▶ 第'+p.part+'段 · '+fmtDur(p.duration_sec)+' · '+fmtBytes(p.size_bytes||0)+'</button>';
+        }).join('');
+        return head+items;
+      }).join('');
+      $('replayList').innerHTML=html;
+      Array.prototype.forEach.call($('replayList').querySelectorAll('.replay-item'),function(btn){
+        btn.addEventListener('click',function(){
+          var v=$('replayVideo');
+          v.src=btn.getAttribute('data-url');
+          $('replayNow').querySelector('span:last-child').textContent=btn.getAttribute('data-label');
+          $('replayList').classList.add('hidden');
+          $('replayPlayerWrap').classList.remove('hidden');
+          v.play().catch(function(){});
+          qhAct('replay_play',{label:btn.getAttribute('data-label')});
+        });
+      });
+    }catch(e){
+      console.warn('[replay list]',e);
+      $('replayList').innerHTML='<div class="kv"><span>回放加载失败：'+esc((e&&e.message)||'未知错误')+'</span></div>';
+    }
+  }
+
   /* ================= 事件绑定 ================= */
   $('lgBtn').addEventListener('click',doLogin);
   $('lgPass').addEventListener('keydown',function(e){if(e.key==='Enter')doLogin();});
@@ -2208,6 +2291,23 @@
   $('hostChip').addEventListener('click',function(){
     if(!state.room)return;
     openProfile(state.role==='host'?myId:state.room.host_id);
+  });
+
+  $('toReplays').addEventListener('click',function(){ openReplays(); });
+  $('replayClose').addEventListener('click',function(){
+    $('replayModal').classList.remove('open');
+    try{$('replayVideo').pause();$('replayVideo').src='';}catch(e){}
+  });
+  $('replayBack').addEventListener('click',function(){
+    try{$('replayVideo').pause();$('replayVideo').src='';}catch(e){}
+    $('replayPlayerWrap').classList.add('hidden');
+    $('replayList').classList.remove('hidden');
+  });
+  $('replayModal').addEventListener('click',function(e){
+    if(e.target===this){
+      try{$('replayVideo').pause();$('replayVideo').src='';}catch(e2){}
+      this.classList.remove('open');
+    }
   });
 
   $('toSetup').addEventListener('click',async function(){
