@@ -3157,17 +3157,18 @@ function checkOrientation(){ layoutStage(); }
   if(!sp)return;
   var DUR=[5200,4400,5200];           // splash / 署名 / 致谢 的停留时长
   var started=Date.now(),booted=false,stage=-1,timer=null,ended=false;
-  var hint=null;
+  var hint=null,lastSkipAt=0;
+  var SKIP_GAP=450;   // 去重窗口：触摸设备一次点击会先后触发 touchstart + click，450ms 内只算一次
 
   function clearT(){ if(timer){clearTimeout(timer);timer=null;} }
   function drop(el,ms){ setTimeout(function(){ if(el&&el.parentNode)el.parentNode.removeChild(el); },ms||700); }
   function showHint(){
     if(hint)return;
     hint=document.createElement('div');
-    hint.textContent='点击任意处跳过 · TAP TO SKIP';
-    hint.style.cssText='position:fixed;left:0;right:0;bottom:24px;text-align:center;z-index:10000;'+
-      'pointer-events:none;font-family:Georgia,"Songti SC",serif;font-size:12px;letter-spacing:.2em;'+
-      'color:rgba(201,169,97,.5);text-shadow:0 1px 6px rgba(0,0,0,.6);opacity:0;transition:opacity .6s ease';
+    hint.textContent='点击任意区跳过';
+    hint.style.cssText='position:fixed;right:14px;bottom:12px;text-align:right;z-index:10000;'+
+      'pointer-events:none;font-family:Georgia,"Songti SC",serif;font-size:11px;letter-spacing:.08em;'+
+      'color:rgba(201,169,97,.32);text-shadow:0 1px 4px rgba(0,0,0,.6);opacity:0;transition:opacity .6s ease';
     document.body.appendChild(hint);
     requestAnimationFrame(function(){ if(hint)hint.style.opacity='1'; });
   }
@@ -3202,6 +3203,12 @@ function checkOrientation(){ layoutStage(); }
   }
   function onSkip(e){
     if(ended)return;
+    var now=Date.now();
+    if(now-lastSkipAt<SKIP_GAP){                       // 触摸设备 touchstart+click 去重
+      if(e){e.preventDefault();e.stopPropagation();}
+      return;
+    }
+    lastSkipAt=now;
     if(e){ e.preventDefault(); e.stopPropagation(); }  // 跳过用的点击不透传到游戏
     if(!booted){boot();}                              // 极端早点击：先启动序列再跳
     go(stage+1);                                       // 立刻跳到下一段
