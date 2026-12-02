@@ -121,6 +121,19 @@
   .ann-item{border:1px solid var(--line);border-radius:11px;padding:13px 15px;margin-bottom:9px;background:var(--panel-2)}
   .ann-item b{font-size:13.5px}.ann-item p{margin:6px 0 0;font-size:12.5px;color:#5a6172;line-height:1.7}
   .ann-item .meta{font-size:11px;color:var(--muted);margin-top:7px}
+  /* 侧栏未读徽章 */
+  .nav-badge{background:#e5484d;color:#fff;font-size:10px;font-weight:700;border-radius:11px;
+    padding:1px 6px;min-width:17px;text-align:center;margin-left:auto;line-height:1.55}
+  /* 联系留言卡片 */
+  .ct-item{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:10px;background:var(--panel-2)}
+  .ct-item.unread{border-color:rgba(91,91,214,.45);background:#fff;box-shadow:0 2px 12px rgba(91,91,214,.07)}
+  .ct-head{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:8px}
+  .ct-name{font-weight:700;font-size:14px}
+  .ct-tag{font-size:10px;font-weight:600;padding:2px 8px;border-radius:10px;background:var(--brand-soft);color:var(--brand)}
+  .ct-mail{font-size:12px;color:var(--brand);text-decoration:none;word-break:break-all}
+  .ct-mail:hover{text-decoration:underline}
+  .ct-msg{font-size:13px;line-height:1.8;color:#4a5162;margin-top:7px;white-space:pre-wrap;word-break:break-word}
+  .ct-foot{display:flex;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap}
   /* ===== 公告富文本编辑器（Quill） ===== */
   .rt-wrap{border:1px solid var(--line);border-radius:10px;background:#fff;overflow:hidden}
   .rt-wrap .ql-toolbar.ql-snow{border:0;border-bottom:1px solid var(--line);background:var(--panel-2);
@@ -165,6 +178,7 @@
       <button data-tab="overview" class="on"><span class="ico">📊</span>站点总览</button>
       <button data-tab="projects"><span class="ico">🧩</span>项目管理</button>
       <button data-tab="devices"><span class="ico">💻</span>设备画像</button>
+      <button data-tab="contact"><span class="ico">✉️</span>联系<span class="nav-badge" id="contactBadge" hidden></span></button>
       <button data-tab="announce"><span class="ico">📢</span>全站公告</button>
     </nav>
     <div class="foot">LYX STUDIO · 2026<br>仅授权设备可访问</div>
@@ -245,6 +259,20 @@
       <div class="card">
         <h2>公告列表</h2>
         <div id="annList"><div class="empty">加载中…</div></div>
+      </div>
+    </section>
+
+    <!-- 联系：主页底部表单提交的留言 -->
+    <section class="panel" id="p-contact">
+      <div class="card">
+        <h2>联系留言</h2>
+        <div class="desc">主页底部「发送项目简报」表单提交的内容，按时间倒序。点「已读」可标记处理状态。</div>
+        <div class="stat-grid" id="ctStats">
+          <div class="stat-box"><div class="st-num" id="ctTotal">—</div><div class="st-label">留言总数</div></div>
+          <div class="stat-box"><div class="st-num" id="ctUnread">—</div><div class="st-label">未读</div></div>
+        </div>
+        <div class="sub-title">全部留言 <div class="spacer"></div><button class="btn btn-outline btn-sm" id="ctRefresh">刷新</button></div>
+        <div id="ctList"><div class="empty">加载中…</div></div>
       </div>
     </section>
   </main>
@@ -329,7 +357,7 @@ async function enterAdmin(){
   await sbReady;
   $('loginCard').classList.add('hidden');
   $('shell').classList.remove('hidden');
-  loadOverview();loadProjects();loadDevices();loadAnnouncements();
+  loadOverview();loadProjects();loadDevices();loadAnnouncements();loadContact(true);
 }
 $('logoutBtn').onclick=()=>location.reload();
 
@@ -343,6 +371,7 @@ document.querySelectorAll('.side nav button').forEach(btn=>{
     $('pageTitle').textContent=this.textContent.trim();
     // 公告编辑器懒初始化：容器可见后再建 Quill，避免隐藏状态下尺寸/工具栏异常
     if(this.dataset.tab==='announce'&&typeof ensureQuill==='function')ensureQuill();
+    if(this.dataset.tab==='contact')loadContact();
   };
 });
 
@@ -514,6 +543,54 @@ async function loadAnnouncements(){
     });
   }catch(e){$('annList').innerHTML='<div class="empty">加载失败：'+esc(e.message)+'</div>';}
 }
+/* ===== 联系留言 ===== */
+let CONTACT=[];
+async function loadContact(silent){
+  const res=await adminWrite('contact_list',{});
+  if(!res||!res.ok){
+    if(!silent&&$('ctList'))$('ctList').innerHTML='<div class="empty">加载失败：'+esc((res&&res.error)||'未知')+'</div>';
+    return;
+  }
+  CONTACT=res.rows||[];
+  const unread=res.unread||0;
+  const badge=$('contactBadge');
+  if(badge){ if(unread>0){badge.textContent=unread>99?'99+':String(unread);badge.hidden=false;}else{badge.hidden=true;} }
+  if(silent)return;
+  $('ctTotal').textContent=String(res.total||0);
+  $('ctUnread').textContent=String(unread);
+  renderContact();
+}
+function renderContact(){
+  const box=$('ctList');if(!box)return;
+  if(!CONTACT.length){box.innerHTML='<div class="empty">还没有人提交留言</div>';return;}
+  box.innerHTML=CONTACT.map(function(c){
+    return '<div class="ct-item'+(c.read?'':' unread')+'">'+
+      '<div class="ct-head"><span class="ct-name">'+esc(c.name)+'</span>'+
+        (c.project_type?'<span class="ct-tag">'+esc(c.project_type)+'</span>':'')+
+        (c.read?'':'<span class="ct-tag" style="background:#ffeded;color:var(--danger)">未读</span>')+
+        '<span style="margin-left:auto;font-size:11px;color:var(--muted)">'+esc((c.created_at||'').replace('T',' ').slice(0,16))+'</span></div>'+
+      '<a class="ct-mail" href="mailto:'+esc(c.email)+'">'+esc(c.email)+'</a>'+
+      '<div class="ct-msg">'+esc(c.message)+'</div>'+
+      '<div class="ct-foot">'+
+        '<button class="btn btn-sm btn-outline" data-read="'+c.id+'">'+(c.read?'标为未读':'标为已读')+'</button>'+
+        '<button class="btn btn-sm btn-no" data-delc="'+c.id+'">删除</button>'+
+        '<span style="font-size:11px;color:var(--muted)">来源 '+esc(c.source||'studio')+'</span>'+
+      '</div></div>';
+  }).join('');
+  box.querySelectorAll('[data-read]').forEach(function(b){b.onclick=async function(){
+    const id=+this.dataset.read;const row=CONTACT.find(function(x){return x.id===id;});
+    const r=await adminWrite('contact_read',{id:id,read:!row.read});
+    if(r&&r.ok){loadContact();toast(row.read?'已标为未读':'已标为已读');}else toast('操作失败：'+(r&&r.error||'未知'));
+  };});
+  box.querySelectorAll('[data-delc]').forEach(function(b){b.onclick=async function(){
+    const id=+this.dataset.delc;
+    if(!confirm('确定删除这条留言？删除后无法恢复。'))return;
+    const r=await adminWrite('contact_delete',{id:id});
+    if(r&&r.ok){loadContact();toast('已删除');}else toast('删除失败：'+(r&&r.error||'未知'));
+  };});
+}
+if($('ctRefresh'))$('ctRefresh').onclick=function(){loadContact();};
+
 /* ===== 公告富文本编辑器（Quill 2.0） ===== */
 var quill=null;
 function rtMsg(t,err){const m=$('rtMsg');if(!m)return;m.textContent=t;m.className='msg '+(err?'err':'ok');
