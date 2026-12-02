@@ -396,7 +396,28 @@ h1{font-family:var(--font-display);font-weight:300;font-size:clamp(3rem,9vw,7.5r
   border:1px solid var(--border);background:color-mix(in oklab,var(--popover) 88%,transparent);
   color:var(--foreground);cursor:pointer;transition:color .2s,border-color .2s,transform .2s}
 #imgLightbox .lb-close:hover{color:var(--gold);border-color:var(--gold);transform:rotate(90deg)}
-#dialog .d-cta{margin-top:1.5rem}
+#dialog .d-cta{margin-top:1.5rem;display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
+/* 分享按钮（次要样式，与金色主按钮并排） */
+.btn-share{display:inline-flex;align-items:center;gap:.45rem;background:transparent;color:var(--foreground);
+  border:1px solid var(--border);border-radius:999px;padding:.85rem 1.5rem;font-size:.875rem;font-weight:600;
+  letter-spacing:.03em;cursor:pointer;transition:border-color .3s,color .3s}
+.btn-share:hover{border-color:var(--gold);color:var(--gold)}
+/* 分享图弹层 */
+#shareDialog{position:fixed;inset:0;z-index:160;display:none;align-items:center;justify-content:center;padding:1rem}
+#shareDialog.open{display:flex}
+#shareDialog .sd-backdrop{position:absolute;inset:0;background:color-mix(in oklab,var(--ink) 88%,transparent);backdrop-filter:blur(6px)}
+#shareDialog .sd-inner{position:relative;display:flex;flex-direction:column;align-items:center;gap:.9rem;
+  max-height:94dvh;max-width:min(460px,94vw)}
+#shareDialog img{max-width:100%;max-height:82dvh;border-radius:.75rem;
+  box-shadow:0 26px 70px rgba(0,0,0,.55);-webkit-user-select:auto;user-select:auto}
+#shareDialog .sd-tip{margin:0;font-size:.8rem;line-height:1.7;color:var(--muted-foreground);text-align:center}
+#shareDialog .sd-tip b{color:var(--gold);font-weight:600}
+#shareDialog .sd-close{position:absolute;top:-2.4rem;right:0;width:2rem;height:2rem;border-radius:50%;
+  border:1px solid var(--border);background:color-mix(in oklab,var(--background) 70%,transparent);
+  color:var(--foreground);display:grid;place-items:center;cursor:pointer;font-size:.9rem}
+#shareDialog .sd-close:hover{border-color:var(--gold);color:var(--gold)}
+@media(max-width:640px){#shareDialog .sd-close{top:-2.1rem;right:.2rem}}
+/* 引导保存的浮层提示（首次打开分享图时） */
 
 /* 3D 模型预览弹层 */
 model-viewer{display:block;width:100%;height:100%;background:transparent;--poster-color:transparent}
@@ -836,7 +857,11 @@ footer{border-top:1px solid var(--border);padding:2.5rem 0}
         <p class="dv-cap" id="dVideoCap"></p>
       </div>
       <div class="d-cta"><a class="btn-gold" href="#about-site" id="dCta"><span id="dCtaText">洽谈类似项目</span>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 17L17 7M7 7h10v10"/></svg></a></div>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 17L17 7M7 7h10v10"/></svg></a>
+        <button class="btn-share" type="button" id="dShare" aria-label="分享这个项目">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 3.9M15.4 6.6L8.6 10.5"/></svg>
+          分享
+        </button></div>
     </div>
   </div>
 </div>
@@ -847,6 +872,16 @@ footer{border-top:1px solid var(--border);padding:2.5rem 0}
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
   </button>
   <img id="lbImg" src="" alt="放大预览"/>
+</div>
+
+<!-- 项目分享图弹层：图片提前生成，移动端长按保存 -->
+<div id="shareDialog" role="dialog" aria-modal="true" aria-label="项目分享图">
+  <div class="sd-backdrop" id="sdBackdrop"></div>
+  <div class="sd-inner">
+    <button class="sd-close" id="sdClose" type="button" aria-label="关闭">✕</button>
+    <img id="sdImg" src="" alt="项目分享图"/>
+    <p class="sd-tip"><b>长按图片保存</b>，或直接截图，然后到微信里发给朋友<br>电脑端可右键「图片另存为」</p>
+  </div>
 </div>
 
 <!-- 3D 模型预览弹层 -->
@@ -1292,6 +1327,24 @@ document.getElementById('dClose').addEventListener('click',closeDialog);
     });
   },{root:panel,threshold:[0,.25,.5,.75]}).observe(v);
 })();
+/* 项目分享图：图片提前生成在 /assets/share/<id>.png，移动端长按即可保存 */
+(function(){
+  var sd=document.getElementById('shareDialog'),img=document.getElementById('sdImg'),
+      btn=document.getElementById('dShare');
+  if(!sd||!img)return;
+  function closeShare(){sd.classList.remove('open');}
+  if(btn)btn.addEventListener('click',function(){
+    if(!currentProject)return;
+    img.src='/assets/share/'+currentProject.id+'.png';
+    img.alt=(currentProject.title||'项目')+' 分享图';
+    sd.classList.add('open');
+    if(window.qhAct)qhAct('share_open',{id:currentProject.id});
+  });
+  var sc=document.getElementById('sdClose');if(sc)sc.addEventListener('click',closeShare);
+  var bd=document.getElementById('sdBackdrop');if(bd)bd.addEventListener('click',closeShare);
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&sd.classList.contains('open'))closeShare();});
+})();
+
 document.getElementById('dBackdrop').addEventListener('click',closeDialog);
 document.getElementById('dCta').addEventListener('click',function(){
   if(currentProject&&currentProject.model){
