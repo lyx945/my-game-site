@@ -985,19 +985,78 @@ function loadProjectCfg(){
   }).then(function(r){if(!r.ok)throw new Error('项目配置读取失败');return r.json();}).then(function(rows){
     if(!Array.isArray(rows))return;
     var signature=JSON.stringify(rows);
-    if(projectSignature!==null && signature!==projectSignature){
-      window.location.reload();
-      return;
-    }
+    var first=(projectSignature===null);
+    // 数据没变：什么都不做，页面完全不动（避免每 15 秒闪一下）
+    if(!first && signature===projectSignature)return;
     projectSignature=signature;
     PROJECT_CFG={};
     rows.forEach(function(x){PROJECT_CFG[x.id]=x;});
     renderFilters();
-    renderWorks();
+    renderWorks(!first);          // 首次带动画；后台更新触发的重绘直接瞬切
   }).catch(function(){/* 网络恢复后下次检查重试，保留当前画面 */}).finally(function(){projectChecking=false;});
 }
 /* 全站公告：读取所有在架公告（active=true），按时间倒序渲染到公告分区 */
-var noticeChecking=false;
+var noticeChecking=false, noticeSignature=null, noticeDirty=false;
+function renderNoticeList(rows){
+  var box=document.getElementById('noticeList');
+  if(!box)return;
+  if(!rows||!rows.length){box.innerHTML='<div class="notice-empty">暂无公告</div>';return;}
+  box.innerHTML=rows.map(function(n){
+    return '<article class="notice-item"><div class="ni-head">'+
+      '<h3 class="ni-title">'+esc(n.title||'公告')+'</h3>'+
+      '<time class="ni-time">'+esc(fmtNoticeTime(n.created_at))+'</time></div>'+
+      '<div class="ni-body">'+sanitizeNoticeHtml(n.content||'')+'</div></article>';
+  }).join('');
+}
+function isNoticeInView(){
+  var el=document.getElementById('notice');
+  if(!el)return false;
+  var r=el.getBoundingClientRect();
+  return r.top < window.innerHeight - 60 && r.bottom > 60;
+}
+/* force=true：用户正在看公告，直接重绘 */
+function loadNotices(force){
+  if(noticeChecking)return;
+  noticeChecking=true;
+  fetch('https://znqiksqldqthcnlbrwzi.supabase.co/rest/v1/site_announcements?select=id,title,content,created_at&active=eq.true&order=created_at.desc',{
+    cache:'no-store',
+    headers:{'apikey':'sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg','Authorization':'Bearer sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg'}
+  }).then(function(r){return r.ok?r.json():[];}).then(function(rows){
+    if(!Array.isArray(rows))return;
+    var sig=JSON.stringify(rows);
+    if(noticeSignature===null){ noticeSignature=sig; renderNoticeList(rows); return; }  // 首次直接渲染
+    if(sig===noticeSignature)return;          // 公告没变：不动
+    noticeSignature=sig;
+    // 公告变了：用户正在看 → 立即更新；用户在别处 → 先记标记，等切到公告再刷新
+    if(force||isNoticeInView()){ noticeDirty=false; renderNoticeList(rows); }
+    else { noticeDirty=true; }
+  }).catch(function(){/* 保留现状 */}).finally(function(){noticeChecking=false;});
+}
+/* 用户在别处时积累的公告变更，切到公告区再兑现 */
+function flushNotices(){
+  if(!noticeDirty)return;
+  loadNotices(true);
+}
+function bindNoticeRefresh(){
+  var sec=document.getElementById('notice');
+  if(sec&&'IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(es){
+      es.forEach(function(en){ if(en.isIntersecting)flushNotices(); });
+    },{threshold:0.12});
+    io.observe(sec);
+  }
+  document.addEventListener('click',function(e){
+    var a=e.target.closest?e.target.closest('a[href="#notice"]'):null;
+    if(a)setTimeout(flushNotices,60);          // 让锚点先滚过去
+  });
+  window.addEventListener('hashchange',function(){
+    if(location.hash==='#notice')flushNotices();
+  });
+  window.addEventListener('scroll',function(){
+    if(noticeDirty&&isNoticeInView())flushNotices();
+  },{passive:true});
+}
+
 var NOTICE_TAGS={B:1,STRONG:1,I:1,EM:1,U:1,S:1,STRIKE:1,BR:1,P:1,DIV:1,A:1,IMG:1,UL:1,OL:1,LI:1,
   BLOCKQUOTE:1,CODE:1,PRE:1,SPAN:1,H1:1,H2:1,H3:1,H4:1,HR:1};
 var NOTICE_ATTR={A:['href'],IMG:['src','alt']};
@@ -1042,31 +1101,14 @@ function fmtNoticeTime(iso){
   var p=function(x){return String(x).padStart(2,'0');};
   return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());
 }
-function loadNotices(){
-  if(noticeChecking)return;
-  noticeChecking=true;
-  fetch('https://znqiksqldqthcnlbrwzi.supabase.co/rest/v1/site_announcements?select=id,title,content,created_at&active=eq.true&order=created_at.desc',{
-    cache:'no-store',
-    headers:{'apikey':'sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg','Authorization':'Bearer sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg'}
-  }).then(function(r){return r.ok?r.json():[];}).then(function(rows){
-    var box=document.getElementById('noticeList');
-    if(!box)return;
-    if(!rows||!rows.length){box.innerHTML='<div class="notice-empty">暂无公告</div>';return;}
-    box.innerHTML=rows.map(function(n){
-      return '<article class="notice-item"><div class="ni-head">'+
-        '<h3 class="ni-title">'+esc(n.title||'公告')+'</h3>'+
-        '<time class="ni-time">'+esc(fmtNoticeTime(n.created_at))+'</time></div>'+
-        '<div class="ni-body">'+sanitizeNoticeHtml(n.content||'')+'</div></article>';
-    }).join('');
-  }).catch(function(){/* 网络异常保留现状 */}).finally(function(){noticeChecking=false;});
-}
-
-function renderWorks(){
+function renderWorks(instant){
   var grid=document.getElementById('workGrid');
   grid.innerHTML='';
   filtered().forEach(function(p,i){
     var card=document.createElement('button');
-    card.type='button';card.className='work-card reveal';
+    card.type='button';
+    // instant=true 时直接可见（后台更新触发的重绘），避免卡片重新淡入造成闪烁
+    card.className='work-card reveal'+(instant?' visible':'');
     card.style.setProperty('--rd',(i%2)*120+'ms');
     card.setAttribute('data-cursor','view');
     card.innerHTML=
@@ -1083,7 +1125,7 @@ function renderWorks(){
     });
     card.addEventListener('click',function(){openDialog(p);});
     grid.appendChild(card);
-    observeReveal(card);
+    if(!instant)observeReveal(card);
   });
 }
 
@@ -1833,9 +1875,12 @@ renderFilters();
 renderWorks();
 loadProjectCfg();
 loadNotices();
-// 后台项目/公告发生变化时同步；切回标签页或网络恢复时立即检查。
+bindNoticeRefresh();   // 公告变更延迟兑现：滚到/点到公告区才刷新
+// 定时检查：无变化时完全不动；项目变了才重绘，公告变了只在用户查看时更新
 setInterval(function(){if(!document.hidden){loadProjectCfg();loadNotices();}},15000);
-document.addEventListener('visibilitychange',function(){if(!document.hidden){loadProjectCfg();loadNotices();}});
+document.addEventListener('visibilitychange',function(){
+  if(!document.hidden){loadProjectCfg();loadNotices();flushNotices();}
+});
 window.addEventListener('online',function(){loadProjectCfg();loadNotices();});
 </script>
 </body>
