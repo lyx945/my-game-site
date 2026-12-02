@@ -259,6 +259,12 @@ const HEAD={'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'applicati
 const DEV_URL=SB+'/functions/v1/admin-device';
 const DEV_KEY='lyx_admin_device_key';
 async function devApi(body){const r=await fetch(DEV_URL,{method:'POST',headers:HEAD,body:JSON.stringify(body)});return await r.json();}
+/* 后台写操作统一走此函数：带设备密钥鉴权，服务端用 service_role 绕过 RLS */
+const WRITE_URL=SB+'/functions/v1/admin-write';
+async function adminWrite(op,extra){
+  const r=await fetch(WRITE_URL,{method:'POST',headers:HEAD,body:JSON.stringify(Object.assign({op,deviceKey:localStorage.getItem(DEV_KEY)||''},extra||{}))});
+  return await r.json();
+}
 
 /* ===== 设备锁验证（保留） ===== */
 async function autoVerify(){
@@ -371,9 +377,11 @@ function renderProjects(){
   box.querySelectorAll('.toggle input').forEach(inp=>{
     inp.onchange=async function(){
       const row=PROJ_ROWS.find(r=>r.id===this.dataset.id);row.visible=this.checked;
-      const {error}=await sb.from('site_projects').update({visible:this.checked,updated_at:new Date().toISOString()}).eq('id',this.dataset.id);
-      $('projMsg').textContent=error?('保存失败：'+error.message):(this.checked?'已上架':'已下架')+'（主页刷新生效）';
-      $('projMsg').className='msg '+(error?'err':'ok');
+      const res=await adminWrite('project_visible',{id:this.dataset.id,visible:this.checked});
+      const ok=!!(res&&res.ok);
+      $('projMsg').textContent=ok?((this.checked?'已上架':'已下架')+'（主页刷新生效）'):('保存失败：'+(res&&res.error||'未知'));
+      $('projMsg').className='msg '+(ok?'ok':'err');
+      if(!ok)this.checked=!this.checked;   // 失败回滚开关
     };
   });
   bindDrag();
@@ -396,12 +404,10 @@ function bindDrag(){
         const row=all[i];const small=row.querySelector('.info small');
         if(small)small.textContent='排序 '+(i+1)+' · '+PROJ_ROWS[i].id;
       }
-      let ok=true;
-      for(const p of PROJ_ROWS){
-        const {error}=await sb.from('site_projects').update({sort_order:p.sort_order,updated_at:new Date().toISOString()}).eq('id',p.id);
-        if(error)ok=false;
-      }
-      $('projMsg').textContent=ok?'顺序已保存':'保存失败，请重试';$('projMsg').className='msg '+(ok?'ok':'err');
+      const res=await adminWrite('project_order',{orders:PROJ_ROWS.map(p=>({id:p.id,sort_order:p.sort_order}))});
+      const ok=!!(res&&res.ok);
+      $('projMsg').textContent=ok?'顺序已保存':('保存失败：'+(res&&res.error||'请重试'));
+      $('projMsg').className='msg '+(ok?'ok':'err');
       dragEl=null;
     };
   });
@@ -465,16 +471,16 @@ async function loadAnnouncements(){
     ).join(''):'<div class="empty">暂无公告</div>';
     document.querySelectorAll('[data-toggle]').forEach(b=>b.onclick=async function(){
       const id=+this.dataset.toggle;const row=(data||[]).find(x=>x.id===id);
-      await sb.from('site_announcements').update({active:!row.active}).eq('id',id);
-      loadAnnouncements();toast('已更新');
+      const res=await adminWrite('announce_toggle',{id});
+      if(res&&res.ok){loadAnnouncements();toast('已更新');}else toast('操作失败：'+(res&&res.error||'未知'));
     });
   }catch(e){$('annList').innerHTML='<div class="empty">加载失败：'+esc(e.message)+'</div>';}
 }
 $('annPublish').onclick=async function(){
   const title=$('annTitle').value.trim(),content=$('annContent').value.trim();
   if(!title||!content){$('annMsg').textContent='标题和内容都要填';$('annMsg').className='msg err';return;}
-  const {error}=await sb.from('site_announcements').insert({title,content,active:true});
-  if(error){$('annMsg').textContent='发布失败：'+error.message;$('annMsg').className='msg err';return;}
+  const res=await adminWrite('announce_add',{title,content});
+  if(!res||!res.ok){$('annMsg').textContent='发布失败：'+(res&&res.error||'未知');$('annMsg').className='msg err';return;}
   $('annTitle').value='';$('annContent').value='';
   $('annMsg').textContent='已发布';$('annMsg').className='msg ok';loadAnnouncements();
   qhAct('admin_announce',{title:title.slice(0,20)});
