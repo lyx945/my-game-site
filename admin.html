@@ -97,7 +97,7 @@
   .proj-row{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:11px;padding:12px 14px;margin-bottom:9px;background:var(--panel-2)}
   .proj-row.drag{opacity:.45}
   .proj-row .handle{cursor:grab;color:var(--muted);font-size:17px;user-select:none}
-  .proj-row .thumb{width:44px;height:44px;border-radius:8px;object-fit:cover;background:#ddd;flex:0 0 auto}
+  .proj-row .thumb{width:64px;height:48px;border-radius:8px;object-fit:cover;object-position:center top;background:#ddd;flex:0 0 auto;border:1px solid var(--line)}
   .proj-row .info{flex:1;min-width:0}
   .proj-row .info b{font-size:13.5px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .proj-row .info small{color:var(--muted);font-size:11px}
@@ -247,11 +247,11 @@ function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');cle
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function arrJson(v){try{const a=JSON.parse(v||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
 const PROJ_META={
-  aurora:{title:'悄悄话 · 聊天工具',cover:'/assets/cover-aurora.jpg'},
-  orbit:{title:'12班我最溜 · 合成大西瓜',cover:'/assets/cover-orbit.jpg'},
+  aurora:{title:'悄悄话 · 聊天工具',cover:'/assets/chat-tool.png'},
+  orbit:{title:'12班我最溜 · 合成大西瓜',cover:'/assets/watermelon-game.png'},
   badge:{title:'校徽 3D 打印',cover:'/assets/school-badge-preview.jpg'},
   duofangge:{title:'躲方格 2024',cover:'/assets/duofangge-cover.png'},
-  xingjie:{title:'星界审判',cover:'/assets/xingjie-cover.jpg'},
+  xingjie:{title:'星界审判',cover:'/assets/xingjie-cover.png'},
   crab:{title:'巨钳蟹笔架',cover:'/assets/crab-cover.jpg'},
   live:{title:'直播',cover:'/assets/live-cover.jpg'}
 };
@@ -387,13 +387,22 @@ function bindDrag(){
     r.ondragover=e=>{e.preventDefault();};
     r.ondrop=async e=>{
       e.preventDefault();if(!dragEl||dragEl===r)return;
-      const box=$('projList');const all=[...box.children];
-      box.insertBefore(dragEl,r);
-      PROJ_ROWS=all.map(x=>PROJ_ROWS.find(p=>p.id===x.dataset.id));
-      for(let i=0;i<PROJ_ROWS.length;i++)PROJ_ROWS[i].sort_order=i+1;
-      renderProjects();
-      for(const p of PROJ_ROWS){await sb.from('site_projects').update({sort_order:p.sort_order}).eq('id',p.id);}
-      $('projMsg').textContent='顺序已保存';$('projMsg').className='msg ok';
+      const box=$('projList');
+      box.insertBefore(dragEl,r);                       // 先把拖动行插到目标位置
+      const all=[...box.children];                      // 插入后再取 DOM 顺序（之前在插入前取，导致重排无效）
+      PROJ_ROWS=all.map(x=>PROJ_ROWS.find(p=>p.id===x.dataset.id)).filter(Boolean);
+      for(let i=0;i<PROJ_ROWS.length;i++){
+        PROJ_ROWS[i].sort_order=i+1;
+        const row=all[i];const small=row.querySelector('.info small');
+        if(small)small.textContent='排序 '+(i+1)+' · '+PROJ_ROWS[i].id;
+      }
+      let ok=true;
+      for(const p of PROJ_ROWS){
+        const {error}=await sb.from('site_projects').update({sort_order:p.sort_order,updated_at:new Date().toISOString()}).eq('id',p.id);
+        if(error)ok=false;
+      }
+      $('projMsg').textContent=ok?'顺序已保存':'保存失败，请重试';$('projMsg').className='msg '+(ok?'ok':'err');
+      dragEl=null;
     };
   });
 }
