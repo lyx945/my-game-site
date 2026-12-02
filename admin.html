@@ -119,6 +119,26 @@
   .ann-item{border:1px solid var(--line);border-radius:11px;padding:13px 15px;margin-bottom:9px;background:var(--panel-2)}
   .ann-item b{font-size:13.5px}.ann-item p{margin:6px 0 0;font-size:12.5px;color:#5a6172;line-height:1.7}
   .ann-item .meta{font-size:11px;color:var(--muted);margin-top:7px}
+  /* ===== 公告富文本编辑器 ===== */
+  .rt-wrap{border:1px solid var(--line);border-radius:10px;background:var(--panel-2);overflow:hidden}
+  .rt-bar{display:flex;flex-wrap:wrap;gap:3px;align-items:center;padding:7px 8px;
+    border-bottom:1px solid var(--line);background:#fff}
+  .rt-bar button{border:1px solid transparent;background:transparent;border-radius:7px;min-width:30px;height:28px;
+    padding:0 7px;font-size:13px;line-height:1;color:#4a5165;display:inline-flex;align-items:center;justify-content:center}
+  .rt-bar button:hover{background:var(--brand-soft);border-color:var(--line);color:var(--brand)}
+  .rt-sep{width:1px;height:18px;background:var(--line);margin:0 4px}
+  .rt-editor{min-height:150px;max-height:340px;overflow:auto;padding:12px 13px;outline:none;
+    font-size:13.5px;line-height:1.8;color:var(--text);background:#fff}
+  .rt-editor:empty:before{content:attr(data-placeholder);color:var(--muted);pointer-events:none}
+  .rt-editor img{max-width:100%;height:auto;border-radius:8px;margin:6px 0;border:1px solid var(--line)}
+  .rt-editor a{color:var(--brand);text-decoration:underline}
+  .rt-editor blockquote{margin:6px 0;padding-left:10px;border-left:2px solid var(--brand-2);color:#5a6172}
+  .rt-editor ul,.rt-editor ol{padding-left:1.5em;margin:6px 0}
+  .rt-editor p{margin:0 0 .6em}
+  .emoji-pop{position:absolute;z-index:120;background:#fff;border:1px solid var(--line);border-radius:10px;
+    padding:8px;box-shadow:0 10px 30px rgba(0,0,0,.12);display:grid;grid-template-columns:repeat(8,1fr);gap:2px;width:264px}
+  .emoji-pop button{border:0;background:transparent;font-size:18px;padding:3px;border-radius:6px;line-height:1}
+  .emoji-pop button:hover{background:var(--brand-soft)}
 </style>
 </head>
 <body>
@@ -212,9 +232,32 @@
     <section class="panel" id="p-announce">
       <div class="card">
         <h2>发布全站公告</h2>
-        <div class="desc">公告会显示在聊天页与主页顶部（接入后可配置展示位置）。</div>
+        <div class="desc">公告会显示在主页「公告」分区，支持加粗、链接、图片与表情。</div>
         <div class="field"><label>标题</label><input id="annTitle" maxlength="60" placeholder="例如：系统维护通知"></div>
-        <div class="field"><label>内容</label><textarea id="annContent" maxlength="500" placeholder="输入公告内容…"></textarea></div>
+        <div class="field">
+          <label>内容</label>
+          <div class="rt-wrap">
+            <div class="rt-bar" id="rtBar">
+              <button type="button" data-cmd="bold" title="加粗"><b>B</b></button>
+              <button type="button" data-cmd="italic" title="斜体"><i>I</i></button>
+              <button type="button" data-cmd="underline" title="下划线"><u>U</u></button>
+              <button type="button" data-cmd="strikeThrough" title="删除线"><s>S</s></button>
+              <span class="rt-sep"></span>
+              <button type="button" data-cmd="insertUnorderedList" title="无序列表">•</button>
+              <button type="button" data-cmd="insertOrderedList" title="有序列表">1.</button>
+              <button type="button" data-cmd="formatBlock" data-arg="blockquote" title="引用">❝</button>
+              <span class="rt-sep"></span>
+              <button type="button" data-act="link" title="插入链接">🔗</button>
+              <button type="button" data-act="image" title="插入图片">🖼</button>
+              <button type="button" data-act="emoji" title="插入表情">😊</button>
+              <span class="rt-sep"></span>
+              <button type="button" data-act="clear" title="清除格式">✕</button>
+            </div>
+            <div class="rt-editor" id="annContent" contenteditable="true" data-placeholder="输入公告内容…支持粘贴图片"></div>
+          </div>
+          <input type="file" id="annImgInput" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
+          <div class="msg" id="rtMsg"></div>
+        </div>
         <button class="btn" id="annPublish">发布公告</button>
         <div class="msg" id="annMsg"></div>
       </div>
@@ -462,26 +505,136 @@ $('vsRefresh').onclick=loadDevices;
 async function loadAnnouncements(){
   if(!sb){$('annList').innerHTML='<div class="empty">服务未就绪</div>';return;}
   try{
-    const {data,error}=await sb.from('site_announcements').select('*').order('created_at',{ascending:false}).limit(30);
+    const {data,error}=await sb.from('site_announcements').select('*').order('created_at',{ascending:false}).limit(50);
     if(error)throw error;
-    $('annList').innerHTML=(data||[]).length?data.map(a=>
-      '<div class="ann-item"><b>'+esc(a.title)+'</b>'+(a.active?'':' <span class="dev-tag">已下线</span>')+
-      '<p>'+esc(a.content)+'</p><div class="meta">'+esc((a.created_at||'').replace('T',' ').slice(0,16))+
-      ' <button class="btn btn-sm btn-outline" data-toggle="'+a.id+'" style="margin-left:8px">'+(a.active?'下线':'上线')+'</button></div></div>'
-    ).join(''):'<div class="empty">暂无公告</div>';
+    $('annList').innerHTML=(data||[]).length?data.map(function(a){
+      const raw=String(a.content||'');
+      const plain=raw.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
+      const brief=plain.length>90?plain.slice(0,90)+'…':(plain||'（图片公告）');
+      const hasImg=/<img/i.test(raw);
+      return '<div class="ann-item"><b>'+esc(a.title)+'</b>'+(a.active?'':' <span class="dev-tag">已下线</span>')+
+        (hasImg?' <span class="dev-tag">含图片</span>':'')+
+        '<p>'+esc(brief)+'</p><div class="meta">'+esc((a.created_at||'').replace('T',' ').slice(0,16))+
+        ' <button class="btn btn-sm btn-outline" data-toggle="'+a.id+'" style="margin-left:8px">'+(a.active?'下线':'上线')+'</button>'+
+        ' <button class="btn btn-sm btn-no" data-del="'+a.id+'" style="margin-left:6px">删除</button></div></div>';
+    }).join(''):'<div class="empty">暂无公告</div>';
     document.querySelectorAll('[data-toggle]').forEach(b=>b.onclick=async function(){
-      const id=+this.dataset.toggle;const row=(data||[]).find(x=>x.id===id);
+      const id=+this.dataset.toggle;
       const res=await adminWrite('announce_toggle',{id});
       if(res&&res.ok){loadAnnouncements();toast('已更新');}else toast('操作失败：'+(res&&res.error||'未知'));
     });
+    document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async function(){
+      const id=+this.dataset.del;
+      if(!confirm('确定删除这条公告？删除后主页不再显示，且无法恢复。'))return;
+      const res=await adminWrite('announce_delete',{id});
+      if(res&&res.ok){loadAnnouncements();toast('已删除');}else toast('删除失败：'+(res&&res.error||'未知'));
+    });
   }catch(e){$('annList').innerHTML='<div class="empty">加载失败：'+esc(e.message)+'</div>';}
 }
+/* ===== 公告富文本编辑器 ===== */
+const rtEditor=$('annContent');
+let rtSavedRange=null, emojiPop=null;
+function rtMsg(t,err){const m=$('rtMsg');if(!m)return;m.textContent=t;m.className='msg '+(err?'err':'ok');
+  clearTimeout(rtMsg._t);rtMsg._t=setTimeout(function(){if(m.textContent===t)m.textContent='';},3500);}
+function rtFocus(){rtEditor.focus();if(rtSavedRange){const s=window.getSelection();s.removeAllRanges();s.addRange(rtSavedRange);}}
+document.addEventListener('selectionchange',function(){
+  const s=window.getSelection();
+  if(s&&s.rangeCount&&rtEditor.contains(s.anchorNode))rtSavedRange=s.getRangeAt(0).cloneRange();
+});
+function closeEmoji(){if(emojiPop){emojiPop.remove();emojiPop=null;}}
+const RT_EMOJI=['😀','😄','😁','😊','🥰','😎','🤔','😅','😂','🥳','🙌','👍','👏','🎉','🔥','✨','💡','📢','⚠️','✅','❌','❤️','💛','⭐','🌟','🎯','🚀','📌','🔔','💬','📷','🎵','🎮','📚','🏆','⚡','🌈','🍀','🎈','🧩'];
+function toggleEmoji(anchor){
+  closeEmoji();
+  const p=document.createElement('div');p.className='emoji-pop';
+  RT_EMOJI.forEach(function(em){
+    const b=document.createElement('button');b.type='button';b.textContent=em;
+    b.onclick=function(){rtFocus();document.execCommand('insertText',false,em);closeEmoji();};
+    p.appendChild(b);
+  });
+  document.body.appendChild(p);
+  const r=anchor.getBoundingClientRect();
+  p.style.left=Math.max(8,Math.min(r.left,window.innerWidth-280))+'px';
+  p.style.top=(r.bottom+6)+'px';
+  emojiPop=p;
+}
+document.addEventListener('click',function(e){
+  if(emojiPop&&!e.target.closest('.emoji-pop')&&!e.target.closest('[data-act="emoji"]'))closeEmoji();
+});
+async function uploadNoticeImage(file){
+  if(!file)return '';
+  if(!/^image\//.test(file.type))throw new Error('只支持图片文件');
+  if(file.size>2*1024*1024)throw new Error('图片不能超过 2MB');
+  const ext=(file.name.split('.').pop()||'png').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,5)||'png';
+  const name='n-'+Date.now()+'-'+Math.random().toString(36).slice(2,7)+'.'+ext;
+  const r=await fetch(SB+'/storage/v1/object/notice-images/'+name,{
+    method:'POST',headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':file.type,'x-upsert':'false'},body:file});
+  if(!r.ok){let t='';try{t=await r.text();}catch(_){}throw new Error((t||('HTTP '+r.status)).slice(0,120));}
+  return SB+'/storage/v1/object/public/notice-images/'+name;
+}
+$('rtBar').addEventListener('click',function(e){
+  const btn=e.target.closest('button');if(!btn)return;
+  e.preventDefault();
+  const cmd=btn.dataset.cmd,act=btn.dataset.act;
+  if(cmd){
+    rtFocus();
+    if(cmd==='formatBlock')document.execCommand(cmd,false,btn.dataset.arg||'p');
+    else document.execCommand(cmd,false,null);
+    return;
+  }
+  if(act==='link'){
+    rtFocus();
+    const url=(prompt('输入链接地址','https://')||'').trim();
+    if(!url||url==='https://')return;
+    if(!/^(https?:\/\/|mailto:)/i.test(url)){rtMsg('链接需以 http(s):// 或 mailto: 开头',1);return;}
+    const sel=window.getSelection();
+    if(sel&&sel.toString())document.execCommand('createLink',false,url);
+    else document.execCommand('insertHTML',false,'<a href="'+url.replace(/"/g,'&quot;')+'" target="_blank" rel="noopener noreferrer">'+url+'</a>');
+    rtMsg('已插入链接');
+    return;
+  }
+  if(act==='image'){$('annImgInput').click();return;}
+  if(act==='emoji'){toggleEmoji(btn);return;}
+  if(act==='clear'){rtFocus();document.execCommand('removeFormat');rtMsg('已清除格式');return;}
+});
+$('annImgInput').onchange=async function(){
+  const f=this.files&&this.files[0];this.value='';
+  if(!f)return;
+  rtMsg('正在上传图片…');
+  try{
+    const url=await uploadNoticeImage(f);
+    rtFocus();
+    document.execCommand('insertHTML',false,'<img src="'+url+'" alt="">');
+    rtMsg('图片已插入');
+  }catch(e){rtMsg('上传失败：'+(e.message||e),1);}
+};
+rtEditor.addEventListener('paste',async function(e){
+  const items=e.clipboardData&&e.clipboardData.items;
+  if(!items)return;
+  for(let i=0;i<items.length;i++){
+    if(items[i].type&&items[i].type.indexOf('image')===0){
+      e.preventDefault();
+      const f=items[i].getAsFile();
+      rtMsg('正在上传粘贴的图片…');
+      try{
+        const url=await uploadNoticeImage(f);
+        rtFocus();
+        document.execCommand('insertHTML',false,'<img src="'+url+'" alt="">');
+        rtMsg('图片已插入');
+      }catch(err){rtMsg('上传失败：'+(err.message||err),1);}
+      return;
+    }
+  }
+});
+
 $('annPublish').onclick=async function(){
-  const title=$('annTitle').value.trim(),content=$('annContent').value.trim();
-  if(!title||!content){$('annMsg').textContent='标题和内容都要填';$('annMsg').className='msg err';return;}
+  const title=$('annTitle').value.trim();
+  const content=rtEditor.innerHTML.trim();
+  const hasText=rtEditor.textContent.trim().length>0;
+  const hasImg=rtEditor.querySelectorAll('img').length>0;
+  if(!title||(!hasText&&!hasImg)){$('annMsg').textContent='标题和内容都要填';$('annMsg').className='msg err';return;}
   const res=await adminWrite('announce_add',{title,content});
   if(!res||!res.ok){$('annMsg').textContent='发布失败：'+(res&&res.error||'未知');$('annMsg').className='msg err';return;}
-  $('annTitle').value='';$('annContent').value='';
+  $('annTitle').value='';rtEditor.innerHTML='';rtSavedRange=null;
   $('annMsg').textContent='已发布';$('annMsg').className='msg ok';loadAnnouncements();
   qhAct('admin_announce',{title:title.slice(0,20)});
 };
