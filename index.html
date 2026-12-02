@@ -480,21 +480,30 @@ footer{border-top:1px solid var(--border);padding:2.5rem 0}
 .toast{background:var(--popover);border:1px solid var(--border);border-radius:.5rem;padding:.75rem 1.25rem;font-size:.875rem;box-shadow:0 10px 30px -10px rgba(0,0,0,.5);animation:toastIn .3s var(--ease)}
 .toast.err{border-color:color-mix(in oklab,oklch(0.62 0.19 25) 50%,transparent)}
 @keyframes toastIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-/* 全站公告条：读取 site_announcements 中 active 的最新一条 */
-#noticeBar{display:none;position:relative;z-index:30}
-#noticeBar.on{display:block}
-#noticeBar .nb-inner{max-width:72rem;margin:0 auto;padding:4.5rem 1.5rem 0}
-#noticeBar .nb-card{display:flex;align-items:flex-start;gap:.7rem;padding:.75rem 2.4rem .75rem 1rem;border-radius:.75rem;
-  background:linear-gradient(100deg,color-mix(in oklab,var(--gold) 12%,transparent),color-mix(in oklab,var(--gold) 4%,transparent));
-  border:1px solid color-mix(in oklab,var(--gold) 38%,transparent);position:relative}
-#noticeBar .nb-ico{flex:none;font-size:1rem;line-height:1.5}
-#noticeBar .nb-body{min-width:0;flex:1}
-#noticeBar .nb-title{display:block;font-size:.8125rem;font-weight:600;color:var(--gold-soft);letter-spacing:.02em}
-#noticeBar .nb-text{margin:.15rem 0 0;font-size:.8125rem;line-height:1.65;color:var(--muted,#9a958c);word-break:break-word}
-#noticeBar .nb-close{position:absolute;top:.4rem;right:.45rem;width:1.6rem;height:1.6rem;display:grid;place-items:center;
-  border:0;background:transparent;color:color-mix(in oklab,var(--gold) 70%,transparent);cursor:pointer;border-radius:.4rem;font-size:1rem}
-#noticeBar .nb-close:hover{background:color-mix(in oklab,var(--gold) 15%,transparent);color:var(--gold-soft)}
-@media(max-width:640px){#noticeBar .nb-inner{padding:.5rem 1rem 0}#noticeBar .nb-text{font-size:.78rem}}
+/* 公告分区：卡片列表 + 富文本正文 */
+.notice-list{display:flex;flex-direction:column;gap:1.25rem}
+.notice-item{border:1px solid color-mix(in oklab,var(--gold) 24%,var(--border));border-radius:1rem;padding:1.5rem 1.6rem;
+  background:linear-gradient(160deg,color-mix(in oklab,var(--gold) 5%,transparent),transparent 60%)}
+.notice-item .ni-head{display:flex;align-items:baseline;gap:.9rem;flex-wrap:wrap;margin-bottom:.7rem}
+.notice-item .ni-title{font-size:1.0625rem;font-weight:600;color:var(--gold-soft);margin:0;letter-spacing:.01em}
+.notice-item .ni-time{font-size:.75rem;color:color-mix(in oklab,var(--gold) 55%,transparent);letter-spacing:.04em;
+  font-variant-numeric:tabular-nums}
+.notice-item .ni-body{font-size:.9rem;line-height:1.85;color:var(--text-2,inherit);opacity:.92}
+.notice-item .ni-body p{margin:0 0 .7em}
+.notice-item .ni-body p:last-child{margin-bottom:0}
+.notice-item .ni-body a{color:var(--gold);text-decoration:underline;text-underline-offset:2px;word-break:break-all}
+.notice-item .ni-body a:hover{color:var(--gold-soft)}
+.notice-item .ni-body img{display:block;max-width:100%;height:auto;border-radius:.7rem;margin:.8rem 0;
+  border:1px solid var(--border)}
+.notice-item .ni-body ul,.notice-item .ni-body ol{margin:.5em 0 .8em;padding-left:1.4em}
+.notice-item .ni-body li{margin:.25em 0}
+.notice-item .ni-body blockquote{margin:.7em 0;padding-left:.9rem;border-left:2px solid color-mix(in oklab,var(--gold) 45%,transparent);opacity:.85}
+.notice-item .ni-body strong,.notice-item .ni-body b{color:var(--gold-soft);font-weight:600}
+.notice-item .ni-body code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.85em;
+  background:color-mix(in oklab,var(--gold) 12%,transparent);padding:.1em .4em;border-radius:.3rem}
+.notice-empty{text-align:center;padding:3rem 1rem;color:var(--muted,#9a958c);font-size:.9rem;
+  border:1px dashed color-mix(in oklab,var(--gold) 22%,var(--border));border-radius:1rem}
+@media(max-width:640px){.notice-item{padding:1.1rem 1.05rem}.notice-item .ni-title{font-size:1rem}}
 </style>
 </head>
 <body>
@@ -505,6 +514,7 @@ footer{border-top:1px solid var(--border);padding:2.5rem 0}
     <a class="logo" href="#top">LYX<em>STUDIO</em></a>
     <nav class="nav-links" aria-label="主导航">
       <a class="story-link" href="#work">作品</a>
+      <a class="story-link" href="#notice">公告</a>
       <a class="story-link" href="#about-site">关于该网站</a>
     </nav>
     <div style="display:flex;align-items:center;gap:.5rem">
@@ -520,7 +530,8 @@ footer{border-top:1px solid var(--border);padding:2.5rem 0}
 <div id="mobileMenu">
   <nav aria-label="移动端导航">
     <a href="#work" style="animation-delay:.12s"><span class="no">01</span><span class="label">作品</span></a>
-    <a href="#about-site" style="animation-delay:.3s"><span class="no">02</span><span class="label">关于该网站</span></a>
+    <a href="#notice" style="animation-delay:.2s"><span class="no">02</span><span class="label">公告</span></a>
+    <a href="#about-site" style="animation-delay:.3s"><span class="no">03</span><span class="label">关于该网站</span></a>
   </nav>
   <div class="menu-foot">
     <a class="nav-cta" style="display:inline-flex" href="#about-site">开始合作</a>
@@ -528,22 +539,7 @@ footer{border-top:1px solid var(--border);padding:2.5rem 0}
   </div>
 </div>
 
-<main>
-  <!-- 全站公告条（内容由 site_announcements 动态填充，无公告时隐藏） -->
-  <div id="noticeBar">
-    <div class="nb-inner">
-      <div class="nb-card">
-        <span class="nb-ico">📢</span>
-        <div class="nb-body">
-          <b class="nb-title" id="nbTitle"></b>
-          <p class="nb-text" id="nbText"></p>
-        </div>
-        <button class="nb-close" id="nbClose" type="button" aria-label="关闭公告">✕</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Hero -->
+<main>  <!-- Hero -->
   <section id="top">
     <div class="glow a"></div><div class="glow b"></div>
     <div class="container hero-inner">
@@ -586,6 +582,19 @@ footer{border-top:1px solid var(--border);padding:2.5rem 0}
       </div>
       <div class="filters reveal" id="filters" style="--rd:100ms"></div>
       <div class="work-grid" id="workGrid"></div>
+    </div>
+  </section>
+
+  <!-- 公告分区：展示全部在架公告，内容由 site_announcements 动态填充 -->
+  <section id="notice" class="block">
+    <div class="container">
+      <div class="work-head reveal">
+        <div><p class="eyebrow">站点动态 / NOTICE</p><h2 class="h2">公告</h2></div>
+        <p class="note">这里会同步发布站点的更新、活动与须知，按时间倒序排列。</p>
+      </div>
+      <div id="noticeList" class="notice-list">
+        <div class="notice-empty">加载中…</div>
+      </div>
     </div>
   </section>
 
@@ -987,35 +996,68 @@ function loadProjectCfg(){
     renderWorks();
   }).catch(function(){/* 网络恢复后下次检查重试，保留当前画面 */}).finally(function(){projectChecking=false;});
 }
-/* 全站公告：读取 active 的最新一条显示在页面顶部；用户关掉后同一条不再打扰 */
+/* 全站公告：读取所有在架公告（active=true），按时间倒序渲染到公告分区 */
 var noticeChecking=false;
+var NOTICE_TAGS={B:1,STRONG:1,I:1,EM:1,U:1,S:1,STRIKE:1,BR:1,P:1,DIV:1,A:1,IMG:1,UL:1,OL:1,LI:1,
+  BLOCKQUOTE:1,CODE:1,PRE:1,SPAN:1,H1:1,H2:1,H3:1,H4:1,HR:1};
+var NOTICE_ATTR={A:['href'],IMG:['src','alt']};
+/* 富文本净化：只保留白名单标签/属性，链接图片限 http(s)/mailto/data:image，杜绝脚本注入 */
+function sanitizeNoticeHtml(html){
+  var doc=document.createElement('div');
+  doc.innerHTML=String(html||'');
+  (function walk(node){
+    var kids=Array.prototype.slice.call(node.childNodes);
+    kids.forEach(function(n){
+      if(n.nodeType===3)return;                      // 文本节点保留
+      if(n.nodeType!==1){node.replaceChild(document.createTextNode(''),n);return;}
+      var tag=n.tagName;
+      if(!NOTICE_TAGS[tag]){                         // 非白名单：拆掉标签，保留文字
+        var txt=document.createTextNode(n.textContent||'');
+        node.replaceChild(txt,n);return;
+      }
+      var allowed=NOTICE_ATTR[tag]||[];
+      Array.prototype.slice.call(n.attributes).forEach(function(a){
+        if(allowed.indexOf(a.name.toLowerCase())<0)n.removeAttribute(a.name);
+      });
+      if(tag==='A'){
+        var h=n.getAttribute('href')||'';
+        if(!/^(https?:\/\/|mailto:|\/|#)/i.test(h))n.removeAttribute('href');
+        else{n.setAttribute('target','_blank');n.setAttribute('rel','noopener noreferrer');}
+      }
+      if(tag==='IMG'){
+        var src=n.getAttribute('src')||'';
+        if(!/^(https?:\/\/|data:image\/|\/)/i.test(src)){node.removeChild(n);return;}
+        n.setAttribute('loading','lazy');n.removeAttribute('width');n.removeAttribute('height');
+      }
+      walk(n);
+    });
+  })(doc);
+  return doc.innerHTML;
+}
+function fmtNoticeTime(iso){
+  if(!iso)return '';
+  var d=new Date(iso); if(isNaN(d.getTime()))return String(iso).slice(0,16);
+  var p=function(x){return String(x).padStart(2,'0');};
+  return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());
+}
 function loadNotices(){
   if(noticeChecking)return;
   noticeChecking=true;
-  fetch('https://znqiksqldqthcnlbrwzi.supabase.co/rest/v1/site_announcements?select=id,title,content&active=eq.true&order=created_at.desc&limit=1',{
+  fetch('https://znqiksqldqthcnlbrwzi.supabase.co/rest/v1/site_announcements?select=id,title,content,created_at&active=eq.true&order=created_at.desc',{
     cache:'no-store',
     headers:{'apikey':'sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg','Authorization':'Bearer sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg'}
   }).then(function(r){return r.ok?r.json():[];}).then(function(rows){
-    var bar=document.getElementById('noticeBar');
-    if(!bar)return;
-    var n=(rows&&rows[0])||null;
-    if(!n){ bar.classList.remove('on'); return; }           // 已下线/无公告 → 收起
-    var closedId=null;
-    try{closedId=localStorage.getItem('lyx_notice_closed');}catch(e){}
-    if(closedId===String(n.id)){ bar.classList.remove('on'); return; }   // 这条已关过
-    document.getElementById('nbTitle').textContent=n.title||'公告';
-    document.getElementById('nbText').textContent=n.content||'';
-    bar.dataset.noticeId=String(n.id);
-    bar.classList.add('on');
+    var box=document.getElementById('noticeList');
+    if(!box)return;
+    if(!rows||!rows.length){box.innerHTML='<div class="notice-empty">暂无公告</div>';return;}
+    box.innerHTML=rows.map(function(n){
+      return '<article class="notice-item"><div class="ni-head">'+
+        '<h3 class="ni-title">'+esc(n.title||'公告')+'</h3>'+
+        '<time class="ni-time">'+esc(fmtNoticeTime(n.created_at))+'</time></div>'+
+        '<div class="ni-body">'+sanitizeNoticeHtml(n.content||'')+'</div></article>';
+    }).join('');
   }).catch(function(){/* 网络异常保留现状 */}).finally(function(){noticeChecking=false;});
 }
-document.addEventListener('click',function(e){
-  if(!e.target||e.target.id!=='nbClose')return;
-  var bar=document.getElementById('noticeBar');
-  if(!bar)return;
-  try{localStorage.setItem('lyx_notice_closed',bar.dataset.noticeId||'');}catch(err){}
-  bar.classList.remove('on');
-});
 
 function renderWorks(){
   var grid=document.getElementById('workGrid');
