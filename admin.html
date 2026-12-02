@@ -160,6 +160,14 @@
   <div class="desc">正在验证本机设备…</div>
   <div class="msg" id="loginMsg"></div>
   <div id="fpStatus" class="fp-status">请稍候</div>
+  <!-- 首次绑定：仅在服务端尚未绑定任何设备时显示（同域名下完成，确保密钥存对地方） -->
+  <div id="bindBox" class="hidden" style="margin-top:16px;border-top:1px solid rgba(201,169,97,.2);padding-top:14px">
+    <div style="font-size:12px;color:#9a8352;margin-bottom:8px">首次使用 · 绑定本机为管理设备</div>
+    <input id="bindCode" placeholder="输入一次性配对码" autocomplete="off" spellcheck="false"
+      style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid rgba(201,169,97,.3);background:#0e0c0a;color:#f4eee2;font-size:14px;outline:none;font-family:inherit">
+    <button id="bindBtn" style="width:100%;margin-top:8px;padding:10px;border:none;border-radius:8px;cursor:pointer;
+      background:linear-gradient(135deg,#d8b46c,#c9a961);color:#1a150e;font-size:14px;font-weight:600;font-family:inherit">绑定本机并进入</button>
+  </div>
   <div class="fp-foot">
     <span style="font-size:11px;color:#8a7440">本站仅限指定设备进入 · 其他设备无法访问</span>
   </div>
@@ -317,11 +325,43 @@ async function autoVerify(){
     showAdmin();
   }catch(e){
     qhAct('admin_login_fail',{method:'device',err:String(e&&e.message||e)});
-    el.textContent='未检测到授权设备';
-    msgEl.textContent='请寻找指定设备以进入'; msgEl.className='msg err';
-    $('loginCard').querySelector('.desc').textContent='当前设备未获授权，请使用已绑定的电脑访问';
+    // 查服务端是否已绑定：未绑定 → 显示首次绑定入口；已绑定 → 拒绝访问
+    let bound=false;
+    try{ const st=await devApi({action:'status'}); bound=!!(st&&st.bound); }catch(_){}
+    if(!bound){
+      $('bindBox').classList.remove('hidden');
+      el.textContent='尚未绑定管理设备';
+      msgEl.textContent='请先在下方绑定本机（一次性配对码）';
+      msgEl.className='msg';
+      $('loginCard').querySelector('.desc').textContent='首次使用：输入配对码绑定这台电脑';
+    }else{
+      el.textContent='未检测到授权设备';
+      msgEl.textContent='请寻找指定设备以进入'; msgEl.className='msg err';
+      $('loginCard').querySelector('.desc').textContent='当前设备未获授权，请使用已绑定的电脑访问';
+    }
   }
 }
+
+/* 同域名下首次绑定：生成密钥→服务端校验配对码→存本机 localStorage→进后台 */
+$('bindBtn').onclick = async function(){
+  const btn=this; btn.disabled=true;
+  const msgEl=$('loginMsg');
+  try{
+    const code=$('bindCode').value.trim();
+    if(!code){ msgEl.textContent='请输入配对码'; msgEl.className='msg err'; btn.disabled=false; return; }
+    const a=new Uint8Array(32); crypto.getRandomValues(a);
+    const key=Array.from(a).map(b=>b.toString(16).padStart(2,'0')).join('');
+    const r=await devApi({action:'bind',code:code,deviceKey:key,label:'本机 · '+(navigator.userAgent.match(/Windows|Mac|Linux/)?.[0]||'指定设备')});
+    if(!r||!r.ok) throw new Error((r&&r.error)||'绑定失败');
+    localStorage.setItem(DEV_KEY,key);          // 同域名，admin 下次能读到
+    qhAct('admin_bind_ok',{});
+    msgEl.textContent='✅ 绑定成功，正在进入…'; msgEl.className='msg ok';
+    showAdmin();
+  }catch(e){
+    qhAct('admin_bind_fail',{err:String(e&&e.message||e)});
+    msgEl.textContent='绑定失败：'+String(e&&e.message||e); msgEl.className='msg err'; btn.disabled=false;
+  }
+};
 
 $('logoutBtn').onclick = () => { location.reload(); };
 autoVerify();
