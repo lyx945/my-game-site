@@ -926,7 +926,29 @@ function renderFilters(){
   var c=document.createElement('span');c.className='count';c.textContent=list.length+' 个项目';
   box.appendChild(c);
 }
-function filtered(){return currentFilter==='全部'?PROJECTS:PROJECTS.filter(function(p){return p.category===currentFilter;});}
+/* 项目上下架 + 排序：从 Supabase site_projects 读取，默认全显示（离线兜底） */
+var PROJECT_CFG={};   // id -> {visible,sort_order}
+function filtered(){
+  var list=PROJECTS.filter(function(p){var c=PROJECT_CFG[p.id];return !c||c.visible!==false;});
+  list.sort(function(a,b){
+    var oa=PROJECT_CFG[a.id]?PROJECT_CFG[a.id].sort_order:999;
+    var ob=PROJECT_CFG[b.id]?PROJECT_CFG[b.id].sort_order:999;
+    return oa-ob;
+  });
+  return currentFilter==='全部'?list:list.filter(function(p){return p.category===currentFilter;});
+}
+function loadProjectCfg(){
+  try{
+    if(!window.supabase||!window.supabase.createClient)return;
+    var s=window.supabase.createClient('https://znqiksqldqthcnlbrwzi.supabase.co','sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg');
+    s.from('site_projects').select('id,visible,sort_order').then(function(r){
+      if(r&&r.data&&r.data.length){
+        r.data.forEach(function(x){PROJECT_CFG[x.id]=x;});
+        renderWorks();
+      }
+    });
+  }catch(e){}
+}
 function renderWorks(){
   var grid=document.getElementById('workGrid');
   grid.innerHTML='';
@@ -937,7 +959,7 @@ function renderWorks(){
     card.setAttribute('data-cursor','view');
     card.innerHTML=
       '<div class="work-cover"><img loading="lazy" src="'+p.cover+'" alt="'+esc(p.title)+'"/><div class="shade"></div>'+
-      '<span class="badge idx">'+p.index+'</span><span class="badge year">'+p.year+'</span></div>'+
+      '<span class="badge year">'+p.year+'</span></div>'+
       '<div class="work-body"><div class="row"><h3>'+esc(p.title)+'</h3>'+
       '<svg class="arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 17L17 7M7 7h10v10"/></svg></div>'+
       '<p class="meta">'+esc(p.client)+' · '+esc(p.category)+'</p>'+
@@ -1697,6 +1719,7 @@ document.getElementById('contactForm').addEventListener('submit',async function(
 
 renderFilters();
 renderWorks();
+loadProjectCfg();   // 异步拉取上下架/排序配置，拿到后重绘
 </script>
 </body>
 </html>
