@@ -928,6 +928,7 @@ function renderFilters(){
 }
 /* 项目上下架 + 排序：从 Supabase site_projects 读取，默认全显示（离线兜底） */
 var PROJECT_CFG={};   // id -> {visible,sort_order}
+var projectSignature=null, projectChecking=false;
 function filtered(){
   var list=PROJECTS.filter(function(p){var c=PROJECT_CFG[p.id];return !c||c.visible!==false;});
   list.sort(function(a,b){
@@ -938,15 +939,24 @@ function filtered(){
   return currentFilter==='全部'?list:list.filter(function(p){return p.category===currentFilter;});
 }
 function loadProjectCfg(){
-  // 直接用 REST（不依赖异步 SDK），慢网也能尽早拿到排序/上下架配置
-  fetch('https://znqiksqldqthcnlbrwzi.supabase.co/rest/v1/site_projects?select=id,visible,sort_order&order=sort_order.asc',{
+  if(projectChecking)return;
+  projectChecking=true;
+  fetch('https://znqiksqldqthcnlbrwzi.supabase.co/rest/v1/site_projects?select=id,visible,sort_order&order=id.asc',{
+    cache:'no-store',
     headers:{'apikey':'sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg','Authorization':'Bearer sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg'}
-  }).then(function(r){return r.ok?r.json():[];}).then(function(rows){
-    if(rows&&rows.length){
-      rows.forEach(function(x){PROJECT_CFG[x.id]=x;});
-      renderWorks();
+  }).then(function(r){if(!r.ok)throw new Error('项目配置读取失败');return r.json();}).then(function(rows){
+    if(!Array.isArray(rows))return;
+    var signature=JSON.stringify(rows);
+    if(projectSignature!==null && signature!==projectSignature){
+      window.location.reload();
+      return;
     }
-  }).catch(function(){});
+    projectSignature=signature;
+    PROJECT_CFG={};
+    rows.forEach(function(x){PROJECT_CFG[x.id]=x;});
+    renderFilters();
+    renderWorks();
+  }).catch(function(){/* 网络恢复后下次检查重试，保留当前画面 */}).finally(function(){projectChecking=false;});
 }
 function renderWorks(){
   var grid=document.getElementById('workGrid');
@@ -1718,7 +1728,11 @@ document.getElementById('contactForm').addEventListener('submit',async function(
 
 renderFilters();
 renderWorks();
-loadProjectCfg();   // 异步拉取上下架/排序配置，拿到后重绘
+loadProjectCfg();
+// 后台项目发生变化时刷新当前页面；切回标签页或网络恢复时立即检查。
+setInterval(function(){if(!document.hidden)loadProjectCfg();},15000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)loadProjectCfg();});
+window.addEventListener('online',loadProjectCfg);
 </script>
 </body>
 </html>
