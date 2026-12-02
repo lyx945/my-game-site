@@ -175,11 +175,11 @@
   <aside class="side">
     <div class="brand"><div class="logo">管</div><div><b>LYX STUDIO</b><small>Admin Console</small></div></div>
     <nav>
-      <button data-tab="overview" class="on"><span class="ico">📊</span>站点总览</button>
-      <button data-tab="projects"><span class="ico">🧩</span>项目管理</button>
-      <button data-tab="devices"><span class="ico">💻</span>设备画像</button>
-      <button data-tab="contact"><span class="ico">✉️</span>联系<span class="nav-badge" id="contactBadge" hidden></span></button>
-      <button data-tab="announce"><span class="ico">📢</span>全站公告</button>
+      <button data-tab="overview" data-title="站点总览" class="on"><span class="ico">📊</span>站点总览</button>
+      <button data-tab="projects" data-title="项目管理"><span class="ico">🧩</span>项目管理</button>
+      <button data-tab="devices" data-title="设备画像"><span class="ico">💻</span>设备画像</button>
+      <button data-tab="contact" data-title="联系"><span class="ico">✉️</span>联系<span class="nav-badge" id="contactBadge" hidden></span></button>
+      <button data-tab="announce" data-title="全站公告"><span class="ico">📢</span>全站公告</button>
     </nav>
     <div class="foot">LYX STUDIO · 2026<br>仅授权设备可访问</div>
   </aside>
@@ -368,7 +368,7 @@ document.querySelectorAll('.side nav button').forEach(btn=>{
     document.querySelectorAll('.panel').forEach(p=>p.classList.remove('on'));
     this.classList.add('on');
     $('p-'+this.dataset.tab).classList.add('on');
-    $('pageTitle').textContent=this.textContent.trim();
+    $('pageTitle').textContent=this.dataset.title||this.textContent.trim();
     // 公告编辑器懒初始化：容器可见后再建 Quill，避免隐藏状态下尺寸/工具栏异常
     if(this.dataset.tab==='announce'&&typeof ensureQuill==='function')ensureQuill();
     if(this.dataset.tab==='contact')loadContact();
