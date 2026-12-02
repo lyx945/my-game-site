@@ -996,7 +996,7 @@ function loadProjectCfg(){
   }).catch(function(){/* 网络恢复后下次检查重试，保留当前画面 */}).finally(function(){projectChecking=false;});
 }
 /* 全站公告：读取所有在架公告（active=true），按时间倒序渲染到公告分区 */
-var noticeChecking=false, noticeSignature=null, noticeDirty=false;
+var noticeChecking=false, noticeSignature=null, noticeDirty=false, noticeLastRows=null;
 function renderNoticeList(rows){
   var box=document.getElementById('noticeList');
   if(!box)return;
@@ -1023,6 +1023,7 @@ function loadNotices(force){
     headers:{'apikey':'sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg','Authorization':'Bearer sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg'}
   }).then(function(r){return r.ok?r.json():[];}).then(function(rows){
     if(!Array.isArray(rows))return;
+    noticeLastRows=rows;                       // 缓存最新数据，供切到公告区时立即渲染
     var sig=JSON.stringify(rows);
     if(noticeSignature===null){ noticeSignature=sig; renderNoticeList(rows); return; }  // 首次直接渲染
     if(sig===noticeSignature)return;          // 公告没变：不动
@@ -1035,7 +1036,8 @@ function loadNotices(force){
 /* 用户在别处时积累的公告变更，切到公告区再兑现 */
 function flushNotices(){
   if(!noticeDirty)return;
-  loadNotices(true);
+  noticeDirty=false;
+  if(noticeLastRows)renderNoticeList(noticeLastRows);   // 直接渲染缓存，不必再等网络
 }
 function bindNoticeRefresh(){
   var sec=document.getElementById('notice');
