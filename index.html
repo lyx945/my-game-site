@@ -480,6 +480,21 @@ footer{border-top:1px solid var(--border);padding:2.5rem 0}
 .toast{background:var(--popover);border:1px solid var(--border);border-radius:.5rem;padding:.75rem 1.25rem;font-size:.875rem;box-shadow:0 10px 30px -10px rgba(0,0,0,.5);animation:toastIn .3s var(--ease)}
 .toast.err{border-color:color-mix(in oklab,oklch(0.62 0.19 25) 50%,transparent)}
 @keyframes toastIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+/* 全站公告条：读取 site_announcements 中 active 的最新一条 */
+#noticeBar{display:none;position:relative;z-index:30}
+#noticeBar.on{display:block}
+#noticeBar .nb-inner{max-width:72rem;margin:0 auto;padding:.55rem 1.5rem 0}
+#noticeBar .nb-card{display:flex;align-items:flex-start;gap:.7rem;padding:.75rem 2.4rem .75rem 1rem;border-radius:.75rem;
+  background:linear-gradient(100deg,color-mix(in oklab,var(--gold) 12%,transparent),color-mix(in oklab,var(--gold) 4%,transparent));
+  border:1px solid color-mix(in oklab,var(--gold) 38%,transparent);position:relative}
+#noticeBar .nb-ico{flex:none;font-size:1rem;line-height:1.5}
+#noticeBar .nb-body{min-width:0;flex:1}
+#noticeBar .nb-title{display:block;font-size:.8125rem;font-weight:600;color:var(--gold-soft);letter-spacing:.02em}
+#noticeBar .nb-text{margin:.15rem 0 0;font-size:.8125rem;line-height:1.65;color:var(--muted,#9a958c);word-break:break-word}
+#noticeBar .nb-close{position:absolute;top:.4rem;right:.45rem;width:1.6rem;height:1.6rem;display:grid;place-items:center;
+  border:0;background:transparent;color:color-mix(in oklab,var(--gold) 70%,transparent);cursor:pointer;border-radius:.4rem;font-size:1rem}
+#noticeBar .nb-close:hover{background:color-mix(in oklab,var(--gold) 15%,transparent);color:var(--gold-soft)}
+@media(max-width:640px){#noticeBar .nb-inner{padding:.5rem 1rem 0}#noticeBar .nb-text{font-size:.78rem}}
 </style>
 </head>
 <body>
@@ -514,6 +529,20 @@ footer{border-top:1px solid var(--border);padding:2.5rem 0}
 </div>
 
 <main>
+  <!-- 全站公告条（内容由 site_announcements 动态填充，无公告时隐藏） -->
+  <div id="noticeBar">
+    <div class="nb-inner">
+      <div class="nb-card">
+        <span class="nb-ico">📢</span>
+        <div class="nb-body">
+          <b class="nb-title" id="nbTitle"></b>
+          <p class="nb-text" id="nbText"></p>
+        </div>
+        <button class="nb-close" id="nbClose" type="button" aria-label="关闭公告">✕</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Hero -->
   <section id="top">
     <div class="glow a"></div><div class="glow b"></div>
@@ -958,6 +987,36 @@ function loadProjectCfg(){
     renderWorks();
   }).catch(function(){/* 网络恢复后下次检查重试，保留当前画面 */}).finally(function(){projectChecking=false;});
 }
+/* 全站公告：读取 active 的最新一条显示在页面顶部；用户关掉后同一条不再打扰 */
+var noticeChecking=false;
+function loadNotices(){
+  if(noticeChecking)return;
+  noticeChecking=true;
+  fetch('https://znqiksqldqthcnlbrwzi.supabase.co/rest/v1/site_announcements?select=id,title,content&active=eq.true&order=created_at.desc&limit=1',{
+    cache:'no-store',
+    headers:{'apikey':'sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg','Authorization':'Bearer sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg'}
+  }).then(function(r){return r.ok?r.json():[];}).then(function(rows){
+    var bar=document.getElementById('noticeBar');
+    if(!bar)return;
+    var n=(rows&&rows[0])||null;
+    if(!n){ bar.classList.remove('on'); return; }           // 已下线/无公告 → 收起
+    var closedId=null;
+    try{closedId=localStorage.getItem('lyx_notice_closed');}catch(e){}
+    if(closedId===String(n.id)){ bar.classList.remove('on'); return; }   // 这条已关过
+    document.getElementById('nbTitle').textContent=n.title||'公告';
+    document.getElementById('nbText').textContent=n.content||'';
+    bar.dataset.noticeId=String(n.id);
+    bar.classList.add('on');
+  }).catch(function(){/* 网络异常保留现状 */}).finally(function(){noticeChecking=false;});
+}
+document.addEventListener('click',function(e){
+  if(!e.target||e.target.id!=='nbClose')return;
+  var bar=document.getElementById('noticeBar');
+  if(!bar)return;
+  try{localStorage.setItem('lyx_notice_closed',bar.dataset.noticeId||'');}catch(err){}
+  bar.classList.remove('on');
+});
+
 function renderWorks(){
   var grid=document.getElementById('workGrid');
   grid.innerHTML='';
@@ -1729,10 +1788,11 @@ document.getElementById('contactForm').addEventListener('submit',async function(
 renderFilters();
 renderWorks();
 loadProjectCfg();
-// 后台项目发生变化时刷新当前页面；切回标签页或网络恢复时立即检查。
-setInterval(function(){if(!document.hidden)loadProjectCfg();},15000);
-document.addEventListener('visibilitychange',function(){if(!document.hidden)loadProjectCfg();});
-window.addEventListener('online',loadProjectCfg);
+loadNotices();
+// 后台项目/公告发生变化时同步；切回标签页或网络恢复时立即检查。
+setInterval(function(){if(!document.hidden){loadProjectCfg();loadNotices();}},15000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden){loadProjectCfg();loadNotices();}});
+window.addEventListener('online',function(){loadProjectCfg();loadNotices();});
 </script>
 </body>
 </html>
