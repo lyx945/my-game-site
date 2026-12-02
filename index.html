@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8" />
 <!-- 首屏底色：在 CSS 加载前就铺好暗色，微信浏览器慢加载时不出现纯白屏 -->
-<style>html,body{background:#161310;margin:0}</style>
+<script>(function(){try{if(localStorage.getItem('lyx_theme')==='light'){document.documentElement.setAttribute('data-theme','light');document.documentElement.style.background='#f7f5f0';}}catch(e){}})();</script>
+<style>html,body{background:#161310;margin:0}html[data-theme="light"],html[data-theme="light"] body{background:#f7f5f0}</style>
 <!-- qhAct 兜底先定义（零阻塞）；日志脚本 defer 异步加载，避免微信下同步请求卡住首屏白屏 -->
 <script>window.qhAct=window.qhAct||function(){};</script>
 <script defer src="/assets/qh-log.js" data-page="index" data-ver="2026.11.28.1"></script>
@@ -11,6 +12,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>LYX STUDIO — 独立设计工作室</title>
 <meta name="description" content="LYX STUDIO — 专注品牌识别、数字体验与视觉叙事的独立设计工作室。" />
+<!-- 社交分享卡片（微信 / QQ / 微博等）：让链接发出去是一张带图带标题的卡片，而不是裸网址 -->
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="LYX STUDIO" />
+<meta property="og:title" content="LYX STUDIO · 让创意安静地发光" />
+<meta property="og:description" content="独立创意工作室：聊天工具、网页游戏、3D 打印实践与实时直播。每一个项目都是一次从想法到落地的完整叙事。" />
+<meta property="og:image" content="https://303329.xyz/assets/og-cover.jpg" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:url" content="https://303329.xyz/" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="LYX STUDIO · 让创意安静地发光" />
+<meta name="twitter:description" content="独立创意工作室：聊天工具、网页游戏、3D 打印实践与实时直播。" />
+<meta name="twitter:image" content="https://303329.xyz/assets/og-cover.jpg" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23161310'/%3E%3Ctext x='32' y='45' font-family='Georgia,serif' font-size='40' font-style='italic' fill='%23d8b46c' text-anchor='middle'%3EL%3C/text%3E%3C/svg%3E" />
 <!-- 3D 模型库近 1MB：改为打开 3D 详情时按需动态加载，首屏完全不请求，避免微信浏览器白屏 -->
 <style>
@@ -33,6 +47,29 @@
   --font-display:"Fraunces","Songti SC","STSong","Noto Serif SC",serif;
   --font-body:"Manrope","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
 }
+/* ===== 浅色模式：覆盖配色变量（金色在浅底上压深，保证对比度） ===== */
+html[data-theme="light"]{
+  --background:oklch(0.972 0.008 85);
+  --foreground:oklch(0.22 0.015 85);
+  --card:oklch(0.998 0.003 85);
+  --popover:oklch(0.995 0.004 85);
+  --muted-foreground:oklch(0.47 0.015 85);
+  --gold:oklch(0.57 0.125 78);
+  --gold-soft:oklch(0.48 0.115 78);
+  --gold-deep:oklch(0.42 0.1 76);
+  --ink:oklch(0.2 0.015 85);
+  --border:oklch(0.25 0.02 85 / 14%);
+}
+html[data-theme="light"] body{background:var(--background);color:var(--foreground)}
+/* 浅色下弹层/灯箱改为半透明浅底，避免深色块突兀 */
+html[data-theme="light"] #imgLightbox{background:rgba(250,248,244,.96)}
+html[data-theme="light"] #imgLightbox .lb-close{color:var(--foreground)}
+/* 主题切换按钮 */
+#themeToggle{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;
+  border:1px solid var(--border);border-radius:50%;background:transparent;color:var(--muted-foreground);
+  cursor:pointer;font-size:15px;line-height:1;transition:color .25s,border-color .25s,transform .25s;flex:none}
+#themeToggle:hover{color:var(--gold);border-color:var(--gold);transform:rotate(-12deg)}
+@media(max-width:767px){#themeToggle{display:none}}   /* 移动端放菜单里 */
 *{margin:0;padding:0;box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{background:var(--background);color:var(--foreground);font-family:var(--font-body);-webkit-font-smoothing:antialiased;overflow-x:clip;line-height:1.6}
@@ -518,6 +555,7 @@ footer{border-top:1px solid var(--border);padding:2.5rem 0}
       <a class="story-link" href="#about-site">关于该网站</a>
     </nav>
     <div style="display:flex;align-items:center;gap:.5rem">
+      <button id="themeToggle" type="button" aria-label="切换深浅色主题" title="切换深浅色">🌙</button>
       <a class="nav-cta" href="#about-site">开始合作</a>
       <button class="burger" id="burger" aria-label="打开菜单" aria-expanded="false">
         <svg id="icoMenu" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
@@ -534,6 +572,7 @@ footer{border-top:1px solid var(--border);padding:2.5rem 0}
     <a href="#about-site" style="animation-delay:.3s"><span class="no">03</span><span class="label">关于该网站</span></a>
   </nav>
   <div class="menu-foot">
+    <button id="themeToggleM" type="button" class="story-link muted" style="background:none;border:0;cursor:pointer;font-family:inherit;font-size:inherit;text-align:left;padding:0">🌙 切换深色 / 浅色</button>
     <a class="nav-cta" style="display:inline-flex" href="#about-site">开始合作</a>
     <a class="story-link muted" href="mailto:2442311042@qq.com">2442311042@qq.com</a>
   </div>
@@ -820,6 +859,7 @@ footer{border-top:1px solid var(--border);padding:2.5rem 0}
     <div class="mv-head"><span class="badge idx">3D</span><h3 id="mvTitle">3D 预览</h3></div>
     <div id="mvHint" style="display:none;position:absolute;inset:3.5rem 0 3rem;align-items:center;justify-content:center;color:var(--gold);font-size:.875rem;z-index:2">3D 模型加载中…</div>
     <model-viewer id="mvViewer" src="" alt="3D 模型预览" camera-controls touch-action="pan-y"
+      draco-decoder="/assets/draco/"
       auto-rotate auto-rotate-delay="800" rotation-per-second="25deg" shadow-intensity="1"
       environment-image="neutral" exposure="1.05" min-camera-orbit="auto auto 40%" max-camera-orbit="auto auto 220%"
       ar ar-modes="webxr scene-viewer quick-look" camera-orbit="35deg 75deg 110%"></model-viewer>
@@ -852,27 +892,27 @@ var CHAT_IMG = [P_BASE+'chat-01.jpg', P_BASE+'chat-02.jpg', P_BASE+'chat-03.jpg'
 var GAME_IMG = [P_BASE+'game-01.jpg', P_BASE+'game-02.jpg', P_BASE+'game-03.jpg'];
 var XJ_IMG = [P_BASE+'xingjie-01.jpg', P_BASE+'xingjie-02.jpg', P_BASE+'xingjie-03.jpg'];
 var PROJECTS = [
-  {id:'aurora',index:'01',title:'悄悄话 · 全场景聊天工具',client:'个人项目',category:'数字体验',year:'2026',creator:'刘易轩',cover:IMG.aurora,tags:['实时私聊','群聊大厅','AI 助手'],desc:'一个把所有对话装进同一扇窗口的聊天工具：一对一私聊、群聊与公共大厅自由切换，在线状态、已读回执、文件传输一应俱全，还请来 DeepSeek 常驻陪聊。',role:'产品设计 / 全栈开发 / 交互打磨',link:'https://303329.xyz/chat.html',
+  {id:'aurora',index:'01',title:'悄悄话 · 全场景聊天工具',client:'个人项目',category:'网站与工具',year:'2026',creator:'刘易轩',cover:IMG.aurora,tags:['实时私聊','群聊大厅','AI 助手'],desc:'一个把所有对话装进同一扇窗口的聊天工具：一对一私聊、群聊与公共大厅自由切换，在线状态、已读回执、文件传输一应俱全，还请来 DeepSeek 常驻陪聊。',role:'产品设计 / 全栈开发 / 交互打磨',link:'https://303329.xyz/chat.html',
    gallery:[
      {src:CHAT_IMG[0],label:'桌面与移动 · 同一扇窗'},
      {src:CHAT_IMG[1],label:'AI 常驻 · 对话即助手'},
      {src:CHAT_IMG[2],label:'私聊 · 群聊 · 大厅一张网'}
    ]},
-  {id:'orbit',index:'02',title:'12班我最溜 · 合成大西瓜生物版',client:'12 班同学',category:'数字体验',year:'2026',creator:'苏泊睿 刘易轩',cover:IMG.orbit,tags:['游戏开发','生物科普','班级定制'],desc:'把合成大西瓜玩成了一场生物课：合成生物解锁人物图鉴，做题拿道具冲上排行榜，配上班级专属照片与 BGM，让课间十分钟热闹起来。',role:'游戏设计 / 前端开发 / 内容策划',link:'https://303329.xyz/12wz6.html',
+  {id:'orbit',index:'02',title:'12班我最溜 · 合成大西瓜生物版',client:'12 班同学',category:'网页游戏',year:'2026',creator:'苏泊睿 刘易轩',cover:IMG.orbit,tags:['游戏开发','生物科普','班级定制'],desc:'把合成大西瓜玩成了一场生物课：合成生物解锁人物图鉴，做题拿道具冲上排行榜，配上班级专属照片与 BGM，让课间十分钟热闹起来。',role:'游戏设计 / 前端开发 / 内容策划',link:'https://303329.xyz/12wz6.html',
    gallery:[
      {src:GAME_IMG[0],label:'合成细胞 · 一层层进化'},
      {src:GAME_IMG[1],label:'生物图鉴 · 收集与解锁'},
      {src:GAME_IMG[2],label:'班级排行榜 · 课间竞技'}
    ]},
-  {id:'badge',index:'03',title:'包九十五中校徽 · 3D 打印实践',client:'包头九十五中 · 社会实践',category:'数字体验',year:'2026',creator:'黄锦铭 刘易轩',cover:P_BASE+'school-badge-preview.jpg',tags:['3D 建模','3D 打印','校徽设计'],desc:'数字建模勾勒校徽轮廓，3D 打印赋予它实体温度。与同伴一同抠图、建模型、调试打印，在社会实践课堂解锁三维设计技能，让属于包头九十五中的标志落地成型，这份亲手做出来的作品，就是最好的实践纪念。',role:'三维建模 / 3D 打印 / 实践记录',model:P_BASE+'school-badge.glb',modelPals:true,gallery:[{src:P_BASE+'school-badge-preview.jpg',label:'成品预览'},{src:P_BASE+'badge-sketchup.jpg',label:'SketchUp 建模过程'}]},
-  {id:'duofangge',index:'04',title:'躲方格 2024 · 我的第一个游戏',client:'个人项目 · 初二',category:'数字体验',year:'2024',creator:'刘易轩',cover:P_BASE+'duofangge-cover.png',tags:['网页小游戏','编程猫','童年回忆'],desc:'2024 年读初二时，用编程猫搭出的第一个完整小游戏。当时的积木编程极大地吸引了我，后来把作品导出成 HTML，保留下基本玩法供大家游玩。功能简单，却承载着我满满的回忆。',role:'积木编程 / 游戏设计 / 童年记录',link:'https://303329.xyz/duofangge/dfg2024.html'},
-  {id:'xingjie',index:'05',title:'星界审判：自由意志的曙光',client:'个人项目 · 编程猫',category:'数字体验',year:'2024',creator:'一抹晨曦',cover:IMG.xingjie,tags:['剧情冒险','战斗系统','多结局'],desc:'一款用编程猫开发的剧情冒险游戏。在审判者与玩家的博弈中，探索神秘森林、穿越梦幻星空，每一次对话与选择都在推动剧情、改写属于自己的结局。',role:'剧情设计 / 游戏开发 / 美术整合',link:'https://303329.xyz/xingjie/index.html',
+  {id:'badge',index:'03',title:'包九十五中校徽 · 3D 打印实践',client:'包头九十五中 · 社会实践',category:'3D 打印',year:'2026',creator:'黄锦铭 刘易轩',cover:P_BASE+'school-badge-preview.jpg',tags:['3D 建模','3D 打印','校徽设计'],desc:'数字建模勾勒校徽轮廓，3D 打印赋予它实体温度。与同伴一同抠图、建模型、调试打印，在社会实践课堂解锁三维设计技能，让属于包头九十五中的标志落地成型，这份亲手做出来的作品，就是最好的实践纪念。',role:'三维建模 / 3D 打印 / 实践记录',model:P_BASE+'school-badge.glb',modelPals:true,gallery:[{src:P_BASE+'school-badge-preview.jpg',label:'成品预览'},{src:P_BASE+'badge-sketchup.jpg',label:'SketchUp 建模过程'}]},
+  {id:'duofangge',index:'04',title:'躲方格 2024 · 我的第一个游戏',client:'个人项目 · 初二',category:'网页游戏',year:'2024',creator:'刘易轩',cover:P_BASE+'duofangge-cover.png',tags:['网页小游戏','编程猫','童年回忆'],desc:'2024 年读初二时，用编程猫搭出的第一个完整小游戏。当时的积木编程极大地吸引了我，后来把作品导出成 HTML，保留下基本玩法供大家游玩。功能简单，却承载着我满满的回忆。',role:'积木编程 / 游戏设计 / 童年记录',link:'https://303329.xyz/duofangge/dfg2024.html'},
+  {id:'xingjie',index:'05',title:'星界审判：自由意志的曙光',client:'个人项目 · 编程猫',category:'网页游戏',year:'2024',creator:'一抹晨曦',cover:IMG.xingjie,tags:['剧情冒险','战斗系统','多结局'],desc:'一款用编程猫开发的剧情冒险游戏。在审判者与玩家的博弈中，探索神秘森林、穿越梦幻星空，每一次对话与选择都在推动剧情、改写属于自己的结局。',role:'剧情设计 / 游戏开发 / 美术整合',link:'https://303329.xyz/xingjie/index.html',
    gallery:[
      {src:XJ_IMG[0],label:'审判者 · 红色竞技场'},
      {src:XJ_IMG[1],label:'神秘森林 · 自由意志之旅'},
      {src:XJ_IMG[2],label:'星界审判 · 命运抉择'}
    ]},
-  {id:'crab',index:'06',title:'宝可梦巨钳蟹笔架 · 3D 打印',client:'高二 · 社会实践',category:'3D打印',year:'2026',creator:'刘易轩',cover:P_BASE+'crab-cover.jpg',tags:['3D 打印','创意摆件','实践记录'],desc:'高二上学期期中考试后，我们开展了本学年第二次社会实践。受时长限制，本次模型由他人完成，我负责 3D 打印制作。这件螃蟹造型的笔托，兼具趣味与实用性，可收纳笔具，在实操中熟悉打印流程，体会数字造物的乐趣。',role:'3D 打印制作 / 流程实践',model:P_BASE+'crab-penholder.glb',crabPals:true,
+  {id:'crab',index:'06',title:'宝可梦巨钳蟹笔架 · 3D 打印',client:'高二 · 社会实践',category:'3D 打印',year:'2026',creator:'刘易轩',cover:P_BASE+'crab-cover.jpg',tags:['3D 打印','创意摆件','实践记录'],desc:'高二上学期期中考试后，我们开展了本学年第二次社会实践。受时长限制，本次模型由他人完成，我负责 3D 打印制作。这件螃蟹造型的笔托，兼具趣味与实用性，可收纳笔具，在实操中熟悉打印流程，体会数字造物的乐趣。',role:'3D 打印制作 / 流程实践',model:P_BASE+'crab-penholder.glb',crabPals:true,
    video:{src:P_BASE+'crab-timelapse.mp4',caption:'本延时摄影展示了此模型的真实打印过程'},
    gallery:[
      {src:P_BASE+'crab-cover.jpg',label:'成品 · 巨钳蟹笔架'},
@@ -882,14 +922,14 @@ var PROJECTS = [
      {src:P_BASE+'crab-print1.jpg',caption:'与拓竹 P2S 合影。看着螃蟹笔托在机器里逐层成型，不禁感叹 3D 打印的神奇'},
      {src:P_BASE+'crab-print2.jpg',caption:'打印完成后与拓竹 P2S 合影留念'}
    ]}},
-  {id:'live',index:'07',title:'直播 · 实时互动',client:'个人项目',category:'数字体验',year:'2026',creator:'刘易轩',cover:LIVE_IMG[0],tags:['实时直播','WebRTC','弹幕互动'],desc:'把直播间从零搭起来：摄像头与屏幕共享自由切换，弹幕像 B 站一样滚动，全屏、画中画和声音都能按自己的习惯调。WebRTC 点对点传流，Supabase 负责信令与账号，从唯一直播号、进场提示到离线重连、主播资料卡与私聊，把一场小规模直播该有的环节都串起来；主播还能录制分段回放，只让真正参与过的人查看。',role:'产品策划 / 全栈开发 / 实时通信调优',link:'https://303329.xyz/live.html',
+  {id:'live',index:'07',title:'直播 · 实时互动',client:'个人项目',category:'网站与工具',year:'2026',creator:'刘易轩',cover:LIVE_IMG[0],tags:['实时直播','WebRTC','弹幕互动'],desc:'把直播间从零搭起来：摄像头与屏幕共享自由切换，弹幕像 B 站一样滚动，全屏、画中画和声音都能按自己的习惯调。WebRTC 点对点传流，Supabase 负责信令与账号，从唯一直播号、进场提示到离线重连、主播资料卡与私聊，把一场小规模直播该有的环节都串起来；主播还能录制分段回放，只让真正参与过的人查看。',role:'产品策划 / 全栈开发 / 实时通信调优',link:'https://303329.xyz/live.html',
    gallery:[
      {src:LIVE_IMG[0],label:'多端观看 · 同一场直播'},
      {src:LIVE_IMG[1],label:'弹幕流动 · 实时互动'},
      {src:LIVE_IMG[2],label:'全屏与画中画 · 自由切换'}
    ]}
 ];
-var FILTERS = ['全部','数字体验','3D打印'];
+var FILTERS = ['全部','网站与工具','网页游戏','3D 打印'];
 var SERVICES = [
   {no:'01',title:'创意工具开发',desc:'把脑海里的点子做成真正能用起来的网页工具，从想法、原型到上线一站式完成。',deliverables:['需求分析','原型开发','上线部署']},
   {no:'02',title:'网页小游戏',desc:'轻量、好玩、打开即玩的小游戏——合成、闯关、答题，适配手机与电脑多种屏幕。',deliverables:['玩法设计','游戏开发','排行榜与存档']},
@@ -1871,6 +1911,29 @@ document.getElementById('contactForm').addEventListener('submit',async function(
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
+})();
+
+/* ===== 深浅色主题切换（记忆在本机，默认深色保持原观感） ===== */
+(function(){
+  var root=document.documentElement;
+  function isLight(){return root.getAttribute('data-theme')==='light';}
+  function syncBtns(){
+    var l=isLight();
+    var a=document.getElementById('themeToggle');
+    if(a){a.textContent=l?'\u2600\ufe0f':'\ud83c\udf19';a.title=l?'\u5207\u6362\u5230\u6df1\u8272':'\u5207\u6362\u5230\u6d45\u8272';}
+    var b=document.getElementById('themeToggleM');
+    if(b)b.textContent=l?'\u2600\ufe0f \u5207\u6362\u5230\u6df1\u8272':'\ud83c\udf19 \u5207\u6362\u5230\u6d45\u8272';
+  }
+  function apply(light,save){
+    if(light){root.setAttribute('data-theme','light');root.style.background='#f7f5f0';}
+    else{root.removeAttribute('data-theme');root.style.background='#161310';}
+    if(save){try{localStorage.setItem('lyx_theme',light?'light':'dark');}catch(e){}}
+    syncBtns();
+  }
+  function toggle(){var toLight=!isLight();apply(toLight,true);qhAct('theme_toggle',{to:toLight?'light':'dark'});}
+  var a=document.getElementById('themeToggle');if(a)a.addEventListener('click',toggle);
+  var b=document.getElementById('themeToggleM');if(b)b.addEventListener('click',toggle);
+  syncBtns();
 })();
 
 renderFilters();
