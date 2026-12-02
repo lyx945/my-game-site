@@ -1027,7 +1027,9 @@ function sanitizeNoticeHtml(html){
       if(tag==='IMG'){
         var src=n.getAttribute('src')||'';
         if(!/^(https?:\/\/|data:image\/|\/)/i.test(src)){node.removeChild(n);return;}
-        n.setAttribute('loading','lazy');n.removeAttribute('width');n.removeAttribute('height');
+        n.setAttribute('loading','eager');   // 公告图片数量少，用 eager 确保滚动到必定显示
+        n.setAttribute('decoding','async');
+        n.removeAttribute('width');n.removeAttribute('height');
       }
       walk(n);
     });
