@@ -938,16 +938,15 @@ function filtered(){
   return currentFilter==='全部'?list:list.filter(function(p){return p.category===currentFilter;});
 }
 function loadProjectCfg(){
-  try{
-    if(!window.supabase||!window.supabase.createClient)return;
-    var s=window.supabase.createClient('https://znqiksqldqthcnlbrwzi.supabase.co','sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg');
-    s.from('site_projects').select('id,visible,sort_order').then(function(r){
-      if(r&&r.data&&r.data.length){
-        r.data.forEach(function(x){PROJECT_CFG[x.id]=x;});
-        renderWorks();
-      }
-    });
-  }catch(e){}
+  // 直接用 REST（不依赖异步 SDK），慢网也能尽早拿到排序/上下架配置
+  fetch('https://znqiksqldqthcnlbrwzi.supabase.co/rest/v1/site_projects?select=id,visible,sort_order&order=sort_order.asc',{
+    headers:{'apikey':'sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg','Authorization':'Bearer sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg'}
+  }).then(function(r){return r.ok?r.json():[];}).then(function(rows){
+    if(rows&&rows.length){
+      rows.forEach(function(x){PROJECT_CFG[x.id]=x;});
+      renderWorks();
+    }
+  }).catch(function(){});
 }
 function renderWorks(){
   var grid=document.getElementById('workGrid');
