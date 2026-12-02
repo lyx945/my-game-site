@@ -3235,9 +3235,11 @@ function checkOrientation(){ layoutStage(); }
   }
   document.addEventListener('click',onSkip,true);
   document.addEventListener('touchstart',onSkip,true);
-  if(document.readyState==='complete')boot();
-  else window.addEventListener('load',boot);
-  setTimeout(boot,8000);   // 兜底：网络再慢也不会卡在 logo（须大于 splash 5.2s）
+  // 本脚本在 body 末尾，DOM 已就绪 → 立刻启动，不等 load 事件。
+  // 慢网下 load 要等字体/图片/音频全部到位（实测可达 27 秒），旧逻辑会
+  // 让玩家盯着静止 logo 十几秒，误以为白屏/卡死。点击可随时跳过。
+  boot();
+  setTimeout(boot,2500);   // 兜底：极端情况下 boot 未成功时补一次（不依赖 load）
 })();
 window.addEventListener("resize", checkOrientation);
 window.addEventListener("orientationchange", function(){ setTimeout(checkOrientation, 120); });
