@@ -1158,8 +1158,15 @@ function sanitizeNoticeHtml(html){
       });
       if(tag==='A'){
         var h=n.getAttribute('href')||'';
-        if(!/^(https?:\/\/|mailto:|\/|#)/i.test(h))n.removeAttribute('href');
-        else{n.setAttribute('target','_blank');n.setAttribute('rel','noopener noreferrer');}
+        // 允许：http(s) / mailto / 站内路径 / 锚点 / 无协议域名（如 303329.xyz/xxx）
+        if(/^(https?:\/\/|mailto:|\/|#)/i.test(h)){
+          n.setAttribute('target','_blank');n.setAttribute('rel','noopener noreferrer');
+        }else if(/^([\w-]+\.)+[a-z]{2,}(\/|$)/i.test(h)){
+          n.setAttribute('href','https://'+h);   // 裸域名自动补协议，否则链接会被删
+          n.setAttribute('target','_blank');n.setAttribute('rel','noopener noreferrer');
+        }else{
+          n.removeAttribute('href');
+        }
       }
       if(tag==='IMG'){
         var src=n.getAttribute('src')||'';
