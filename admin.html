@@ -121,6 +121,25 @@
   .ann-item{border:1px solid var(--line);border-radius:11px;padding:13px 15px;margin-bottom:9px;background:var(--panel-2)}
   .ann-item b{font-size:13.5px}.ann-item p{margin:6px 0 0;font-size:12.5px;color:#5a6172;line-height:1.7}
   .ann-item .meta{font-size:11px;color:var(--muted);margin-top:7px}
+  .ann-item .acts{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}
+  .ann-item .btn-mini{border:1px solid var(--line);background:#fff;border-radius:7px;
+    padding:3px 10px;font-size:11px;cursor:pointer;color:var(--brand)}
+  .ann-item .btn-mini:hover{border-color:var(--brand);background:var(--brand-soft)}
+  .ann-item .btn-mini.danger{color:var(--danger)}
+  .ann-item .btn-mini.danger:hover{border-color:var(--danger);background:#ffeded}
+  /* 公告预览：与主页一致的富文本显示 */
+  .preview-wrap{padding:4px 2px}
+  .prev-body{font-size:13.5px;line-height:1.9;color:#3a4050;word-break:break-word}
+  .prev-body p{margin:.5em 0}
+  .prev-body a{color:var(--brand);text-decoration:underline}
+  .prev-body img{max-width:min(100%,560px);max-height:380px;width:auto;height:auto;object-fit:contain;
+    border-radius:8px;border:1px solid var(--line);display:block;margin:8px 0}
+  .prev-body h1,.prev-body h2,.prev-body h3{line-height:1.4;margin:.6em 0}
+  .prev-body blockquote{border-left:3px solid var(--brand-2);padding-left:.8em;color:#5a6172}
+  .prev-body pre{background:#f4f5f8;border-radius:8px;padding:10px 12px;overflow:auto;font-size:12px}
+  .modal-head{display:flex;align-items:center;justify-content:space-between}
+  .btn-icon{border:0;background:transparent;cursor:pointer;font-size:16px;color:var(--muted)}
+  .btn-icon:hover{color:var(--danger)}
   /* 侧栏未读徽章 */
   .nav-badge{background:#e5484d;color:#fff;font-size:10px;font-weight:700;border-radius:11px;
     padding:1px 6px;min-width:17px;text-align:center;margin-left:auto;line-height:1.55}
@@ -141,7 +160,8 @@
   .rt-wrap .ql-container.ql-snow{border:0;font-family:inherit;font-size:13.5px}
   .rt-wrap .ql-editor{min-height:190px;max-height:380px;line-height:1.85;padding:13px 15px;color:var(--text)}
   .rt-wrap .ql-editor.ql-blank::before{color:var(--muted);font-style:normal;left:15px;right:15px}
-  .rt-wrap .ql-editor img{max-width:100%;height:auto;border-radius:8px;margin:6px 0;border:1px solid var(--line)}
+  .rt-wrap .ql-editor img{max-width:min(100%,680px);max-height:420px;width:auto;height:auto;
+    object-fit:contain;border-radius:8px;margin:6px 0;border:1px solid var(--line);display:block}
   .rt-wrap .ql-editor blockquote{border-left:3px solid var(--brand-2);color:#5a6172;padding-left:.9em;margin:.5em 0}
   .rt-wrap .ql-editor pre.ql-syntax{background:#1f2434;color:#e7e9f0;border-radius:8px;padding:10px 12px;font-size:12.5px}
   .rt-wrap .ql-editor a{color:var(--brand);text-decoration:underline}
@@ -257,10 +277,25 @@
         <div class="msg" id="annMsg"></div>
       </div>
       <div class="card">
-        <h2>公告列表</h2>
+        <h2>公告列表 <span id="annEditTag" class="dev-tag" hidden>编辑模式</span></h2>
         <div id="annList"><div class="empty">加载中…</div></div>
       </div>
     </section>
+
+    <!-- 公告预览：模拟主页效果，确认图片/链接显示正常 -->
+    <div class="modal-mask" id="annPreviewModal">
+      <div class="modal-box" style="max-width:720px">
+        <div class="modal-head"><b>公告预览</b>
+          <button type="button" class="btn-icon" id="annPrevClose" aria-label="关闭">✕</button></div>
+        <div class="preview-wrap">
+          <div class="notice-item" style="margin:0">
+            <div class="ni-head"><h3 id="prevTitle" class="ni-title"></h3>
+              <time id="prevTime" class="ni-time"></time></div>
+            <div id="prevBody" class="prev-body"></div>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <!-- 联系：主页底部表单提交的留言 -->
     <section class="panel" id="p-contact">
@@ -526,10 +561,36 @@ async function loadAnnouncements(){
       const hasImg=/<img/i.test(raw);
       return '<div class="ann-item"><b>'+esc(a.title)+'</b>'+(a.active?'':' <span class="dev-tag">已下线</span>')+
         (hasImg?' <span class="dev-tag">含图片</span>':'')+
-        '<p>'+esc(brief)+'</p><div class="meta">'+esc((a.created_at||'').replace('T',' ').slice(0,16))+
-        ' <button class="btn btn-sm btn-outline" data-toggle="'+a.id+'" style="margin-left:8px">'+(a.active?'下线':'上线')+'</button>'+
-        ' <button class="btn btn-sm btn-no" data-del="'+a.id+'" style="margin-left:6px">删除</button></div></div>';
+        '<p>'+esc(brief)+'</p><div class="meta">'+esc((a.created_at||'').replace('T',' ').slice(0,16))+'</div>'+
+        '<div class="acts">'+
+        '<button class="btn-mini" data-preview="'+a.id+'">预览</button>'+
+        '<button class="btn-mini" data-edit="'+a.id+'">编辑</button>'+
+        '<button class="btn-mini" data-toggle="'+a.id+'">'+(a.active?'下线':'上线')+'</button>'+
+        '<button class="btn-mini danger" data-del="'+a.id+'">删除</button>'+
+        '</div></div>';
     }).join(''):'<div class="empty">暂无公告</div>';
+    document.querySelectorAll('[data-preview]').forEach(b=>b.onclick=function(){
+      const a=(data||[]).find(function(x){return x.id===+b.dataset.preview;});
+      if(!a)return;
+      $('prevTitle').textContent=a.title||'公告';
+      $('prevTime').textContent=String(a.created_at||'').replace('T',' ').slice(0,16);
+      $('prevBody').innerHTML=sanitizeNoticeHtml(a.content||'');
+      $('annPreviewModal').classList.add('show');
+    });
+    document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=function(){
+      const a=(data||[]).find(function(x){return x.id===+b.dataset.edit;});
+      if(!a)return;
+      if(!quill){toast('编辑器还在加载，请稍候');return;}
+      editingAnnId=a.id;
+      $('annTitle').value=a.title||'';
+      quill.root.innerHTML=sanitizeNoticeHtml(a.content||'');
+      $('annPublish').textContent='保存修改';
+      $('annEditTag').hidden=false;
+      $('annMsg').textContent='正在编辑「'+(a.title||'公告')+'」';$('annMsg').className='msg';
+      ensureQuill();
+      [...document.querySelectorAll('.side nav button')].find(function(x){return x.dataset.tab==='announce';}).click();
+      window.scrollTo(0,0);
+    });
     document.querySelectorAll('[data-toggle]').forEach(b=>b.onclick=async function(){
       const id=+this.dataset.toggle;
       const res=await adminWrite('announce_toggle',{id});
@@ -591,18 +652,87 @@ function renderContact(){
 }
 if($('ctRefresh'))$('ctRefresh').onclick=function(){loadContact();};
 
+/* 公告预览的富文本净化（与主页同源）：白名单标签/属性，链接图片限安全协议 */
+var NOTICE_TAGS={B:1,STRONG:1,I:1,EM:1,U:1,S:1,STRIKE:1,BR:1,P:1,DIV:1,A:1,IMG:1,UL:1,OL:1,LI:1,
+  BLOCKQUOTE:1,CODE:1,PRE:1,SPAN:1,H1:1,H2:1,H3:1,H4:1,HR:1};
+function sanitizeNoticeHtml(html){
+  var doc=document.createElement('div');
+  doc.innerHTML=String(html||'');
+  (function walk(node){
+    Array.prototype.slice.call(node.childNodes).forEach(function(n){
+      if(n.nodeType===3)return;
+      if(n.nodeType!==1){node.replaceChild(document.createTextNode(''),n);return;}
+      var tag=n.tagName;
+      if(!NOTICE_TAGS[tag]){node.replaceChild(document.createTextNode(n.textContent||''),n);return;}
+      var allowed=tag==='A'?['href']:(tag==='IMG'?['src','alt']:[]);
+      Array.prototype.slice.call(n.attributes).forEach(function(a){
+        if(allowed.indexOf(a.name.toLowerCase())<0)n.removeAttribute(a.name);
+      });
+      if(tag==='A'){
+        var h=n.getAttribute('href')||'';
+        if(/^(https?:\/\/|mailto:|\/|#)/i.test(h)){
+          n.setAttribute('target','_blank');n.setAttribute('rel','noopener noreferrer');
+        }else if(/^([\w-]+\.)+[a-z]{2,}(\/|$)/i.test(h)){
+          n.setAttribute('href','https://'+h);
+          n.setAttribute('target','_blank');n.setAttribute('rel','noopener noreferrer');
+        }else n.removeAttribute('href');
+      }
+      if(tag==='IMG'){
+        var src=n.getAttribute('src')||'';
+        if(!/^(https?:\/\/|data:image\/|\/)/i.test(src)){node.removeChild(n);return;}
+        n.setAttribute('loading','eager');n.setAttribute('decoding','async');
+        n.removeAttribute('width');n.removeAttribute('height');
+      }
+      walk(n);
+    });
+  })(doc);
+  return doc.innerHTML;
+}
+
+/* ===== 公告编辑 / 预览 ===== */
+let editingAnnId=null;
+$('annPrevClose').onclick=function(){$('annPreviewModal').classList.remove('show');};
+$('annPreviewModal').addEventListener('click',function(e){if(e.target===this)this.classList.remove('show');});
+document.addEventListener('keydown',function(e){
+  if(e.key==='Escape'&&$('annPreviewModal').classList.contains('show'))$('annPreviewModal').classList.remove('show');
+});
+
 /* ===== 公告富文本编辑器（Quill 2.0） ===== */
 var quill=null;
 function rtMsg(t,err){const m=$('rtMsg');if(!m)return;m.textContent=t;m.className='msg '+(err?'err':'ok');
   clearTimeout(rtMsg._t);rtMsg._t=setTimeout(function(){if(m.textContent===t)m.textContent='';},3500);}
+/* 图片压缩：最大边 1600px、JPEG 质量 0.82 —— 避免编辑器里一张图撑破屏幕 */
+function compressImage(file, maxSide){
+  return new Promise(function(resolve,reject){
+    const img=new Image();
+    const url=URL.createObjectURL(file);
+    img.onload=function(){
+      try{
+        let w=img.naturalWidth,h=img.naturalHeight;
+        const scale=Math.min(1,maxSide/Math.max(w,h));
+        w=Math.max(1,Math.round(w*scale));h=Math.max(1,Math.round(h*scale));
+        const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+        cv.getContext('2d').drawImage(img,0,0,w,h);
+        cv.toBlob(function(b){
+          URL.revokeObjectURL(url);
+          if(b)resolve(b);else reject(new Error('图片处理失败'));
+        },'image/jpeg',.82);
+      }catch(e){URL.revokeObjectURL(url);reject(e);}
+    };
+    img.onerror=function(){URL.revokeObjectURL(url);reject(new Error('无法读取图片'));};
+    img.src=url;
+  });
+}
 async function uploadNoticeImage(file){
   if(!file)return '';
   if(!/^image\//.test(file.type))throw new Error('只支持图片文件');
-  if(file.size>2*1024*1024)throw new Error('图片不能超过 2MB');
-  const ext=(file.name.split('.').pop()||'png').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,5)||'png';
-  const name='n-'+Date.now()+'-'+Math.random().toString(36).slice(2,7)+'.'+ext;
+  if(file.size>20*1024*1024)throw new Error('原图不能超过 20MB');
+  // 先压缩再上传：正文里只存短 URL，编辑器里也不会显示成巨图
+  const blob=await compressImage(file,1600);
+  if(blob.size>3*1024*1024)throw new Error('压缩后仍过大，请换一张小图');
+  const name='n-'+Date.now()+'-'+Math.random().toString(36).slice(2,7)+'.jpg';
   const r=await fetch(SB+'/storage/v1/object/notice-images/'+name,{
-    method:'POST',headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':file.type,'x-upsert':'false'},body:file});
+    method:'POST',headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'image/jpeg','x-upsert':'false'},body:blob});
   if(!r.ok){let t='';try{t=await r.text();}catch(_){}throw new Error((t||('HTTP '+r.status)).slice(0,120));}
   return SB+'/storage/v1/object/public/notice-images/'+name;
 }
@@ -670,11 +800,17 @@ $('annPublish').onclick=async function(){
   const text=(quill.getText()||'').trim();
   const hasImg=quill.root.querySelectorAll('img').length>0;
   if(!title||(!text&&!hasImg)){$('annMsg').textContent='标题和内容都要填';$('annMsg').className='msg err';return;}
-  const res=await adminWrite('announce_add',{title,content});
-  if(!res||!res.ok){$('annMsg').textContent='发布失败：'+(res&&res.error||'未知');$('annMsg').className='msg err';return;}
+  const editing=!!editingAnnId;
+  const res=editing
+    ? await adminWrite('announce_update',{id:editingAnnId,title,content})
+    : await adminWrite('announce_add',{title,content});
+  if(!res||!res.ok){$('annMsg').textContent=(editing?'保存失败：':'发布失败：')+(res&&res.error||'未知');$('annMsg').className='msg err';return;}
+  editingAnnId=null;
   $('annTitle').value='';quill.setContents([]);quill.setSelection(0,0);
-  $('annMsg').textContent='已发布';$('annMsg').className='msg ok';loadAnnouncements();
-  qhAct('admin_announce',{title:title.slice(0,20)});
+  $('annPublish').textContent='发布公告';$('annEditTag').hidden=true;
+  $('annMsg').textContent=editing?'已保存修改':'已发布';$('annMsg').className='msg ok';
+  loadAnnouncements();
+  qhAct('admin_announce',{title:title.slice(0,20),edit:editing});
 };
 
 autoVerify();
