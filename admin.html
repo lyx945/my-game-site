@@ -583,7 +583,12 @@ async function loadAnnouncements(){
       if(!quill){toast('编辑器还在加载，请稍候');return;}
       editingAnnId=a.id;
       $('annTitle').value=a.title||'';
-      quill.root.innerHTML=sanitizeNoticeHtml(a.content||'');
+      // 用 Quill 的 clipboard 转换，保证内部 delta 与 DOM 同步（直接改 innerHTML 会导致保存取到旧内容）
+      try{
+        var clean=sanitizeNoticeHtml(a.content||'');
+        var delta=quill.clipboard.convert({html:clean});
+        quill.setContents(delta,'silent');
+      }catch(e){quill.root.innerHTML=sanitizeNoticeHtml(a.content||'');}
       $('annPublish').textContent='保存修改';
       $('annEditTag').hidden=false;
       $('annMsg').textContent='正在编辑「'+(a.title||'公告')+'」';$('annMsg').className='msg';
