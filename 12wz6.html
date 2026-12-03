@@ -715,8 +715,83 @@
       top:-5px;right:-4px;padding:0 3px;border-radius:8px;}
   }
 </style>
+
+<!-- ===== 设备警示：命中指定设备指纹时，进入游戏前强制停留提示 5 秒 ===== -->
+<style>
+#deviceWarn{display:none;position:fixed;inset:0;z-index:20000;background:rgba(8,7,5,.96);
+  align-items:center;justify-content:center;padding:24px;text-align:center;
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#deviceWarn.show{display:flex}
+#deviceWarn .warn-inner{max-width:560px;width:100%;display:flex;flex-direction:column;align-items:center;gap:26px}
+#deviceWarn .warn-icon{font-size:46px;line-height:1}
+#deviceWarn .warn-text{font-size:clamp(17px,4.6vw,25px);font-weight:800;color:#f4eee2;
+  line-height:1.6;letter-spacing:.02em}
+#deviceWarn .warn-btn{min-width:180px;padding:13px 30px;border-radius:999px;border:0;
+  font-size:15px;font-weight:800;letter-spacing:.05em;transition:.25s}
+#deviceWarn .warn-btn:disabled{background:#4a4640;color:#9c958a;cursor:not-allowed}
+#deviceWarn .warn-btn.ready{background:var(--gold,#d8b46c);color:#16130e;cursor:pointer}
+#deviceWarn .warn-btn.ready:hover{filter:brightness(1.08)}
+</style>
+<script>
+(function(){
+  'use strict';
+  // 与 /assets/device-track.js 完全一致的指纹算法（FNV-1a 32bit）
+  function hash(str){
+    var h=2166136261>>>0;
+    for(var i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}
+    return ('00000000'+h.toString(16)).slice(-8);
+  }
+  function deviceId(){
+    var fp=[navigator.userAgent||'',navigator.language||'',
+      (screen.width||0)+'x'+(screen.height||0),(screen.colorDepth||0),
+      (function(){try{return Intl.DateTimeFormat().resolvedOptions().timeZone||'';}catch(e){return '';}})(),
+      navigator.platform||'',navigator.hardwareConcurrency||'',(window.devicePixelRatio||0)].join('|');
+    return 'fp-'+hash(fp);
+  }
+  var TARGET='fp-ca2ae478';   // 需在班级多媒体上拦截的设备
+  function run(){
+    var id='';
+    try{ id=localStorage.getItem('lyx_device_id_v1')||''; }catch(e){}
+    if(!id) id=deviceId();
+    if(id!==TARGET) return;                    // 非目标设备：完全不打扰
+    var box=document.getElementById('deviceWarn');
+    if(!box)return;
+    box.classList.add('show');
+    var btn=document.getElementById('warnBtn');
+    if(!btn)return;
+    var left=5;
+    btn.disabled=true;
+    btn.textContent='请等待 '+left+' 秒…';
+    var timer=setInterval(function(){
+      left--;
+      if(left>0){ btn.textContent='请等待 '+left+' 秒…'; return; }
+      clearInterval(timer);
+      btn.disabled=false;
+      btn.classList.add('ready');
+      btn.textContent='我已了解，确认';
+    },1000);
+    btn.addEventListener('click',function(){
+      if(btn.disabled)return;
+      box.classList.remove('show');
+      try{window.qhAct&&window.qhAct('device_warn_confirm',{id:id});}catch(e){}
+    });
+    try{window.qhAct&&window.qhAct('device_warn_show',{id:id});}catch(e){}
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run);
+  else run();
+})();
+</script>
 </head>
 <body>
+<!-- 设备警示弹层（仅命中特定指纹时显示） -->
+<div id="deviceWarn" role="alertdialog" aria-modal="true" aria-label="使用提示">
+  <div class="warn-inner">
+    <div class="warn-icon">⚠️</div>
+    <div class="warn-text">仅课余交流，禁止在班级多媒体使用</div>
+    <button class="warn-btn" id="warnBtn" type="button" disabled>请等待 5 秒…</button>
+  </div>
+</div>
+
 <!-- 高优先级提示：解锁 / 切歌，独立于所有遮罩之外 -->
 <div id="hi-toast" role="status" aria-live="polite"></div>
 <!-- ===== 启动画面：LYX STUDIO → made with workbuddy（加载遮罩，避免白屏等待） ===== -->
