@@ -376,9 +376,9 @@
   .chain-row:hover{background:rgba(255,122,69,.14);}
   .chain-row .row-go{margin-left:auto;color:#bbb;font-size:14px;line-height:1;}
   /* 设置 / 图鉴弹窗：fixed 全视口，不受 480:720 画布宽度限制 */
-  #settings-overlay, #album-overlay{position:fixed;inset:0;z-index:60;border-radius:0;
+  #settings-overlay, #music-overlay, #album-overlay{position:fixed;inset:0;z-index:60;border-radius:0;
     background:rgba(10,20,30,.74);}
-  #settings-overlay .modal, #album-overlay .modal{width:min(440px,92vw);max-width:none;
+  #settings-overlay .modal, #music-overlay .modal, #album-overlay .modal{width:min(440px,92vw);max-width:none;
     max-height:86vh;pointer-events:auto;}
   .set-sec{margin:14px 0 0;padding-top:10px;border-top:1px dashed #dfe6e9;}
   .set-sec h4{margin:0 0 8px;font-size:14px;color:#2c3e50;}
@@ -387,6 +387,19 @@
   .set-row input[type=range]{flex:1;min-width:0;accent-color:#ff7a45;}
   .set-val{min-width:56px;text-align:right;font-weight:800;color:var(--accent);font-variant-numeric:tabular-nums;}
   .set-hint{font-size:11.5px;color:#888;line-height:1.6;margin:4px 0 0;}
+  /* 音乐面板总开关：与「是否播放音乐」文字并排 */
+  .music-master{display:flex;align-items:center;justify-content:space-between;gap:14px;
+    padding:11px 13px;margin:4px 0 2px;border:2px solid #dfe6e9;border-radius:12px;background:#f8f9fa;}
+  .music-master-txt b{font-size:14px;color:#2c3e50;}
+  .music-master-txt .set-hint{margin-top:3px;}
+  .switch{position:relative;display:inline-block;width:50px;height:28px;flex:none;}
+  .switch input{opacity:0;width:0;height:0;}
+  .slider{position:absolute;inset:0;background:#b2bec3;border-radius:28px;transition:.22s;cursor:pointer;}
+  .slider:before{content:"";position:absolute;width:22px;height:22px;left:3px;top:3px;
+    background:#fff;border-radius:50%;transition:.22s;box-shadow:0 1px 4px rgba(0,0,0,.25);}
+  .switch input:checked + .slider{background:#27ae60;}
+  .switch input:checked + .slider:before{transform:translateX(22px);}
+  .switch input:focus-visible + .slider{outline:2px solid #74b9ff;outline-offset:2px;}
   /* v1.8：设置面板「正在播放」当前曲目行；矮屏横屏沿用 .set-hint{display:none} 自动隐藏 */
   .bgm-now{color:#2c3e50;font-weight:800;margin:0 0 7px;}
   .bgm-list{display:flex;flex-direction:column;gap:6px;}
@@ -460,9 +473,14 @@
     .menu-btn{padding:7px 0;margin:0 auto 6px;border-radius:10px;}
     #gear-btn{top:176px;right:10px;font-size:14px;padding:6px 9px;}
     /* 矮屏横屏：5 首 BGM 改两列、收起说明文字，让弹性/重力滑块与底部按钮同屏可见 */
-    #settings-overlay .modal{width:min(560px,92vw);max-height:98vh;padding:10px;}
-    #settings-overlay .modal h2{font-size:15px;}
-    #settings-overlay .qmeta{font-size:11px;margin-bottom:3px;}
+    #settings-overlay .modal, #music-overlay .modal{width:min(560px,92vw);max-height:98vh;padding:10px;}
+    #settings-overlay .modal h2, #music-overlay .modal h2{font-size:15px;}
+    #settings-overlay .qmeta, #music-overlay .qmeta{font-size:11px;margin-bottom:3px;}
+    .music-master{padding:6px 9px;margin:2px 0;}
+    .music-master-txt b{font-size:12.5px;}
+    .switch{width:44px;height:24px;}
+    .slider:before{width:19px;height:19px;}
+    .switch input:checked + .slider:before{transform:translateX(20px);}
     .bgm-list{display:grid;grid-template-columns:1fr 1fr;gap:3px;}
     .bgm-item{padding:4px 7px;font-size:11.5px;gap:4px;}
     .bgm-item .bgm-s{font-size:9px;padding:1px 5px;}
@@ -879,11 +897,45 @@
       <button class="close-btn" id="cg-close">太棒了，继续冲分！</button>
     </div>
 
-    <!-- v1.4 游戏设置 -->
+    <!-- 游戏设置：仅保留物理手感（音乐已移至独立面板） -->
     <div class="overlay" id="settings-overlay">
       <div class="modal">
         <h2>⚙️ 游戏设置</h2>
-        <div class="qmeta">设置自动保存并立即生效，刷新 / 重开也不会丢</div>
+        <div class="qmeta">弹性与重力自动保存并立即生效，刷新 / 重开也不会丢。音乐设置请点右上角 🎵</div>
+        <div class="set-sec">
+          <h4>⚽ 物理手感</h4>
+          <div class="set-row">
+            <label for="set-bounce">弹性系数</label>
+            <input type="range" id="set-bounce" min="0.2" max="2" step="0.05" value="1">
+            <span class="set-val" id="val-bounce">1.00×</span>
+          </div>
+          <div class="set-row">
+            <label for="set-gravity">重力加速度</label>
+            <input type="range" id="set-gravity" min="0.2" max="2.5" step="0.05" value="1.15">
+            <span class="set-val" id="val-gravity">1.15</span>
+          </div>
+        </div>
+        <div class="set-actions">
+          <button class="ghost" id="set-reset">恢复默认</button>
+          <button class="primary" id="set-close">完成</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 音乐专用面板：原设置里的两组曲目按原布局迁移，顶部加总开关 -->
+    <div class="overlay" id="music-overlay">
+      <div class="modal">
+        <h2>🎵 音乐</h2>
+        <div class="music-master">
+          <div class="music-master-txt">
+            <b>是否播放音乐</b>
+            <div class="set-hint">关闭后背景音乐静音，游戏音效不受影响</div>
+          </div>
+          <label class="switch" aria-label="是否播放音乐">
+            <input type="checkbox" id="music-enable" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
         <div class="set-sec">
           <h4>🎵 背景音乐（5 首）</h4>
           <div class="set-hint bgm-now" id="bgm-now">正在播放：—</div>
@@ -903,22 +955,8 @@
             <span class="bp-time" id="cbp-dur">0:00</span>
           </div>
         </div>
-        <div class="set-sec">
-          <h4>⚽ 物理手感</h4>
-          <div class="set-row">
-            <label for="set-bounce">弹性系数</label>
-            <input type="range" id="set-bounce" min="0.2" max="2" step="0.05" value="1">
-            <span class="set-val" id="val-bounce">1.00×</span>
-          </div>
-          <div class="set-row">
-            <label for="set-gravity">重力加速度</label>
-            <input type="range" id="set-gravity" min="0.2" max="2.5" step="0.05" value="1.15">
-            <span class="set-val" id="val-gravity">1.15</span>
-          </div>
-        </div>
         <div class="set-actions">
-          <button class="ghost" id="set-reset">恢复默认</button>
-          <button class="primary" id="set-close">完成</button>
+          <button class="primary" id="music-close">完成</button>
         </div>
       </div>
     </div>
@@ -1349,11 +1387,16 @@ function applyPhysics(){
 function syncBgmBtn(){
   const el = document.getElementById("bgm-btn");
   if(!el) return;
-  el.textContent = bgmMuted ? "🔇" : "🎵";
-  const tip = bgmMuted ? "开启背景音乐" : "关闭背景音乐";
-  /* v1.8：HUD 音乐按钮悬停 / 长按可看当前曲目 */
-  const full = tip + " · 当前：" + (BGM_TRACKS[bgmIndex] ? BGM_TRACKS[bgmIndex].name : "BGM1");
+  /* v1.9：音乐按钮不再直接静音，改为打开音乐面板；图标固定 🎵 */
+  el.textContent = "🎵";
+  const full = "音乐设置" + (bgmMuted ? "（当前已静音）" : "") +
+    " · 当前：" + (BGM_TRACKS[bgmIndex] ? BGM_TRACKS[bgmIndex].name : "BGM1");
   el.title = full; el.setAttribute("aria-label", full);
+}
+/* 音乐面板总开关：与静音状态双向同步 */
+function syncMusicToggle(){
+  const t = document.getElementById("music-enable");
+  if(t) t.checked = !bgmMuted;
 }
 function syncBgmList(){
   const box = document.getElementById("bgm-list");
@@ -1379,6 +1422,7 @@ function syncBgmList(){
     target.appendChild(btn);
   });
   /* v1.8：设置面板「正在播放」当前曲目行（矮屏横屏随 .set-hint 一起隐藏） */
+  syncMusicToggle();
   const now = document.getElementById("bgm-now");
   if(now){
     const cur = BGM_TRACKS[bgmIndex];
@@ -1519,13 +1563,29 @@ bgmAudio.addEventListener("error", function(){
     toast("未找到音频文件：" + bad + "（游戏仍可正常玩）");
   }
 });
-document.getElementById("bgm-btn").addEventListener("click", function(){
-  bgmMuted = !bgmMuted;
+/* ---- 音乐面板 ---- */
+function setMusicEnabled(on){
+  bgmMuted = !on;
   try{ localStorage.setItem(BGM_MUTE_KEY, bgmMuted ? "1" : "0"); }catch(e){}
   bgmAudio.muted = bgmMuted;
   if(bgmMuted){ try{ bgmAudio.pause(); }catch(e){} }
   else if(bgmStarted){ bgmPlay(); }
-  syncBgmBtn(); syncBgmList();
+  syncBgmBtn(); syncBgmList(); syncMediaSession();
+}
+function openMusic(){
+  syncBgmList(); syncBgmBtn();
+  document.getElementById("music-overlay").classList.add("show");
+}
+function closeMusic(){ document.getElementById("music-overlay").classList.remove("show"); }
+document.getElementById("bgm-btn").addEventListener("click", openMusic);
+const musicToggle = document.getElementById("music-enable");
+if(musicToggle) musicToggle.addEventListener("change", function(){
+  setMusicEnabled(this.checked);
+  hiToast(this.checked ? "🎵 背景音乐已开启" : "🔇 背景音乐已关闭", "音乐设置", 1800);
+});
+document.getElementById("music-close").addEventListener("click", closeMusic);
+document.getElementById("music-overlay").addEventListener("click", function(e){
+  if(e.target === this) closeMusic();
 });
 /* 页面最小化 / 切到后台：音乐继续播放，不主动 pause。
    浏览器对正在播放音频的标签页不会深度节流，因此后台可持续出声。
@@ -1550,7 +1610,7 @@ function syncMediaSession(){
 }
 try{
   if("mediaSession" in navigator){
-    navigator.mediaSession.setActionHandler("play", function(){ bgmMuted=false; bgmAudio.muted=false; bgmStarted=true; syncBgmBtn(); syncBgmList(); bgmPlay(); syncMediaSession(); });
+    navigator.mediaSession.setActionHandler("play", function(){ bgmMuted=false; bgmAudio.muted=false; bgmStarted=true; syncBgmBtn(); syncBgmList(); syncMusicToggle(); bgmPlay(); syncMediaSession(); });
     navigator.mediaSession.setActionHandler("pause", function(){ try{ bgmAudio.pause(); }catch(e){} syncMediaSession(); });
     navigator.mediaSession.setActionHandler("nexttrack", function(){ selectBgm((bgmIndex+1)%BGM_TRACKS.length); });
     navigator.mediaSession.setActionHandler("previoustrack", function(){ selectBgm((bgmIndex-1+BGM_TRACKS.length)%BGM_TRACKS.length); });
@@ -1568,7 +1628,7 @@ function syncPhysicsUI(){
   document.getElementById("val-gravity").textContent = (+settings.gravity).toFixed(2);
 }
 function openSettings(){
-  syncBgmList(); syncPhysicsUI();
+  syncPhysicsUI();
   document.getElementById("settings-overlay").classList.add("show");
 }
 function closeSettings(){ document.getElementById("settings-overlay").classList.remove("show"); }
@@ -1581,10 +1641,10 @@ document.getElementById("set-gravity").addEventListener("input", function(){
   applyPhysics(); saveSettings(); syncPhysicsUI();
 });
 document.getElementById("set-reset").addEventListener("click", function(){
-  settings = Object.assign({}, DEFAULT_SETTINGS);
+  settings.bounce = DEFAULT_SETTINGS.bounce;
+  settings.gravity = DEFAULT_SETTINGS.gravity;
   applyPhysics(); saveSettings(); syncPhysicsUI();
-  bgmApplySrc(settings.bgm, bgmStarted);
-  toast("已恢复默认设置");
+  toast("已恢复默认物理设置");
 });
 document.getElementById("set-close").addEventListener("click", closeSettings);
 document.getElementById("menu-settings").addEventListener("click", openSettings);
