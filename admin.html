@@ -398,11 +398,45 @@ $('bindBtn').onclick=async function(){
 };
 
 /* ===== 进入后台 ===== */
-async function enterAdmin(){
+async /* 自动修复老旧公告里的 base64 图片：转成 Storage 短 URL，避免正文数 MB 拖慢移动端 */
+async function autoFixAnnouncementImages(){
+  try{
+    const {data:rows,error}=await sb.from('site_announcements').select('id,content').limit(20);
+    if(error||!rows)return;
+    for(const a of rows){
+      const c=String(a.content||'');
+      if(c.indexOf('data:image/')<0||c.length<5000)continue;   // 只处理大体积 base64
+      const matches=[...c.matchAll(/<img[^>]*src="data:image\/([a-z]+);base64,([^"]+)"[^>]*>/g)];
+      if(!matches.length)continue;
+      let fixed=c,changed=false;
+      for(const m of matches){
+        try{
+          const bin=atob(m[2]);const arr=new Uint8Array(bin.length);
+          for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
+          const blob=new Blob([arr],{type:'image/'+m[1]});
+          // 走 Supabase Storage 上传
+          const name='n-auto-'+Date.now()+'-'+Math.random().toString(36).slice(2,7)+'.jpg';
+          const up=await fetch(SB+'/storage/v1/object/notice-images/'+name,{
+            method:'POST',headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'image/'+m[1]},body:blob});
+          if(!up.ok)continue;
+          const url=SB+'/storage/v1/object/public/notice-images/'+name;
+          fixed=fixed.replace(m[0],'<img src="'+url+'" alt="公告图片">');
+          changed=true;
+        }catch(e){}
+      }
+      if(changed){
+        const res=await adminWrite('announce_update',{id:a.id,content:fixed});
+        if(res&&res.ok){toast('已优化公告图片，正文体积大幅减小');}
+      }
+    }
+  }catch(e){}
+}
+function enterAdmin(){
   await sbReady;
   $('loginCard').classList.add('hidden');
   $('shell').classList.remove('hidden');
   loadOverview();loadProjects();loadDevices();loadAnnouncements();loadContact(true);
+  setTimeout(autoFixAnnouncementImages,1500);
 }
 $('logoutBtn').onclick=()=>location.reload();
 

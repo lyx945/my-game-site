@@ -1105,11 +1105,11 @@ function loadNotices(force){
   var done=false;
   function release(){ if(!done){done=true;noticeChecking=false;} }
   // 10 秒兜底：移动端网络慢/被拦截时，避免锁一直不释放导致永远「加载中」
-  var guard=setTimeout(release,10000);
+  var guard=setTimeout(release,40000);
   fetch('https://znqiksqldqthcnlbrwzi.supabase.co/rest/v1/site_announcements?select=id,title,content,created_at&active=eq.true&order=created_at.desc',{
     cache:'no-store',
     headers:{'apikey':'sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg','Authorization':'Bearer sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg'},
-    signal:AbortSignal.timeout(9000)
+    signal:AbortSignal.timeout(35000)
   }).then(function(r){ if(!r.ok)throw new Error('HTTP '+r.status); return r.json(); }).then(function(rows){
     clearTimeout(guard);
     if(!Array.isArray(rows))throw new Error('数据格式异常');
