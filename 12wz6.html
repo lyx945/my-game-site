@@ -92,6 +92,8 @@
       9. 画布尺寸、480:720 比例、v1.5 的竖屏合成链人物带、做题面板、
          设置面板、人物图鉴、BGM、弹性/重力、题库、计分、合成判定均未改动
   配套音频（必须与本 HTML 同一目录，文件名固定小写）：
+    v1.9 新增 BGM6《我期待的不是雪》(bgm6.mp3) / BGM7《离别开出花》(bgm7.mp3)：
+    源为微信 MV(MP4 容器)，已用 ffmpeg 提取 AAC 音轨转标准 MP3(ID3)，各约 3MB。
     bgm.mp3   BGM1《樱花树下的约定》    已就位（151.4 秒 / 1212038 字节）
     bgm2.mp3  BGM2 温奕心《一路生花》  已就位（256.25 秒 / 2050826 字节，本版新增）
     bgm3.mp3  BGM3 Strictlyviolin荀博、王朝《玫瑰少年》 已就位（3484157 字节）
@@ -472,7 +474,7 @@
   @media (max-height:620px){
     .menu-btn{padding:7px 0;margin:0 auto 6px;border-radius:10px;}
     #gear-btn{top:176px;right:10px;font-size:14px;padding:6px 9px;}
-    /* 矮屏横屏：5 首 BGM 改两列、收起说明文字，让弹性/重力滑块与底部按钮同屏可见 */
+    /* 矮屏横屏：BGM 改两列、收起说明文字，让弹性/重力滑块与底部按钮同屏可见 */
     #settings-overlay .modal, #music-overlay .modal{width:min(560px,92vw);max-height:98vh;padding:10px;}
     #settings-overlay .modal h2, #music-overlay .modal h2{font-size:15px;}
     #settings-overlay .qmeta, #music-overlay .qmeta{font-size:11px;margin-bottom:3px;}
@@ -938,7 +940,7 @@
           </label>
         </div>
         <div class="set-sec">
-          <h4>🎵 背景音乐（5 首）</h4>
+          <h4>🎵 背景音乐（7 首）</h4>
           <div class="set-hint bgm-now" id="bgm-now">正在播放：—</div>
           <div class="bgm-list" id="bgm-list"></div>
           <div class="bgm-progress" id="bgm-progress" hidden>
@@ -1329,7 +1331,7 @@ function beep(freq, dur, type, vol){
 
 /* ================== 背景音乐 / 游戏设置 / 人物图鉴（v1.4） ==================
    BGM 是同目录独立 MP3，不内联 base64；<audio loop> 流式播放，与 beep() 的
-   AudioContext 链路互不干扰。5 首曲目、弹性系数、重力加速度均可在设置面板调整，
+   AudioContext 链路互不干扰。7 首常规曲目 + 6 首班级特色、弹性系数、重力加速度均可调整，
    统一持久化到 localStorage(bioSettings)。                                   */
 const BGM_MUTE_KEY = "bioBgmMuted";
 const SETTINGS_KEY = "bioSettings";
@@ -1340,6 +1342,8 @@ const BGM_TRACKS = [
   {name:"BGM3 · 玫瑰少年",       title:"BGM3 · Strictlyviolin荀博、王朝《玫瑰少年》", file:"bgm3.mp3", ready:true, group:"std"},
   {name:"BGM4 · 繁华的寂静",     title:"BGM4 · 文武贝《繁华的寂静》",       file:"bgm4.mp3", ready:true, group:"std"},
   {name:"BGM5 · 葬花",           title:"BGM5 · 《葬花》",                    file:"bgm5.mp3", ready:true, group:"std"},
+  {name:"BGM6 · 我期待的不是雪", title:"BGM6 · 《我期待的不是雪》", file:"bgm6.mp3", ready:true, group:"std"},
+  {name:"BGM7 · 离别开出花",     title:"BGM7 · 《离别开出花》",     file:"bgm7.mp3", ready:true, group:"std"},
   {name:"特色1 · 孤独患者",      title:"12班特色 · 陈奕迅《孤独患者》",      file:"class-bgm1.mp3", ready:true, group:"class"},
   {name:"特色2 · 计划生育好",    title:"12班特色 · 《计划生育好》",         file:"class-bgm2.mp3", ready:true, group:"class"},
   {name:"特色3 · 五十五天在北京",title:"12班特色 · 《五十五天在北京》",     file:"class-bgm3.mp3", ready:true, group:"class"},
@@ -1384,7 +1388,7 @@ function applyPhysics(){
   }
 }
 
-/* ---- BGM：5 首切换、缺文件兜底 ---- */
+/* ---- BGM：7 首常规 + 6 首特色切换、缺文件兜底 ---- */
 function syncBgmBtn(){
   const el = document.getElementById("bgm-btn");
   if(!el) return;
@@ -1418,7 +1422,7 @@ function syncBgmList(){
       '<span class="bgm-f">' + t.file + '</span>' +
       '<span class="bgm-s">' + st + '</span>';
     btn.addEventListener("click", function(){ selectBgm(i); });
-    // 按 group 分到对应列表；未标记的按旧曲目（前 5 首）归入常规列表
+    // 按 group 分到对应列表；未标记的按旧曲目（前 7 首）归入常规列表
     const target = (t.group === "class" && classBox) ? classBox : box;
     target.appendChild(btn);
   });
