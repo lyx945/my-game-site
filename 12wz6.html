@@ -455,8 +455,13 @@
   .phys-analysis .a-title{font-size:12.5px;font-weight:800;color:#2471a3;margin-bottom:6px;
     display:flex;align-items:center;gap:5px;}
   .phys-analysis .a-body{font-size:13px;line-height:1.85;color:#34495e;word-break:break-word;}
-  .phys-analysis .a-body img{max-width:100%;height:auto;display:inline-block;vertical-align:middle;}
-  .phys-analysis .a-body img.big{display:block;margin:6px auto;border-radius:4px;background:#fff;}
+  .phys-analysis .a-p{margin:0 0 7px;}
+  .phys-analysis .a-p:last-child{margin-bottom:0;}
+  /* 公式图在解析里按行内小图显示，避免占掉半屏 */
+  .phys-analysis .a-body img{max-width:100%;max-height:72px;width:auto;height:auto;
+    display:inline-block;vertical-align:middle;}
+  .phys-analysis .a-body img.big{display:block;margin:6px auto;max-height:190px;
+    border-radius:4px;background:#fff;}
   .phys-btns{display:flex;gap:8px;padding:10px 16px 14px;border-top:1px solid #eef0f2;background:#fafbfc;}
   .phys-btns .close-btn{margin:0;flex:1;}
   @media (max-width:520px){
@@ -2559,19 +2564,35 @@ function judgePhys(){
   document.getElementById("phys-submit").style.display = "none";
   document.getElementById("phys-next").style.display = "";
 }
+/* 解析里的图：只有「又宽又高」的才是配图，公式图一律行内限高 */
+function adjustAnalysisImages(root){
+  if(!root) return;
+  Array.prototype.forEach.call(root.querySelectorAll("img"), function(im){
+    function fix(){
+      if(im.naturalWidth >= 600 && im.naturalHeight >= 300) im.classList.add("big");
+    }
+    if(im.complete) fix(); else im.addEventListener("load", fix, { once: true });
+  });
+}
+function analysisHtml(paras){
+  if(!paras || !paras.length) return "";
+  return paras.map(function(p){
+    var inner = physPartsHtml(p);
+    return inner ? '<div class="a-p">' + inner + '</div>' : "";
+  }).join("");
+}
 /* 答完即出解析：草稿区收起，把位置让给解析 */
 function showPhysAnalysis(){
   var box = document.getElementById("phys-analysis");
   var draft = document.getElementById("phys-draft");
   if(!box) return;
-  var parts = physCur.analysis || [];
-  var body = parts.length
-    ? physPartsHtml(parts)
+  var body = (physCur.analysis && physCur.analysis.length)
+    ? analysisHtml(physCur.analysis)
     : "这道题暂无解析。";
   box.innerHTML = '<div class="a-title">📘 解析</div><div class="a-body">' + body + '</div>';
   box.classList.add("show");
   box.scrollTop = 0;
-  adjustPhysImages(box);
+  adjustAnalysisImages(box);
   if(draft) draft.style.display = "none";
 }
 
