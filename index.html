@@ -551,6 +551,9 @@ footer{border-top:1px solid var(--border);padding:2.5rem 0}
 .notice-item .ni-body p{margin:0 0 .7em}
 .notice-item .ni-body p:last-child{margin-bottom:0}
 .notice-item .ni-body a{color:var(--gold);text-decoration:underline;text-underline-offset:2px;word-break:break-all}
+.notice-retry{display:inline-block;margin-left:8px;padding:3px 12px;border-radius:999px;
+  border:1px solid var(--gold);background:transparent;color:var(--gold);font-size:.8rem;cursor:pointer}
+.notice-retry:hover{background:var(--gold);color:var(--ink)}
 .notice-item .ni-body img{cursor:zoom-in;max-width:min(100%,560px);max-height:380px;width:auto;height:auto;
   object-fit:contain;border-radius:.5rem;border:1px solid var(--border);display:block;margin:.6em 0}
 .notice-item .ni-body h1,.notice-item .ni-body h2,.notice-item .ni-body h3{line-height:1.4;margin:.7em 0 .4em}
@@ -1099,12 +1102,19 @@ function isNoticeInView(){
 function loadNotices(force){
   if(noticeChecking)return;
   noticeChecking=true;
+  var done=false;
+  function release(){ if(!done){done=true;noticeChecking=false;} }
+  // 10 秒兜底：移动端网络慢/被拦截时，避免锁一直不释放导致永远「加载中」
+  var guard=setTimeout(release,10000);
   fetch('https://znqiksqldqthcnlbrwzi.supabase.co/rest/v1/site_announcements?select=id,title,content,created_at&active=eq.true&order=created_at.desc',{
     cache:'no-store',
-    headers:{'apikey':'sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg','Authorization':'Bearer sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg'}
-  }).then(function(r){return r.ok?r.json():[];}).then(function(rows){
-    if(!Array.isArray(rows))return;
+    headers:{'apikey':'sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg','Authorization':'Bearer sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg'},
+    signal:AbortSignal.timeout(9000)
+  }).then(function(r){ if(!r.ok)throw new Error('HTTP '+r.status); return r.json(); }).then(function(rows){
+    clearTimeout(guard);
+    if(!Array.isArray(rows))throw new Error('数据格式异常');
     noticeLastRows=rows;                       // 缓存最新数据，供切到公告区时立即渲染
+    try{ localStorage.setItem('lyx_notices_cache',JSON.stringify(rows)); }catch(e){}
     var sig=JSON.stringify(rows);
     if(noticeSignature===null){ noticeSignature=sig; renderNoticeList(rows); return; }  // 首次直接渲染
     if(sig===noticeSignature)return;          // 公告没变：不动
@@ -1112,7 +1122,15 @@ function loadNotices(force){
     // 公告变了：用户正在看 → 立即更新；用户在别处 → 先记标记，等切到公告再刷新
     if(force||isNoticeInView()){ noticeDirty=false; renderNoticeList(rows); }
     else { noticeDirty=true; }
-  }).catch(function(){/* 保留现状 */}).finally(function(){noticeChecking=false;});
+  }).catch(function(err){
+    clearTimeout(guard);
+    var box=document.getElementById('noticeList');
+    // 只有没有任何缓存数据时才显示错误，避免把已渲染的公告冲掉
+    if(box&&!noticeLastRows){
+      box.innerHTML='<div class="notice-empty">公告加载失败（'+esc((err&&err.message)||'网络异常')+'）'+
+        ' <button type="button" class="notice-retry" onclick="noticeChecking=false;loadNotices(true)">重试</button></div>';
+    }
+  }).finally(release);
 }
 /* 用户在别处时积累的公告变更，切到公告区再兑现 */
 function flushNotices(){
@@ -2012,6 +2030,20 @@ document.getElementById('contactForm').addEventListener('submit',async function(
 renderFilters();
 renderWorks();
 loadProjectCfg();
+// 公告秒显：先用本地缓存渲染，再联网刷新（移动端网络慢时不再一直「加载中」）
+(function(){
+  try{
+    var cached=localStorage.getItem('lyx_notices_cache');
+    if(cached){
+      var arr=JSON.parse(cached);
+      if(Array.isArray(arr)&&arr.length){
+        noticeLastRows=arr;
+        noticeSignature=JSON.stringify(arr);
+        renderNoticeList(arr);
+      }
+    }
+  }catch(e){}
+})();
 loadNotices();
 bindNoticeRefresh();   // 公告变更延迟兑现：滚到/点到公告区才刷新
 // 定时检查：无变化时完全不动；项目变了才重绘，公告变了只在用户查看时更新
