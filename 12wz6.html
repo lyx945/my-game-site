@@ -428,13 +428,15 @@
   .phys-opt.wrong{border-color:#e74c3c;background:#fdeceb;}
   .phys-opt:disabled{cursor:default;}
   /* 草稿区 */
-  .phys-draft{margin-top:12px;border:1px dashed #cfd8dc;border-radius:10px;overflow:hidden;background:#fff;}
+  .phys-draft{flex:none;margin:0 16px 8px;border:1px dashed #cfd8dc;border-radius:10px;overflow:hidden;background:#fff;}
+  .phys-draft.collapsed #draft-canvas{display:none;}
+  #draft-toggle{cursor:pointer;user-select:none;}
   .draft-head{display:flex;align-items:center;justify-content:space-between;
     padding:6px 10px;background:#f8f9fa;border-bottom:1px solid #eef0f2;font-size:11.5px;color:#7f8c8d;}
   .draft-head button{border:none;background:#e9ecef;color:#495057;border-radius:6px;
     padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;}
   .draft-head button:active{transform:scale(.95);}
-  #draft-canvas{display:block;width:100%;height:170px;touch-action:none;cursor:crosshair;}
+  #draft-canvas{display:block;width:100%;height:150px;touch-action:none;cursor:crosshair;}
   .phys-fb{min-height:22px;margin:8px 0 2px;font-size:13px;font-weight:700;line-height:1.6;}
   .phys-fb.good{color:#27ae60;}
   .phys-fb.bad{color:#e74c3c;}
@@ -442,9 +444,10 @@
   .phys-btns .close-btn{margin:0;flex:1;}
   @media (max-width:520px){
     #phys-overlay .modal{width:100vw;max-height:100vh;height:100vh;border-radius:0;}
+    .phys-draft{margin:0 10px 6px;}
     .phys-stem{font-size:14px;}
     .phys-opt{font-size:13px;padding:8px 9px;}
-    #draft-canvas{height:150px;}
+    #draft-canvas{height:120px;}
   }
   /* 音乐面板总开关：与「是否播放音乐」文字并排 */
   .music-master{display:flex;align-items:center;justify-content:space-between;gap:14px;
@@ -935,14 +938,14 @@
         <div class="phys-scroll">
           <div class="phys-stem" id="phys-stem"></div>
           <div class="phys-opts" id="phys-opts"></div>
-          <div class="phys-draft">
-            <div class="draft-head">
-              <span>✏️ 草稿区 · 可手写计算</span>
-              <button type="button" id="draft-clear">清空</button>
-            </div>
-            <canvas id="draft-canvas"></canvas>
-          </div>
           <div id="phys-feedback" class="phys-fb"></div>
+        </div>
+        <div class="phys-draft" id="phys-draft">
+          <div class="draft-head">
+            <span id="draft-toggle">✏️ 草稿区 · 点此展开 / 收起</span>
+            <button type="button" id="draft-clear">清空</button>
+          </div>
+          <canvas id="draft-canvas"></canvas>
         </div>
         <div class="phys-btns">
           <button class="close-btn primary" id="phys-submit" style="display:none">确认答案</button>
@@ -2608,6 +2611,12 @@ function initDraft(){
     cv.addEventListener(ev, function(){ draftDrawing = false; });
   });
   document.getElementById("draft-clear").addEventListener("click", clearDraft);
+  var dk = document.getElementById("phys-draft");
+  var dt = document.getElementById("draft-toggle");
+  if(dt) dt.addEventListener("click", function(){
+    dk.classList.toggle("collapsed");
+    if(!dk.classList.contains("collapsed")) setTimeout(draftSetup, 60);
+  });
 }
 function clearDraft(){
   var cv = document.getElementById("draft-canvas");
