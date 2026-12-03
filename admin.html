@@ -800,22 +800,47 @@ function ensureQuill(){if(!quill)initQuill();}
 
 $('annPublish').onclick=async function(){
   if(!quill){rtMsg('编辑器尚未就绪，请稍候',1);return;}
+  const btn=this;
+  if(btn.disabled)return;                       // 防重复点击
   const title=$('annTitle').value.trim();
   const content=(quill.root.innerHTML||'').trim();
   const text=(quill.getText()||'').trim();
   const hasImg=quill.root.querySelectorAll('img').length>0;
-  if(!title||(!text&&!hasImg)){$('annMsg').textContent='标题和内容都要填';$('annMsg').className='msg err';return;}
+  if(!title||(!text&&!hasImg)){$('annMsg').textContent='标题和内容都要填';$('annMsg').className='msg err';toast('标题和内容都要填');return;}
+
   const editing=!!editingAnnId;
-  const res=editing
-    ? await adminWrite('announce_update',{id:editingAnnId,title,content})
-    : await adminWrite('announce_add',{title,content});
-  if(!res||!res.ok){$('annMsg').textContent=(editing?'保存失败：':'发布失败：')+(res&&res.error||'未知');$('annMsg').className='msg err';return;}
-  editingAnnId=null;
-  $('annTitle').value='';quill.setContents([]);quill.setSelection(0,0);
-  $('annPublish').textContent='发布公告';$('annEditTag').hidden=true;
-  $('annMsg').textContent=editing?'已保存修改':'已发布';$('annMsg').className='msg ok';
-  loadAnnouncements();
-  qhAct('admin_announce',{title:title.slice(0,20),edit:editing});
+  const oldText=btn.textContent;
+  btn.disabled=true;
+  btn.textContent=editing?'保存中…':'发布中…';
+  btn.style.opacity='.6';
+  $('annMsg').textContent=editing?'正在保存修改…':'正在发布…';$('annMsg').className='msg';
+
+  try{
+    // 15 秒超时保护：云函数卡住时也能给出明确反馈
+    const res=await Promise.race([
+      editing ? adminWrite('announce_update',{id:editingAnnId,title,content})
+              : adminWrite('announce_add',{title,content}),
+      new Promise(function(_,rej){setTimeout(function(){rej(new Error('请求超时，请检查网络后重试'));},15000);})
+    ]);
+    if(!res||!res.ok)throw new Error((res&&res.error)||'未知错误');
+
+    editingAnnId=null;
+    $('annTitle').value='';quill.setContents([]);quill.setSelection(0,0);
+    $('annPublish').textContent='发布公告';$('annEditTag').hidden=true;
+    const okTxt=editing?'✅ 已保存修改':'✅ 公告已发布';
+    $('annMsg').textContent=okTxt;$('annMsg').className='msg ok';
+    toast(okTxt);                                // 屏幕中央也能看到
+    loadAnnouncements();
+    qhAct('admin_announce',{title:title.slice(0,20),edit:editing});
+  }catch(err){
+    const fail=(editing?'保存失败：':'发布失败：')+((err&&err.message)||'未知');
+    $('annMsg').textContent=fail;$('annMsg').className='msg err';
+    toast(fail);
+  }finally{
+    btn.disabled=false;
+    btn.style.opacity='';
+    if(btn.textContent.indexOf('中…')>=0)btn.textContent=oldText;
+  }
 };
 
 autoVerify();
