@@ -2454,7 +2454,7 @@ function adjustPhysImages(root){
 function physPartsHtml(parts){
   return (parts || []).map(function(p){
     if(p.t) return physEsc(p.t);
-    if(p.img) return '<img src="' + p.img + '" alt="" loading="lazy">';
+    if(p.img) return '<img src="' + p.img + '" alt="" decoding="async">';
     return "";
   }).join("");
 }
