@@ -448,6 +448,15 @@
   .phys-fb{min-height:22px;margin:8px 0 2px;font-size:13px;font-weight:700;line-height:1.6;}
   .phys-fb.good{color:#27ae60;}
   .phys-fb.bad{color:#e74c3c;}
+  .phys-analysis{flex:none;display:none;margin:0 16px 8px;max-height:34vh;overflow-y:auto;
+    border:1px solid #cfe3f5;border-left:4px solid #2980b9;border-radius:10px;
+    background:#f7fbff;padding:10px 12px;-webkit-overflow-scrolling:touch;}
+  .phys-analysis.show{display:block;}
+  .phys-analysis .a-title{font-size:12.5px;font-weight:800;color:#2471a3;margin-bottom:6px;
+    display:flex;align-items:center;gap:5px;}
+  .phys-analysis .a-body{font-size:13px;line-height:1.85;color:#34495e;word-break:break-word;}
+  .phys-analysis .a-body img{max-width:100%;height:auto;display:inline-block;vertical-align:middle;}
+  .phys-analysis .a-body img.big{display:block;margin:6px auto;border-radius:4px;background:#fff;}
   .phys-btns{display:flex;gap:8px;padding:10px 16px 14px;border-top:1px solid #eef0f2;background:#fafbfc;}
   .phys-btns .close-btn{margin:0;flex:1;}
   @media (max-width:520px){
@@ -956,6 +965,7 @@
           </div>
           <canvas id="draft-canvas"></canvas>
         </div>
+        <div class="phys-analysis" id="phys-analysis"></div>
         <div class="phys-btns">
           <button class="close-btn primary" id="phys-submit" style="display:none">确认答案</button>
           <button class="close-btn primary" id="phys-next" style="display:none">下一题 ▶</button>
@@ -2509,6 +2519,10 @@ function nextPhysQ(){
   });
   var fb = document.getElementById("phys-feedback");
   fb.textContent = ""; fb.className = "phys-fb";
+  var ab = document.getElementById("phys-analysis");
+  if(ab){ ab.classList.remove("show"); ab.innerHTML = ""; }
+  var db = document.getElementById("phys-draft");
+  if(db) db.style.display = "";
   document.getElementById("phys-submit").style.display = (physCur.type === "多选") ? "" : "none";
   document.getElementById("phys-next").style.display = "none";
   clearDraft();
@@ -2541,9 +2555,26 @@ function judgePhys(){
     else if(picked.indexOf(i) >= 0) b.classList.add("wrong");
   });
   grantPhysResult(ok);
+  showPhysAnalysis();
   document.getElementById("phys-submit").style.display = "none";
   document.getElementById("phys-next").style.display = "";
 }
+/* 答完即出解析：草稿区收起，把位置让给解析 */
+function showPhysAnalysis(){
+  var box = document.getElementById("phys-analysis");
+  var draft = document.getElementById("phys-draft");
+  if(!box) return;
+  var parts = physCur.analysis || [];
+  var body = parts.length
+    ? physPartsHtml(parts)
+    : "这道题暂无解析。";
+  box.innerHTML = '<div class="a-title">📘 解析</div><div class="a-body">' + body + '</div>';
+  box.classList.add("show");
+  box.scrollTop = 0;
+  adjustPhysImages(box);
+  if(draft) draft.style.display = "none";
+}
+
 /* 奖励口径与生物题保持一致：连对得道具、连错扣分 */
 function grantPhysResult(ok){
   var fb = document.getElementById("phys-feedback");
