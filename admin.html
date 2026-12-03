@@ -132,7 +132,7 @@
   .prev-body{font-size:13.5px;line-height:1.9;color:#3a4050;word-break:break-word}
   .prev-body p{margin:.5em 0}
   .prev-body a{color:var(--brand);text-decoration:underline}
-  .prev-body img{max-width:min(100%,560px);max-height:380px;width:auto;height:auto;object-fit:contain;
+  .prev-body img{cursor:zoom-in;max-width:min(100%,560px);max-height:380px;width:auto;height:auto;object-fit:contain;
     border-radius:8px;border:1px solid var(--line);display:block;margin:8px 0}
   .prev-body h1,.prev-body h2,.prev-body h3{line-height:1.4;margin:.6em 0}
   .prev-body blockquote{border-left:3px solid var(--brand-2);padding-left:.8em;color:#5a6172}
@@ -160,7 +160,7 @@
   .rt-wrap .ql-container.ql-snow{border:0;font-family:inherit;font-size:13.5px}
   .rt-wrap .ql-editor{min-height:190px;max-height:380px;line-height:1.85;padding:13px 15px;color:var(--text)}
   .rt-wrap .ql-editor.ql-blank::before{color:var(--muted);font-style:normal;left:15px;right:15px}
-  .rt-wrap .ql-editor img{max-width:min(100%,680px);max-height:420px;width:auto;height:auto;
+  .rt-wrap .ql-editor img{cursor:zoom-in;max-width:min(100%,680px);max-height:420px;width:auto;height:auto;
     object-fit:contain;border-radius:8px;margin:6px 0;border:1px solid var(--line);display:block}
   .rt-wrap .ql-editor blockquote{border-left:3px solid var(--brand-2);color:#5a6172;padding-left:.9em;margin:.5em 0}
   .rt-wrap .ql-editor pre.ql-syntax{background:#1f2434;color:#e7e9f0;border-radius:8px;padding:10px 12px;font-size:12.5px}
@@ -281,6 +281,16 @@
         <div id="annList"><div class="empty">加载中…</div></div>
       </div>
     </section>
+
+    <!-- 图片放大灯箱：后台预览/编辑器图片双击放大 -->
+    <div class="modal-mask" id="imgZoomModal" style="z-index:30000;background:rgba(8,7,5,.94)">
+      <div style="position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:3vmin">
+        <button type="button" class="btn-icon" id="imgZoomClose" aria-label="关闭"
+          style="position:absolute;top:16px;right:20px;color:#fff;font-size:24px">✕</button>
+        <img id="imgZoomEl" src="" alt="放大预览"
+          style="max-width:100%;max-height:100%;object-fit:contain;border-radius:8px">
+      </div>
+    </div>
 
     <!-- 公告预览：模拟主页效果，确认图片/链接显示正常 -->
     <div class="modal-mask" id="annPreviewModal">
@@ -693,6 +703,23 @@ function sanitizeNoticeHtml(html){
   })(doc);
   return doc.innerHTML;
 }
+
+/* ===== 图片双击放大（后台预览 / 编辑器） ===== */
+(function(){
+  var modal=document.getElementById('imgZoomModal'),im=document.getElementById('imgZoomEl');
+  function open(src){if(!src)return;im.src=src;modal.classList.add('show');}
+  function close(){modal.classList.remove('show');im.src='';}
+  document.getElementById('imgZoomClose').addEventListener('click',close);
+  modal.addEventListener('click',function(e){if(e.target===modal||e.target.tagName==='IMG'&&e.target===im)close();});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&modal.classList.contains('show'))close();});
+  document.addEventListener('dblclick',function(e){
+    if(!e.target||e.target.tagName!=='IMG')return;
+    // 只处理公告预览 / 富文本编辑器里的图，别影响其他图片
+    if(!e.target.closest('#prevBody, .ql-editor'))return;
+    e.preventDefault();
+    open(e.target.getAttribute('src'));
+  });
+})();
 
 /* ===== 公告编辑 / 预览 ===== */
 let editingAnnId=null;
