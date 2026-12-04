@@ -97,6 +97,44 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
   #pad{display:none;}
 }
 
+/* ===== 右侧蛇设置抽屉 ===== */
+.skin-mask{position:fixed;inset:0;z-index:80;background:rgba(4,8,11,.6);
+  opacity:0;visibility:hidden;transition:.25s;}
+.skin-mask.show{opacity:1;visibility:visible;}
+.skin-drawer{position:fixed;top:0;right:0;bottom:0;z-index:81;width:min(340px,88vw);
+  background:linear-gradient(180deg,rgba(24,40,42,.99),rgba(14,24,29,.99));
+  border-left:1px solid rgba(255,200,87,.22);box-shadow:-16px 0 50px rgba(0,0,0,.5);
+  transform:translateX(105%);transition:transform .3s cubic-bezier(.22,1,.36,1);
+  display:flex;flex-direction:column;padding:18px 16px;overflow:hidden;}
+.skin-drawer.show{transform:none;}
+.sd-head{display:flex;align-items:center;justify-content:space-between;
+  padding-bottom:12px;border-bottom:1px solid var(--line);}
+.sd-head b{font-size:15px;color:var(--gold);}
+.sd-head button{border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--text);
+  width:30px;height:30px;border-radius:8px;cursor:pointer;font-size:14px;}
+.sd-sec{margin-top:16px;min-height:0;flex:1;overflow-y:auto;}
+.sd-label{font-size:12.5px;font-weight:800;color:var(--text);margin-bottom:10px;}
+.sd-tip{font-size:10.5px;color:var(--muted);font-weight:400;margin-left:6px;}
+.sd-current{display:flex;align-items:center;gap:10px;padding:9px 11px;margin-bottom:12px;
+  border:1px solid rgba(255,200,87,.35);border-radius:11px;background:rgba(255,200,87,.08);}
+.sd-current img{width:38px;height:38px;border-radius:50%;object-fit:cover;border:2px solid var(--gold);}
+.sd-current span{font-size:12px;color:var(--gold);font-weight:700;}
+.sd-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding-bottom:16px;}
+.sd-cell{position:relative;aspect-ratio:1;border:2px solid transparent;border-radius:10px;
+  overflow:hidden;cursor:pointer;background:rgba(255,255,255,.05);transition:.15s;}
+.sd-cell img{width:100%;height:100%;object-fit:cover;display:block;}
+.sd-cell span{position:absolute;right:2px;bottom:1px;font-size:9px;font-weight:800;
+  color:#fff;text-shadow:0 1px 3px #000;}
+.sd-cell:hover{border-color:var(--gold-dim);transform:scale(1.05);}
+.sd-cell.active{border-color:var(--gold);box-shadow:0 0 0 2px rgba(255,200,87,.3);}
+.sd-cell.locked{cursor:not-allowed;opacity:.35;filter:grayscale(1);}
+.sd-cell.locked:after{content:"🔒";position:absolute;inset:0;display:flex;align-items:center;
+  justify-content:center;font-size:16px;}
+.sd-foot{border-top:1px solid var(--line);padding-top:12px;margin-top:8px;flex:none;}
+.sd-foot span{display:block;font-size:11px;color:var(--muted);margin-bottom:8px;}
+.sd-foot button{border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.05);
+  color:var(--gold);font-size:12px;font-weight:700;padding:8px 12px;cursor:pointer;width:100%;}
+
 /* ===== 弹层 ===== */
 .overlay{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;padding:20px;
   background:rgba(6,12,16,.82);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);}
@@ -282,6 +320,7 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
       <div class="stat len-stat"><b id="uiLen">3</b><small>长度</small></div>
     </div>
     <div class="hud-btns">
+      <button class="icon-btn" id="btnSkin" title="蛇设置" aria-label="蛇设置" style="font-size:14px">🐍</button>
       <button class="icon-btn" id="btnMouse" title="鼠标控制：关" aria-label="鼠标控制" style="font-size:13px">🖱️</button>
       <button class="icon-btn" id="btnMusic" title="音乐" aria-label="音乐">🎵</button>
       <button class="icon-btn" id="btnSet" title="设置" aria-label="设置">⚙️</button>
@@ -302,6 +341,24 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
   </div>
   <div id="hint">←→ 持续转向 · ↑↓ 设定方向 · 🖱️ 可开鼠标控制 · 空格暂停</div>
 </div>
+
+<!-- 右侧蛇设置抽屉 -->
+<div id="skinMask" class="skin-mask"></div>
+<aside id="skinDrawer" class="skin-drawer" aria-label="蛇设置">
+  <div class="sd-head">
+    <b>🐍 蛇设置</b>
+    <button type="button" id="btnSkinClose" aria-label="关闭">✕</button>
+  </div>
+  <div class="sd-sec">
+    <div class="sd-label">蛇头形象 <span class="sd-tip">从已解锁图鉴中选择</span></div>
+    <div class="sd-current"><img id="sdCurImg" src="" alt="当前蛇头"><span>当前蛇头</span></div>
+    <div class="sd-grid" id="sdGrid"></div>
+  </div>
+  <div class="sd-foot">
+    <span id="sdSaved">本地已保存 0 位同学</span>
+    <button type="button" id="btnGoBook">查看完整图鉴 →</button>
+  </div>
+</aside>
 
 <!-- 开始页 -->
 <div class="overlay show" id="ovStart">
@@ -416,7 +473,7 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
 <div class="overlay" id="ovBook">
   <div class="modal" style="max-width:460px">
     <h2>📖 同学图鉴</h2>
-    <div class="sub">已收集 <b id="bookCount">0</b> / 25 位同学 · 吃到对应的头像就点亮</div>
+    <div class="sub">已收集 <b id="bookCount">0</b> / 25 位同学 · 已本地保存，吃到就点亮</div>
     <div class="book-grid" id="bookGrid"></div>
     <button class="btn btn-primary" id="btnBookClose">完成</button>
   </div>
@@ -464,7 +521,8 @@ const MIN_SPEED = 90, MAX_SPEED = 330;
 const TURN_RATE = 3.1;               // 最大角速度 rad/s（不能瞬间掉头）
 const FOOD_COUNT = 9;                // 大地图上同时存在的食物数
 const POWERUP_SEC = 12;              // 道具在场秒数
-const HERO_FACE = 1;
+const HERO_KEY = "snake_hero_face";
+let heroFace = 1;                    // 当前蛇头（默认 1 号，可从已解锁图鉴里选）
 const FACE_COUNT = 25;
 const FACE_PATH = "assets/face/face-";
 const BEST_KEY = "snake_best";
@@ -633,6 +691,51 @@ function renderBook(){
   }
 }
 
+/* ===== 蛇设置：从已解锁图鉴中选蛇头，本地持久化 ===== */
+function renderSkinDrawer(){
+  const got = loadCollected();
+  const grid = document.getElementById("sdGrid");
+  const cur = document.getElementById("sdCurImg");
+  if(cur) cur.src = "assets/face/face-" + heroFace + ".jpg";
+  const saved = document.getElementById("sdSaved");
+  if(saved) saved.textContent = "本地已保存 " + got.length + " 位同学 · 蛇头选择已锁定";
+  if(!grid) return;
+  grid.innerHTML = "";
+  for(let i = 1; i <= FACE_COUNT; i++){
+    const unlocked = (i === 1) || got.indexOf(i) >= 0;   // 1 号默认可选
+    const cell = document.createElement("div");
+    cell.className = "sd-cell" + (i === heroFace ? " active" : "") + (unlocked ? "" : " locked");
+    if(unlocked){
+      cell.innerHTML = '<img src="assets/face/face-' + i + '.jpg" alt="同学 ' + i + '"><span>' + i + '</span>';
+      (function(num){
+        cell.onclick = function(){
+          heroFace = num;
+          try{ localStorage.setItem(HERO_KEY, String(num)); }catch(e){}
+          // 立刻更新当前蛇身头部与画面
+          if(snake.length) snake[0].face = heroFace;
+          renderSkinDrawer();
+          render(performance.now());
+          toast("🐍 蛇头已换成 " + num + " 号同学");
+        };
+      })(i);
+    }else{
+      cell.innerHTML = '<img src="assets/face/face-' + i + '.jpg" alt=""><span>' + i + '</span>';
+    }
+    grid.appendChild(cell);
+  }
+}
+function openSkin(){
+  openSoftPause();
+  renderSkinDrawer();
+  document.getElementById("skinMask").classList.add("show");
+  document.getElementById("skinDrawer").classList.add("show");
+}
+function closeSkin(){
+  document.getElementById("skinMask").classList.remove("show");
+  document.getElementById("skinDrawer").classList.remove("show");
+  closeSoftPause();
+}
+
 /* ===== 每日最高分：按本机日期存，跨天自动归零 ===== */
 function todayStr(){
   const d = new Date();
@@ -673,6 +776,10 @@ function loadAll(){
   document.getElementById("uiToday").textContent = today;
   document.getElementById("startToday").textContent = today;
   document.getElementById("bookMini").textContent = loadCollected().length + "/25";
+  try{
+    const hv = parseInt(localStorage.getItem(HERO_KEY) || "1", 10);
+    if(hv >= 1 && hv <= FACE_COUNT) heroFace = hv;
+  }catch(e){}
   try{
     const nm = localStorage.getItem(LB_NAME_KEY);
     if(nm) document.getElementById("lbName").value = nm;
@@ -719,7 +826,7 @@ function rebuildSnake(){
   if(path.length < 2) return;
   // 蛇头 = 路径最后一个点，之后每个节点在「距头部 n*BODY_GAP 里程」处
   const h = path[path.length - 1];
-  snake.push({ x: h.x, y: h.y, face: HERO_FACE });
+  snake.push({ x: h.x, y: h.y, face: heroFace });
 
   const maxNodes = 400;
   for(let n = 1; n < maxNodes; n++){
@@ -1113,7 +1220,7 @@ function render(t){
     ctx.beginPath(); ctx.arc(cx, cy, hr * 1.9, 0, Math.PI * 2); ctx.fill();
 
     const shielded = performance.now() < shieldUntil;
-    drawAvatar(cx, cy, hr, HERO_FACE, {
+    drawAvatar(cx, cy, hr, heroFace, {
       stroke: shielded ? "#ba68c8" : "#ffc857",
       lw: shielded ? 3.4 : 2.6
     });
@@ -1690,6 +1797,16 @@ document.getElementById("modeSeg").addEventListener("click", function(e){
   refreshStartBest();
   toast(mode === "timed" ? "⏱️ 限时模式：60 秒冲分" : "♾️ 经典模式：自由发挥");
 });
+document.getElementById("btnSkin").onclick = openSkin;
+document.getElementById("btnSkinClose").onclick = closeSkin;
+document.getElementById("skinMask").onclick = closeSkin;
+document.getElementById("btnGoBook").onclick = function(){ closeSkin(); renderBook(); show("ovBook"); };
+document.addEventListener("keydown", function(e){
+  if(e.key === "Escape"){
+    if(document.getElementById("skinDrawer").classList.contains("show")) closeSkin();
+  }
+});
+
 document.getElementById("btnBook").onclick = function(){
   renderBook(); show("ovBook");
 };
