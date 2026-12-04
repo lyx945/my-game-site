@@ -456,9 +456,9 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
 const WORLD = 3200;                  // 正方形大地图边长（约 6 屏）
 const GRID = 40;                     // 世界网格间距
 const HEAD_R = 15;                   // 蛇头碰撞半径
-const BODY_R = 13;                   // 身体节点绘制半径
+const BODY_R = 14;                   // 身体节点绘制半径
 const NODE_GAP = 15;                 // 路径采样间距（越小越圆滑）
-const BODY_GAP = 24;                 // 相邻头像节点间距
+const BODY_GAP = 21;                 // 相邻头像节点间距
 const BASE_SPEED = { slow: 115, normal: 155, fast: 210 };  // 世界像素/秒
 const MIN_SPEED = 90, MAX_SPEED = 330;
 const TURN_RATE = 3.1;               // 最大角速度 rad/s（不能瞬间掉头）
@@ -716,19 +716,27 @@ function resetGame(){
 /* 沿路径从蛇头往回按里程等距取点，生成身体节点 —— 这是平滑弯曲的关键 */
 function rebuildSnake(){
   snake = [];
-  let need = BODY_GAP;
-  for(let i = path.length - 1; i >= 0 && snake.length < 400; i--){
-    const p = path[i];
-    if(p.d <= need) continue;
-    // 在相邻路径点之间插值，拿到精确的等距位置
-    const prev = path[i - 1] || p;
-    const seg = p.d - prev.d;
-    const back = p.d - need;
-    const k = seg > 0 ? (back - prev.d) / seg : 0;
-    const x = prev.x + (p.x - prev.x) * k;
-    const y = prev.y + (p.y - prev.y) * k;
-    snake.push({ x: x, y: y, face: snake.length === 0 ? HERO_FACE : ((snake.length - 1) % FACE_COUNT) + 1 });
-    need += BODY_GAP;
+  if(path.length < 2) return;
+  // 蛇头 = 路径最后一个点，之后每个节点在「距头部 n*BODY_GAP 里程」处
+  const h = path[path.length - 1];
+  snake.push({ x: h.x, y: h.y, face: HERO_FACE });
+
+  const maxNodes = 400;
+  for(let n = 1; n < maxNodes; n++){
+    const wantD = pathLen - n * BODY_GAP;   // 目标里程（从起点算）
+    if(wantD < path[0].d) break;             // 路径不够长了
+    // 从后往前找第一个 d <= wantD 的点，与它的下一个点插值
+    let j = path.length - 1;
+    while(j > 0 && path[j].d > wantD) j--;
+    const p1 = path[j];
+    const p2 = path[j + 1] || p1;
+    const seg = p2.d - p1.d;
+    const k = seg > 0 ? Math.max(0, Math.min(1, (wantD - p1.d) / seg)) : 0;
+    snake.push({
+      x: p1.x + (p2.x - p1.x) * k,
+      y: p1.y + (p2.y - p1.y) * k,
+      face: ((n - 1) % FACE_COUNT) + 1
+    });
   }
 }
 
@@ -1077,9 +1085,9 @@ function render(t){
     ctx.beginPath();
     ctx.moveTo(sx(path[0].x), sy(path[0].y));
     for(let i = 1; i < path.length; i++) ctx.lineTo(sx(path[i].x), sy(path[i].y));
-    ctx.lineWidth = BODY_R * 2 - 2;
+    ctx.lineWidth = BODY_R * 1.7;
     ctx.lineCap = "round"; ctx.lineJoin = "round";
-    ctx.strokeStyle = "rgba(255,200,87,.10)";
+    ctx.strokeStyle = "rgba(255,200,87,.055)";
     ctx.stroke();
   }
 
