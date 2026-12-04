@@ -145,6 +145,29 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
 .sd-foot button{border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.05);
   color:var(--gold);font-size:12px;font-weight:700;padding:8px 12px;cursor:pointer;width:100%;}
 
+/* ===== 图鉴详情 ===== */
+.person-overlay{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;
+  background:rgba(5,10,13,.9);opacity:0;visibility:hidden;transition:.25s;padding:20px;}
+.person-overlay.show{opacity:1;visibility:visible;}
+.po-card{width:min(360px,92vw);max-height:92vh;overflow-y:auto;text-align:center;
+  padding:18px 20px;border-radius:18px;
+  background:linear-gradient(180deg,rgba(30,54,50,.98),rgba(14,26,31,.98));
+  border:1px solid var(--line);box-shadow:0 20px 60px rgba(0,0,0,.6);}
+.po-avatar{width:min(52vw,170px);height:min(52vw,170px);margin:0 auto 12px;border-radius:50%;
+  background-size:cover;background-position:center;border:4px solid var(--poColor,#8fd6a0);
+  box-shadow:0 0 0 6px rgba(255,255,255,.06),0 10px 30px rgba(0,0,0,.45);}
+.po-avatar.locked{filter:grayscale(1) brightness(.45);border-color:rgba(255,255,255,.2);}
+.po-lv{font-size:13px;font-weight:800;color:var(--gold);letter-spacing:.1em;}
+.po-name{font-size:18px;font-weight:800;color:var(--text);margin:4px 0;}
+.po-tier{font-size:11.5px;color:var(--poColor,#8fd6a0);margin-bottom:10px;}
+.po-stat{display:flex;align-items:baseline;justify-content:center;gap:8px;
+  padding:8px;border-radius:10px;background:rgba(255,255,255,.05);margin-bottom:10px;}
+.po-stat b{font-size:26px;color:var(--gold);font-variant-numeric:tabular-nums;}
+.po-stat span{font-size:11px;color:var(--muted);}
+.po-desc{font-size:11px;color:var(--muted);line-height:1.5;margin-bottom:12px;}
+.po-card button{border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.06);
+  color:var(--text);font-size:12px;font-weight:700;padding:9px 20px;cursor:pointer;}
+
 /* ===== 弹层 ===== */
 .overlay{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;padding:20px;
   background:rgba(6,12,16,.82);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);}
@@ -192,7 +215,9 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
 .book-cell .book-unknown{font-size:22px;font-weight:800;color:rgba(255,255,255,.16);}
 .book-cell span{position:absolute;right:3px;bottom:2px;font-size:9px;font-weight:800;
   color:#fff;text-shadow:0 1px 3px #000;}
-.book-cell.got{border-color:rgba(255,200,87,.55);box-shadow:0 0 0 1px rgba(255,200,87,.15) inset;}
+.book-cell.got{box-shadow:0 0 0 1px rgba(255,200,87,.15) inset;}
+.book-cell .bk-tier{position:absolute;left:3px;top:2px;font-size:8px;font-style:normal;
+  letter-spacing:-1px;text-shadow:0 1px 3px #000;}
 /* 排行榜 */
 .lb-tabs{display:flex;gap:6px;margin-bottom:10px;}
 .lb-tabs button{flex:1;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.04);
@@ -386,6 +411,7 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
       <li>手机拖圆形摇杆转向，电脑方向键/WASD</li>
       <li>电脑可点 🖱️ 开启鼠标跟随，速率不变</li>
       <li>撞 AI 会失败；AI 撞你会被你吃掉 +30</li>
+      <li>食物分 5 个稀有度，越往后越难刷出、分越高</li>
       <li>吃到同学头像，队伍就多一位</li>
     </ul>
     <div class="big-score"><b id="startBest">0</b><small>历史最高分</small></div>
@@ -496,7 +522,7 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
 <div class="overlay" id="ovBook">
   <div class="modal" style="max-width:460px">
     <h2>📖 同学图鉴</h2>
-    <div class="sub">已收集 <b id="bookCount">0</b> / 25 位同学 · 已本地保存，吃到就点亮</div>
+    <div class="sub">已收集 <b id="bookCount">0</b> / 25 位同学 · 点卡片看大图与拥有次数</div>
     <div class="book-grid" id="bookGrid"></div>
     <button class="btn btn-primary" id="btnBookClose">完成</button>
   </div>
@@ -524,6 +550,19 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
     <img id="shareImg" src="" alt="战绩图" style="display:block;width:100%;border-radius:12px;border:1px solid var(--line);margin-bottom:4px">
     <button class="btn btn-primary" id="btnShareSave">保存图片</button>
     <button class="btn btn-ghost" id="btnShareClose">关闭</button>
+  </div>
+</div>
+
+<!-- 图鉴详情：点卡片放大 -->
+<div id="personOverlay" class="person-overlay">
+  <div class="po-card">
+    <div class="po-avatar" id="poAvatar"></div>
+    <div class="po-lv" id="poLv">Lv.1</div>
+    <div class="po-name" id="poName">同学</div>
+    <div class="po-tier" id="poTier">★</div>
+    <div class="po-stat"><b id="poCount">0</b><span>拥有过的次数</span></div>
+    <div class="po-desc" id="poDesc">吃到对应的食物即可点亮图鉴</div>
+    <button type="button" id="poClose">← 返回图鉴</button>
   </div>
 </div>
 
@@ -558,6 +597,37 @@ const LB_CACHE_KEY = "snake_lb_cache";
 const LB_API = "https://znqiksqldqthcnlbrwzi.supabase.co/rest/v1/snake_scores";
 const LB_PUB = "sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg";
 const LB_HEAD = { "apikey": LB_PUB, "Authorization": "Bearer " + LB_PUB, "Content-Type": "application/json" };
+/* 食物等级：25 位同学分 5 档，越往后越稀有、分越高、长得越多 */
+const FOOD_TIERS = [
+  { lv:1, name:"常见", color:"#8fd6a0", weight:100, score:10,  grow:1, stars:"★" },
+  { lv:2, name:"少见", color:"#7ec8ff", weight:38,  score:20,  grow:2, stars:"★★" },
+  { lv:3, name:"稀有", color:"#c9a0ff", weight:12,  score:40,  grow:3, stars:"★★★" },
+  { lv:4, name:"史诗", color:"#ffb366", weight:3.5, score:80,  grow:5, stars:"★★★★" },
+  { lv:5, name:"传说", color:"#ff7a7a", weight:0.8, score:160, grow:8, stars:"★★★★★" }
+];
+const FACE_PER_TIER = 5;              // 每档 5 位同学
+const FACE_COUNT_KEY = "snake_face_counts";   // { face编号: 拥有过的次数 }
+function faceTier(face){
+  return FOOD_TIERS[Math.min(FOOD_TIERS.length-1, Math.floor((face-1)/FACE_PER_TIER))];
+}
+function faceName(face){
+  const t = faceTier(face);
+  return t.name + " · " + String(face).padStart(2,"0") + " 号同学";
+}
+/* 按稀有度加权抽一位同学：传说档只有约 0.5% 概率 */
+function rollFace(){
+  let total = 0;
+  FOOD_TIERS.forEach(function(t){ total += t.weight; });
+  let r = Math.random() * total;
+  let ti = 0;
+  for(let i = 0; i < FOOD_TIERS.length; i++){
+    r -= FOOD_TIERS[i].weight;
+    if(r <= 0){ ti = i; break; }
+    ti = i;
+  }
+  return ti * FACE_PER_TIER + 1 + Math.floor(Math.random() * FACE_PER_TIER);
+}
+
 const SET_KEY  = "snake_settings";
 /* AI 难度：转向速度、感知半径、是否抢食/围堵 */
 /* 突围模式：安全区随时间收缩 */
@@ -696,6 +766,19 @@ function layout(){
 
 /* ================== 游戏逻辑 ================== */
 /* ===== 同学图鉴：吃到谁点亮谁，集齐 25 位触发彩蛋 ===== */
+function loadFaceCounts(){
+  try{
+    const o = JSON.parse(localStorage.getItem(FACE_COUNT_KEY) || "{}");
+    return (o && typeof o === "object") ? o : {};
+  }catch(e){ return {}; }
+}
+function addFaceCount(face){
+  const c = loadFaceCounts();
+  c[face] = (parseInt(c[face], 10) || 0) + 1;
+  try{ localStorage.setItem(FACE_COUNT_KEY, JSON.stringify(c)); }catch(e){}
+  return c[face];
+}
+
 function loadCollected(){
   try{
     const a = JSON.parse(localStorage.getItem(COLLECT_KEY) || "[]");
@@ -732,11 +815,14 @@ function renderBook(){
     const got = a.indexOf(i) >= 0;
     const cell = document.createElement("div");
     cell.className = "book-cell" + (got ? " got" : "");
+    const bt = faceTier(i);
+    cell.style.borderColor = got ? bt.color + "99" : "";
     if(got){
-      cell.innerHTML = '<img src="assets/face/face-' + i + '.jpg" alt="同学 ' + i + '">' +
-        '<span>' + i + '</span>';
+      cell.innerHTML = '<img src="assets/face/face-' + i + '.jpg" alt="' + faceName(i) + '">' +
+        '<span>' + i + '</span><i class="bk-tier" style="color:' + bt.color + '">' + bt.stars + '</i>';
     }else{
-      cell.innerHTML = '<div class="book-unknown">?</div><span>' + i + '</span>';
+      cell.innerHTML = '<div class="book-unknown">?</div><span>' + i + '</span>' +
+        '<i class="bk-tier" style="color:' + bt.color + '">' + bt.stars + '</i>';
     }
     grid.appendChild(cell);
   }
@@ -756,6 +842,8 @@ function renderSkinDrawer(){
     const unlocked = (i === 1) || got.indexOf(i) >= 0;   // 1 号默认可选
     const cell = document.createElement("div");
     cell.className = "sd-cell" + (i === heroFace ? " active" : "") + (unlocked ? "" : " locked");
+    const st = faceTier(i);
+    if(unlocked) cell.style.borderColor = i === heroFace ? "var(--gold)" : st.color + "88";
     if(unlocked){
       cell.innerHTML = '<img src="assets/face/face-' + i + '.jpg" alt="同学 ' + i + '"><span>' + i + '</span>';
       (function(num){
@@ -1142,6 +1230,7 @@ function updateAI(dt){
         bodyFaces.push(eatenFace);
         score += 30; eaten++;
         collectFace(eatenFace);
+        addFaceCount(eatenFace);
         dropAIFood(ai);
         sfxEat();
         toast("😋 吃掉 " + ai.name + " +30 · 爆出食物！");
@@ -1165,8 +1254,9 @@ function updateAI(dt){
       const f = foods[i];
       if(Math.hypot(f.x - nx, f.y - ny) < HEAD_R + BODY_R + 4){
         foods.splice(i,1);
-        ai.bodyFaces.push(f.face);
-        ai.score += 10;
+        const at = faceTier(f.face);
+        for(let g = 0; g < at.grow; g++) ai.bodyFaces.push(f.face);
+        ai.score += at.score;
         break;
       }
     }
@@ -1190,7 +1280,8 @@ function dropAIFood(ai){
     }
     px = Math.max(60, Math.min(WORLD-60, px));
     py = Math.max(60, Math.min(WORLD-60, py));
-    foods.push({ x: px, y: py, face: 1 + Math.floor(Math.random()*FACE_COUNT) });
+    const ff = rollFace();
+    foods.push({ x: px, y: py, face: ff, tier: faceTier(ff).lv });
   }
 }
 
@@ -1235,7 +1326,8 @@ function spawnFood(reset){
       }
     }
     if(bad) continue;
-    foods.push({ x: p.x, y: p.y, face: 1 + Math.floor(Math.random() * FACE_COUNT) });
+    const ff = rollFace();
+    foods.push({ x: p.x, y: p.y, face: ff, tier: faceTier(ff).lv });
   }
 }
 
@@ -1305,6 +1397,7 @@ function applyPowerup(){
         score += 50; eaten++; killed++;
         bodyFaces.push(ai.headFace);
         collectFace(ai.headFace);
+        addFaceCount(ai.headFace);
         dropAIFood(ai);
         const p2 = randWorldPoint(300);
         ai.x = p2.x; ai.y = p2.y;
@@ -1438,10 +1531,17 @@ function update(dt){
     const f = foods[i];
     if(Math.hypot(f.x - nx, f.y - ny) < HEAD_R + BODY_R + 4){
       foods.splice(i, 1);
-      score += 10; eaten++;
-      bodyFaces.push(f.face);        // 吃到的同学成为身体的一节
+      const ft = faceTier(f.face);
+      score += ft.score; eaten++;
+      // 高等级食物一次长多节身体，越稀有越值钱
+      for(let g = 0; g < ft.grow; g++) bodyFaces.push(f.face);
       collectFace(f.face);
+      const times = addFaceCount(f.face);
       sfxEat();
+      if(ft.lv >= 3){
+        toast(ft.stars + " " + ft.name + "！+" + ft.score + " 分 · 长 " + ft.grow + " 节 · 第 " + times + " 次拥有");
+        beep(880 + ft.lv * 110, .12, "sine", .14);
+      }
       if(eaten % 5 === 0) speed = Math.min(MAX_SPEED, Math.round(speed * 1.07));
       if(!powerup && Math.random() < 0.28) spawnPowerup();
       syncHUD();
@@ -1642,10 +1742,25 @@ function render(t){
   foods.forEach(function(f){
     const fx = sx(f.x), fy = sy(f.y);
     if(fx < -60 || fx > W + 60 || fy < -60 || fy > H + 60) return;
+    const ft = faceTier(f.face);
     const pulse = 1 + Math.sin(t / 320 + fx) * 0.09;
-    const r = 16 * Z * pulse;
-    drawGlow(fx, fy, r * 2.1, "rgba(255,200,87,.42)");
-    drawAvatar(fx, fy, r, f.face, { stroke: "#ffc857", lw: 2 });
+    // 等级越高个头越大、光环越亮
+    const r = (14 + ft.lv * 2.2) * Z * pulse;
+    drawGlow(fx, fy, r * (1.9 + ft.lv * 0.25), ft.color + "66");
+    // 高等级额外一圈脉动外环
+    if(ft.lv >= 3){
+      ctx.beginPath();
+      ctx.arc(fx, fy, r * (1.5 + Math.sin(t/260 + fx)*0.08), 0, Math.PI*2);
+      ctx.strokeStyle = ft.color + "aa"; ctx.lineWidth = 1.6; ctx.stroke();
+    }
+    drawAvatar(fx, fy, r, f.face, { stroke: ft.color, lw: ft.lv >= 3 ? 2.6 : 1.8 });
+    // 星级角标
+    if(ft.lv >= 2){
+      ctx.fillStyle = ft.color;
+      ctx.font = "bold " + Math.round(9 * Z) + "px system-ui,sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      ctx.fillText(ft.stars, fx, fy + r + 2);
+    }
   });
 
   // 道具
@@ -2499,6 +2614,46 @@ document.getElementById("modeSeg").addEventListener("click", function(e){
   toast(mode === "arena" ? "🔥 突围模式：安全区会不断缩小" :
         mode === "timed" ? "⏱️ 限时模式：60 秒冲分" : "♾️ 经典模式：自由发挥");
 });
+/* 图鉴卡片 → 全屏详情（大图 + 名称 + 等级 + 拥有次数） */
+function openPerson(face){
+  const t = faceTier(face);
+  const got = loadCollected().indexOf(face) >= 0;
+  const counts = loadFaceCounts();
+  const times = parseInt(counts[face], 10) || 0;
+  const av = document.getElementById("poAvatar");
+  av.style.backgroundImage = 'url("assets/face/face-' + face + '.jpg")';
+  av.classList.toggle("locked", !got);
+  av.style.setProperty("--poColor", t.color);
+  const card = av.parentNode;
+  card.style.setProperty("--poColor", t.color);
+  document.getElementById("poLv").textContent = "Lv." + t.lv + " / 5";
+  document.getElementById("poName").textContent = got ? faceName(face) : "未解锁的同学";
+  document.getElementById("poTier").textContent = t.stars + "  " + t.name +
+    " · 刷新权重 " + t.weight + " · 食用 +" + t.score + " 分 / 长 " + t.grow + " 节";
+  document.getElementById("poCount").textContent = times;
+  document.getElementById("poDesc").textContent = got
+    ? "已点亮图鉴 · 每次吃到这位同学，拥有次数 +1"
+    : "这位同学还没吃到过。等级越高越难刷新，慢慢收集吧。";
+  document.getElementById("personOverlay").classList.add("show");
+}
+function closePerson(){
+  document.getElementById("personOverlay").classList.remove("show");
+}
+document.getElementById("bookGrid").addEventListener("click", function(e){
+  const c = e.target.closest ? e.target.closest(".book-cell") : null;
+  if(!c) return;
+  const idx = Array.prototype.indexOf.call(this.children, c) + 1;
+  if(idx >= 1 && idx <= FACE_COUNT) openPerson(idx);
+});
+document.getElementById("poClose").onclick = closePerson;
+document.getElementById("personOverlay").addEventListener("click", function(e){
+  if(e.target === this) closePerson();
+});
+document.addEventListener("keydown", function(e){
+  if(e.key === "Escape" &&
+     document.getElementById("personOverlay").classList.contains("show")) closePerson();
+});
+
 document.getElementById("btnSkin").onclick = openSkin;
 document.getElementById("btnSkinClose").onclick = closeSkin;
 document.getElementById("skinMask").onclick = closeSkin;
