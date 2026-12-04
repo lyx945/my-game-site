@@ -173,10 +173,12 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
 .rule-list li::marker{color:var(--gold);}
 /* 模式选择 */
 .mode-seg{display:flex;gap:6px;background:rgba(255,255,255,.05);padding:4px;border-radius:11px;margin:0 0 14px;}
-.mode-seg button{flex:1;border:0;background:transparent;color:var(--muted);font-size:12.5px;font-weight:800;
-  padding:9px 6px;border-radius:8px;cursor:pointer;transition:.15s;}
+.mode-seg button{flex:1;border:0;background:transparent;color:var(--muted);font-size:11.5px;font-weight:800;
+  padding:9px 3px;border-radius:8px;cursor:pointer;transition:.15s;white-space:nowrap;}
 .mode-seg button.on{background:var(--gold);color:#1a1206;}
 /* 开始页次级入口 */
+.ghost-tip{font-size:11px;color:rgba(126,200,255,.85);margin:0 0 10px;text-align:center;}
+.ghost-tip[hidden]{display:none;}
 .sub-links{display:flex;gap:8px;margin-top:10px;}
 .sub-links button{flex:1;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.05);
   color:var(--text);font-size:12px;font-weight:700;padding:9px 6px;cursor:pointer;transition:.15s;}
@@ -276,7 +278,7 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
 .ai-result .ai-chip{font-size:10.5px;padding:4px 9px;border-radius:999px;
   border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--muted);}
 .ai-result .ai-chip b{font-weight:800;margin-left:3px;}
-.toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%) translateY(8px);
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 116px);transform:translateX(-50%) translateY(8px);
   background:rgba(20,32,38,.96);border:1px solid rgba(255,200,87,.3);color:var(--text);
   padding:9px 18px;border-radius:999px;font-size:12.5px;z-index:99;opacity:0;pointer-events:none;
   transition:.25s;white-space:nowrap;max-width:90vw;overflow:hidden;text-overflow:ellipsis;}
@@ -378,6 +380,7 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
     <div class="mode-seg" id="modeSeg">
       <button type="button" data-mode="classic" class="on">♾️ 经典模式</button>
       <button type="button" data-mode="timed">⏱️ 限时 60 秒</button>
+      <button type="button" data-mode="arena">🔥 突围模式</button>
     </div>
     <ul class="rule-list">
       <li>手机拖圆形摇杆转向，电脑方向键/WASD</li>
@@ -388,6 +391,7 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
     <div class="big-score"><b id="startBest">0</b><small>历史最高分</small></div>
     <div class="today-line">今日最高 <b id="startToday">0</b></div>
     <button class="btn btn-primary" id="btnStart">开始游戏</button>
+    <div class="ghost-tip" id="ghostTip" hidden>👻 已有本模式最高分局幽灵，开局后可与自己赛跑</div>
     <div class="sub-links">
       <button type="button" id="btnBook">📖 同学图鉴 <b id="bookMini">0/25</b></button>
       <button type="button" id="btnLB">🏆 排行榜</button>
@@ -445,6 +449,14 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
         <button data-diff="slow">慢速</button>
         <button data-diff="normal" class="on">标准</button>
         <button data-diff="fast">快速</button>
+      </div>
+    </div>
+    <div class="set-row">
+      <label>对手难度</label>
+      <div class="seg" id="segAI">
+        <button data-ai="easy">简单</button>
+        <button data-ai="normal" class="on">普通</button>
+        <button data-ai="hard">困难</button>
       </div>
     </div>
     <div class="set-row">
@@ -547,6 +559,14 @@ const LB_API = "https://znqiksqldqthcnlbrwzi.supabase.co/rest/v1/snake_scores";
 const LB_PUB = "sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg";
 const LB_HEAD = { "apikey": LB_PUB, "Authorization": "Bearer " + LB_PUB, "Content-Type": "application/json" };
 const SET_KEY  = "snake_settings";
+/* AI 难度：转向速度、感知半径、是否抢食/围堵 */
+/* 突围模式：安全区随时间收缩 */
+const ARENA_START = 1500, ARENA_MIN = 420, ARENA_STEP = 120, ARENA_EVERY = 10;  // 每10秒缩120
+const AI_LEVELS = {
+  easy:   { turn: 1.4, sense: 700,  aggro: 0,    speed: 0.80, label: "简单" },
+  normal: { turn: 2.2, sense: 1200, aggro: 0.35, speed: 0.95, label: "普通" },
+  hard:   { turn: 3.2, sense: 2200, aggro: 0.85, speed: 1.10, label: "困难" }
+};
 
 /* ================== 状态 ================== */
 const canvas = document.getElementById("board");
@@ -574,15 +594,26 @@ let score = 0, eaten = 0, best = 0;
 let state = "idle";       // idle | playing | paused | softpaused | over
 let newRecord = false;
 
-let settings = { sound: true, diff: "normal", grid: true };
+let settings = { sound: true, diff: "normal", grid: true, aiLevel: "normal" };
 
 /* 玩法状态 */
-let mode = "classic";              // classic | timed
+let mode = "classic";              // classic | timed | arena
 let timeLeft = 60, timedTimer = null;
 let powerup = null;                // {x,y,type}
 let powerupLife = 0;               // 道具剩余秒数
 let wallPass = 0;                  // 穿墙次数
-let shieldUntil = 0;               // 无敌截止时间戳(ms)
+let shieldUntil = 0;               // 护盾截止时间戳(ms)
+let sprintUntil = 0;               // 冲刺截止
+let magnetUntil = 0;               // 磁铁截止
+let sprintBaseSpeed = 0;           // 冲刺前的基础速度
+let burst = null;                  // 炸弹爆炸特效 {x,y,t,r}
+let arenaR = ARENA_START;          // 当前安全区半径
+let arenaT = 0;                    // 突围模式已过秒数
+let arenaHP = 100;                 // 圈外扣血
+let ghostRec = [];                 // 本局轨迹 [{t,x,y}]
+let ghostTimer = 0;
+let ghost = [];                    // 重演用的历史轨迹
+let ghostClock = 0;
 let lbMode = "classic";            // 排行榜当前标签
 
 function esc(v){
@@ -763,7 +794,12 @@ function loadTodayBest(){
   }catch(e){}
   return 0;
 }
-function bestKey(){ return mode === "timed" ? BEST_TIMED_KEY : BEST_KEY; }
+const BEST_ARENA_KEY = "snake_best_arena";
+const GHOST_PREFIX = "snake_ghost_";      // 幽灵轨迹按模式分开存
+const GHOST_DT = 0.1, GHOST_MAX = 900;    // 每0.1秒采样，最长90秒
+function bestKey(){
+  return mode === "timed" ? BEST_TIMED_KEY : (mode === "arena" ? BEST_ARENA_KEY : BEST_KEY);
+}
 function readBest(){
   try{ return parseInt(localStorage.getItem(bestKey()) || "0", 10) || 0; }catch(e){ return 0; }
 }
@@ -783,6 +819,7 @@ function loadAll(){
       if(typeof s.sound === "boolean") settings.sound = s.sound;
       if(BASE_SPEED[s.diff]) settings.diff = s.diff;
       if(typeof s.grid === "boolean") settings.grid = s.grid;
+      if(AI_LEVELS[s.aiLevel]) settings.aiLevel = s.aiLevel;
     }
   }catch(e){}
   const today = loadTodayBest();
@@ -802,6 +839,12 @@ function loadAll(){
   document.getElementById("swSound").checked = settings.sound;
   document.getElementById("swGrid").checked = settings.grid;
   syncDiffUI();
+  syncAIUI();
+  refreshGhostTip();
+}
+function refreshGhostTip(){
+  const el = document.getElementById("ghostTip");
+  if(el) el.hidden = loadGhost().length < 3;
 }
 function refreshStartBest(){
   best = readBest();
@@ -810,6 +853,39 @@ function refreshStartBest(){
 }
 function saveSettings(){
   try{ localStorage.setItem(SET_KEY, JSON.stringify(settings)); }catch(e){}
+}
+
+/* ===== 幽灵回放：记录破纪录局的轨迹，下次同模式重演 ===== */
+function ghostKey(){ return GHOST_PREFIX + mode; }
+function loadGhost(){
+  try{
+    const a = JSON.parse(localStorage.getItem(ghostKey()) || "[]");
+    return Array.isArray(a) ? a : [];
+  }catch(e){ return []; }
+}
+function saveGhost(){
+  try{
+    // 只存 x/y/t，取整省空间
+    const slim = ghostRec.map(function(p){
+      return [Math.round(p.t*10), Math.round(p.x), Math.round(p.y)];
+    });
+    localStorage.setItem(ghostKey(), JSON.stringify(slim));
+  }catch(e){}
+}
+function ghostPosAt(t){
+  if(ghost.length < 2) return null;
+  if(t > ghost[ghost.length-1][0]/10 + 1) return null;
+  // 二分找相邻两帧
+  let lo = 0, hi = ghost.length - 1;
+  const target = t * 10;
+  while(lo < hi - 1){
+    const mid = (lo + hi) >> 1;
+    if(ghost[mid][0] <= target) lo = mid; else hi = mid;
+  }
+  const a = ghost[lo], b = ghost[hi];
+  const span = b[0] - a[0];
+  const k = span > 0 ? Math.max(0, Math.min(1, (target - a[0]) / span)) : 0;
+  return { x: a[1] + (b[1]-a[1])*k, y: a[2] + (b[2]-a[2])*k };
 }
 
 function resetGame(){
@@ -831,6 +907,10 @@ function resetGame(){
   score = 0; eaten = 0; newRecord = false;
   speed = BASE_SPEED[settings.diff] || BASE_SPEED.normal;
   powerup = null; powerupLife = 0; wallPass = 0; shieldUntil = 0;
+  sprintUntil = 0; magnetUntil = 0; sprintBaseSpeed = 0; burst = null;
+  arenaR = ARENA_START; arenaT = 0; arenaHP = 100;
+  ghost = loadGhost(); ghostClock = 0;
+  ghostRec = []; ghostTimer = 0;
   timeLeft = 60;
   rebuildSnake();
   spawnAI();
@@ -899,7 +979,8 @@ function spawnAI(){
       x: cx, y: cy,
       path: [{ x: cx, y: cy, d: 0 }], pathLen: 0,
       heading: Math.random() * Math.PI * 2,
-      bodyFaces: [], speed: BASE_SPEED.normal * (0.85 + Math.random() * 0.2),
+      bodyFaces: [], speed: BASE_SPEED.normal * AI_LEVELS[settings.aiLevel].speed * (0.9 + Math.random()*0.2),
+      baseSpeed: BASE_SPEED.normal * AI_LEVELS[settings.aiLevel].speed * (0.9 + Math.random()*0.2),
       score: 0, color: AI_COLORS[k], name: AI_NAMES[k],
       headFace: 1 + Math.floor(Math.random()*FACE_COUNT),   // 固定头像，避免闪烁
       nodes: [],
@@ -927,30 +1008,51 @@ function rebuildAINodes(ai){
   }
 }
 function updateAI(dt){
+  const lv = AI_LEVELS[settings.aiLevel] || AI_LEVELS.normal;
+  const hp = headPos();
   aiSnakes.forEach(function(ai){
-    // 1) 找最近食物
-    let nearestFood = null, nearestD = Infinity;   // 不叫 best，避免遮蔽全局最高分
+    // 1) 找最近食物（感知半径随难度变化，简单档只看附近）
+    let nearestFood = null, nearestD = Infinity;
     foods.forEach(function(f){
       const d = Math.hypot(f.x - ai.x, f.y - ai.y);
-      if(d < nearestD){ nearestD = d; nearestFood = f; }
+      if(d > lv.sense) return;                    // 简单档看不到远处的食物
+      // 困难档会优先抢「玩家正在靠近」的食物
+      let w = d;
+      if(lv.aggro > 0.5){
+        const pd = Math.hypot(f.x - hp.x, f.y - hp.y);
+        if(pd < 400) w -= (400 - pd) * 0.8;       // 玩家想要的我先抢
+      }
+      if(w < nearestD){ nearestD = w; nearestFood = f; }
     });
     let want = ai.heading;
     if(nearestFood){
       want = Math.atan2(nearestFood.y - ai.y, nearestFood.x - ai.x);
     }
-    // 2) 靠近围墙就往中心转
+    // 困难档围堵：玩家在附近时，朝玩家前方预测点切入
+    if(lv.aggro > 0.5 && state === "playing"){
+      const pd = Math.hypot(ai.x - hp.x, ai.y - hp.y);
+      if(pd < 700){
+        const aimX = hp.x + Math.cos(heading) * 150;
+        const aimY = hp.y + Math.sin(heading) * 150;
+        const cut = Math.atan2(aimY - ai.y, aimX - ai.x);
+        want = want * (1 - lv.aggro * 0.55) + cut * (lv.aggro * 0.55);
+      }
+    }
+    // 2) 靠近围墙（或突围模式安全区边缘）就往中心转
     const margin = 260;
-    if(ai.x < margin || ai.x > WORLD - margin || ai.y < margin || ai.y > WORLD - margin){
+    const dc = Math.hypot(ai.x - WORLD/2, ai.y - WORLD/2);
+    if(ai.x < margin || ai.x > WORLD - margin || ai.y < margin || ai.y > WORLD - margin ||
+       (mode === "arena" && dc > arenaR - 90)){
       want = Math.atan2(WORLD/2 - ai.y, WORLD/2 - ai.x);
     }
     // 3) 偶尔 wander，避免几条蛇轨迹重合
     ai.wander += dt * 0.7;
-    want += Math.sin(ai.wander) * 0.25;
+    want += Math.sin(ai.wander) * (0.45 - lv.aggro * 0.4);
     // 平滑转向
     let diff = want - ai.heading;
     while(diff > Math.PI) diff -= Math.PI*2;
     while(diff < -Math.PI) diff += Math.PI*2;
-    const maxT = 2.2 * dt;
+    const maxT = lv.turn * dt;
     ai.heading += Math.max(-maxT, Math.min(maxT, diff));
 
     const nx = ai.x + Math.cos(ai.heading) * ai.speed * dt;
@@ -1041,6 +1143,12 @@ function spawnFood(reset){
     }else{
       p = randWorldPoint(80);
     }
+    // 突围模式：食物不能刷到安全区外
+    if(mode === "arena" && Math.hypot(p.x - WORLD/2, p.y - WORLD/2) > arenaR - 60){
+      const ang = Math.random() * Math.PI * 2;
+      const rr = Math.sqrt(Math.random()) * (arenaR - 100);
+      p = { x: WORLD/2 + Math.cos(ang)*rr, y: WORLD/2 + Math.sin(ang)*rr };
+    }
     // 别刷在蛇身上、也别刷在别的食物上
     let bad = false;
     for(let i = 0; i < snake.length; i += 2){
@@ -1082,11 +1190,10 @@ function aimBySwipe(dx, dy){
 
 /* ===== 道具系统 ===== */
 const POWERUPS = [
-  { id: "speed",  icon: "⚡", name: "加速", color: "#ffd54a" },
-  { id: "slow",   icon: "🐢", name: "减速", color: "#81c784" },
-  { id: "wall",   icon: "🌀", name: "穿墙", color: "#64b5f6" },
-  { id: "clear",  icon: "💣", name: "爆分", color: "#ff8a65" },
-  { id: "shield", icon: "🛡️", name: "无敌", color: "#ba68c8" }
+  { id: "sprint", icon: "⚡", name: "冲刺", color: "#ffd54a", desc: "3秒爆发加速" },
+  { id: "magnet", icon: "🧲", name: "磁铁", color: "#64b5f6", desc: "6秒吸附食物" },
+  { id: "shield", icon: "🛡️", name: "护盾", color: "#ba68c8", desc: "5秒撞AI免疫" },
+  { id: "bomb",   icon: "💣", name: "炸弹", color: "#ff8a65", desc: "炸飞附近AI" }
 ];
 /* ===== 道具系统（世界坐标） ===== */
 function spawnPowerup(){
@@ -1101,18 +1208,38 @@ function spawnPowerup(){
 function applyPowerup(){
   if(!powerup) return;
   const id = powerup.type.id;
-  if(id === "speed"){
-    speed = Math.min(MAX_SPEED, Math.round(speed * 1.25));
-    toast("⚡ 加速！");
-  }else if(id === "slow"){
-    speed = Math.max(MIN_SPEED, Math.round(speed * 0.75));
-    toast("🐢 减速 · 从容一点");
-  }else if(id === "wall"){
-    wallPass = 2; toast("🌀 穿墙 ×2");
-  }else if(id === "clear"){
-    score += 30; toast("💣 爆分 +30");
+  const now = performance.now();
+  const h = headPos();
+  if(id === "sprint"){
+    // 冲刺：先记下当前速度，3 秒内 ×1.8，结束后恢复
+    if(now >= sprintUntil) sprintBaseSpeed = speed;
+    sprintUntil = now + 3000;
+    speed = Math.min(MAX_SPEED, Math.round(sprintBaseSpeed * 1.8));
+    toast("⚡ 冲刺！3 秒爆发");
+  }else if(id === "magnet"){
+    magnetUntil = now + 6000;
+    toast("🧲 磁铁 · 6 秒吸附食物");
   }else if(id === "shield"){
-    shieldUntil = performance.now() + 3000; toast("🛡️ 无敌 3 秒");
+    shieldUntil = now + 5000;
+    toast("🛡️ 护盾 · 5 秒撞 AI 免疫");
+  }else if(id === "bomb"){
+    // 炸掉半径内所有 AI，每条 +50 分
+    let killed = 0;
+    aiSnakes.forEach(function(ai){
+      if(Math.hypot(ai.x - h.x, ai.y - h.y) < 420){
+        score += 50; eaten++; killed++;
+        bodyFaces.push(ai.headFace);
+        collectFace(ai.headFace);
+        const p2 = randWorldPoint(300);
+        ai.x = p2.x; ai.y = p2.y;
+        ai.path = [{ x: p2.x, y: p2.y, d: 0 }]; ai.pathLen = 0;
+        ai.bodyFaces = []; ai.nodes = []; ai.score = 0;
+        ai.headFace = 1 + Math.floor(Math.random()*FACE_COUNT);
+        ai.heading = Math.random() * Math.PI * 2;
+      }
+    });
+    toast(killed ? "💣 炸飞 " + killed + " 条 AI！+" + (killed*50) : "💣 附近没有 AI");
+    burst = { x: h.x, y: h.y, t: now, r: 0 };
   }
   beep(1046, .12, "sine", .13);
   powerup = null; powerupLife = 0;
@@ -1121,6 +1248,54 @@ function applyPowerup(){
 
 /* 连续运动核心：按 dt 转向 + 前进 + 路径采样 + 碰撞 */
 function update(dt){
+  const nowMs = performance.now();
+  // 幽灵：记录本局轨迹 / 推进重演时钟
+  ghostClock += dt;
+  ghostTimer += dt;
+  if(ghostTimer >= GHOST_DT && ghostRec.length < GHOST_MAX){
+    ghostTimer = 0;
+    const hp = headPos();
+    ghostRec.push({ t: ghostClock, x: hp.x, y: hp.y });
+  }
+  // 冲刺结束恢复原速
+  if(sprintUntil && nowMs >= sprintUntil){
+    sprintUntil = 0;
+    speed = sprintBaseSpeed || BASE_SPEED.normal;
+  }
+  // 磁铁：把附近食物拉向蛇头
+  if(nowMs < magnetUntil){
+    const hp = headPos();
+    foods.forEach(function(f){
+      const d = Math.hypot(f.x - hp.x, f.y - hp.y);
+      if(d < 300 && d > 1){
+        const pull = Math.min(d, 260 * dt);
+        f.x += (hp.x - f.x) / d * pull;
+        f.y += (hp.y - f.y) / d * pull;
+      }
+    });
+  }
+  // 突围模式：安全区收缩 + 圈外持续掉血
+  if(mode === "arena"){
+    arenaT += dt;
+    const stage = Math.floor(arenaT / ARENA_EVERY);
+    const newR = Math.max(ARENA_MIN, ARENA_START - stage * ARENA_STEP);
+    if(newR < arenaR){
+      arenaR = newR;
+      toast("🔥 安全区缩小至 " + Math.round(arenaR) + " · 快进圈！");
+      beep(320, .18, "sawtooth", .1);
+    }
+    const hp0 = headPos();
+    const distC = Math.hypot(hp0.x - WORLD/2, hp0.y - WORLD/2);
+    if(distC > arenaR){
+      arenaHP -= dt * 18;
+      if(arenaHP <= 0){ arenaHP = 0; return gameOver(); }
+      // 圈外减速
+      speed = Math.max(MIN_SPEED, BASE_SPEED[settings.diff] - 35);
+    }else if(nowMs >= sprintUntil){
+      arenaHP = Math.min(100, arenaHP + dt * 8);   // 圈内缓慢回血
+    }
+  }
+
   // ---- 转向 ----
   if(mouseControl && mouseAngle !== null){
     targetAngle = mouseAngle;
@@ -1170,8 +1345,8 @@ function update(dt){
 
   rebuildSnake();
 
-  // 玩家头撞到任意 AI（头或身体）→ 玩家失败
-  if(state === "playing"){
+  // 玩家头撞到任意 AI（头或身体）→ 护盾期间免疫，否则失败
+  if(state === "playing" && !shielded){
     for(let k = 0; k < aiSnakes.length; k++){
       const ai = aiSnakes[k];
       if(Math.hypot(nx - ai.x, ny - ai.y) < HEAD_R + BODY_R - 2){
@@ -1230,6 +1405,7 @@ function gameOver(win){
   if(newRecord){
     best = score;
     writeBest(best);
+    saveGhost();                 // 新纪录同时留下幽灵轨迹
     sfxRecord();
   }else{
     sfxDead();
@@ -1286,6 +1462,7 @@ function getGlow(color){
   return c;
 }
 function drawGlow(x, y, r, color){
+  r = Math.max(0.1, r);
   ctx.drawImage(getGlow(color), x - r, y - r, r * 2, r * 2);
 }
 
@@ -1371,6 +1548,22 @@ function render(t){
   if(wt > 0) ctx.fillRect(0, 0, W, Math.max(0, wt));
   if(wb < H) ctx.fillRect(0, Math.max(0, wb), W, H - Math.max(0, wb));
 
+  // 突围模式：安全区圆圈 + 圈外红色覆盖
+  if(mode === "arena"){
+    const ccx = sx(WORLD/2), ccy = sy(WORLD/2), rr = arenaR * Z;
+    ctx.save();
+    // 圈外遮红
+    ctx.beginPath();
+    ctx.rect(0, 0, W, H);
+    ctx.arc(ccx, ccy, rr, 0, Math.PI * 2, true);
+    ctx.fillStyle = "rgba(220,60,50,.13)"; ctx.fill("evenodd");
+    // 圈线
+    ctx.beginPath(); ctx.arc(ccx, ccy, rr, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(255,120,90,.85)"; ctx.lineWidth = 3;
+    ctx.setLineDash([12, 8]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.restore();
+  }
+
   // 食物：脉冲光环 + 头像
   foods.forEach(function(f){
     const fx = sx(f.x), fy = sy(f.y);
@@ -1395,6 +1588,39 @@ function render(t){
       ctx.font = Math.round(17 * Z) + "px system-ui,sans-serif";
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText(powerup.type.icon, px, py + 1);
+    }
+  }
+
+  // 幽灵回放：半透明蓝色虚影，沿历史轨迹重演（不参与碰撞）
+  if(state === "playing" && ghost.length > 2){
+    const gp = ghostPosAt(ghostClock);
+    // 画一小段历史尾巴
+    ctx.beginPath();
+    let started = false;
+    for(let i = 0; i < ghost.length; i++){
+      const gt = ghost[i][0] / 10;
+      if(gt > ghostClock || gt < ghostClock - 2.2) continue;
+      const px = sx(ghost[i][1]), py = sy(ghost[i][2]);
+      if(!started){ ctx.moveTo(px, py); started = true; }
+      else ctx.lineTo(px, py);
+    }
+    if(started){
+      ctx.lineWidth = BODY_R * 1.5 * Z;
+      ctx.lineCap = "round"; ctx.lineJoin = "round";
+      ctx.strokeStyle = "rgba(126,200,255,.16)";
+      ctx.stroke();
+    }
+    if(gp){
+      const gx = sx(gp.x), gy = sy(gp.y);
+      if(gx > -40 && gx < W+40 && gy > -40 && gy < H+40){
+        ctx.globalAlpha = .45;
+        drawAvatar(gx, gy, HEAD_R * Z, heroFace, { stroke: "#7ec8ff", lw: 2 });
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = "rgba(126,200,255,.75)";
+        ctx.font = "10px system-ui,sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+        ctx.fillText("👻 上次的你", gx, gy - HEAD_R*Z - 6);
+      }
     }
   }
 
@@ -1456,6 +1682,45 @@ function render(t){
     drawAvatar(cx, cy, r, b.face, { stroke: "rgba(255,255,255,.42)", lw: 1.3 });
   }
 
+  // 炸弹爆炸波纹
+  if(burst){
+    const age = Math.max(0, t - burst.t);
+    if(age > 700) burst = null;
+    else{
+      const bx = sx(burst.x), by = sy(burst.y);
+      const rr = Math.max(0.1, (age / 700) * 420 * Z);
+      ctx.beginPath(); ctx.arc(bx, by, rr, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(255,138,101," + (0.75 * (1 - age/700)).toFixed(2) + ")";
+      ctx.lineWidth = 6 * Z; ctx.stroke();
+      ctx.beginPath(); ctx.arc(bx, by, rr * 0.72, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(255,213,74," + (0.5 * (1 - age/700)).toFixed(2) + ")";
+      ctx.lineWidth = 3 * Z; ctx.stroke();
+    }
+  }
+
+  // 磁铁吸附范围圈
+  if(performance.now() < magnetUntil){
+    const hp = headPos();
+    ctx.beginPath(); ctx.arc(sx(hp.x), sy(hp.y), 300 * Z, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(100,181,246,.28)"; ctx.lineWidth = 1.5;
+    ctx.setLineDash([8, 8]); ctx.stroke(); ctx.setLineDash([]);
+  }
+
+  // 冲刺拖尾：沿最近路径画一段金色亮带
+  if(performance.now() < sprintUntil && path.length > 3){
+    ctx.beginPath();
+    let started = false;
+    for(let i = Math.max(0, path.length - 18); i < path.length; i++){
+      const px = sx(path[i].x), py = sy(path[i].y);
+      if(!started){ ctx.moveTo(px, py); started = true; }
+      else ctx.lineTo(px, py);
+    }
+    ctx.lineWidth = BODY_R * 2.2 * Z;
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    ctx.strokeStyle = "rgba(255,213,74,.22)";
+    ctx.stroke();
+  }
+
   // 蛇头
   if(snake.length){
     const h = headPos();
@@ -1468,6 +1733,13 @@ function render(t){
       stroke: shielded ? "#ba68c8" : "#ffc857",
       lw: shielded ? 3.4 : 2.6
     });
+    // 护盾可见光罩
+    if(shielded){
+      ctx.beginPath(); ctx.arc(cx, cy, Math.max(1, hr * 1.9 + Math.sin(t/140)*2), 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(186,104,200,.75)"; ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.fillStyle = "rgba(186,104,200,.12)"; ctx.fill();
+    }
 
     // 朝向三角（按 heading 旋转）
     const dx = Math.cos(heading), dy = Math.sin(heading);
@@ -1509,6 +1781,37 @@ function render(t){
     ctx.font = "11px system-ui,sans-serif";
     ctx.textAlign = "left"; ctx.textBaseline = "top";
     ctx.fillText("🖱 鼠标控制中", 12, 12);
+  }
+
+  // 突围模式：血量条 + 下次收缩倒计时
+  if(mode === "arena" && state === "playing"){
+    const barW = 150, bx = W/2 - barW/2, by = 78;
+    ctx.fillStyle = "rgba(0,0,0,.5)";
+    ctx.fillRect(bx, by, barW, 9);
+    ctx.fillStyle = arenaHP > 35 ? "rgba(120,220,140,.9)" : "rgba(255,90,80,.95)";
+    ctx.fillRect(bx, by, barW * (arenaHP/100), 9);
+    ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.lineWidth = 1;
+    ctx.strokeRect(bx, by, barW, 9);
+    ctx.fillStyle = "rgba(255,200,87,.85)";
+    ctx.font = "10px system-ui,sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    const left = ARENA_EVERY - (arenaT % ARENA_EVERY);
+    ctx.fillText("安全区 " + Math.round(arenaR) + " · " + Math.ceil(left) + "s 后缩小", W/2, by + 12);
+  }
+
+  // 生效中的道具状态（顶部中间）
+  if(state === "playing"){
+    const nowS = performance.now();
+    const tags = [];
+    if(nowS < sprintUntil) tags.push("⚡ 冲刺 " + Math.ceil((sprintUntil-nowS)/1000) + "s");
+    if(nowS < magnetUntil) tags.push("🧲 磁铁 " + Math.ceil((magnetUntil-nowS)/1000) + "s");
+    if(nowS < shieldUntil) tags.push("🛡️ 护盾 " + Math.ceil((shieldUntil-nowS)/1000) + "s");
+    if(tags.length){
+      ctx.fillStyle = "rgba(255,200,87,.9)";
+      ctx.font = "11px system-ui,sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      ctx.fillText(tags.join("   "), W/2, 58);
+    }
   }
 }
 
@@ -1554,6 +1857,11 @@ function startGame(){
 
   const ts = document.querySelector(".time-stat");
   const td = document.querySelector(".today-stat");
+  if(mode === "arena"){
+    arenaR = ARENA_START; arenaT = 0; arenaHP = 100;
+    if(ts){ ts.hidden = true; }
+    if(td) td.style.display = "";
+  }
   if(mode === "timed"){
     if(ts) ts.hidden = false;
     if(td) td.style.display = "none";
@@ -1764,6 +2072,11 @@ document.getElementById("segDiff").addEventListener("click", function(e){
     toast("难度已切换，本局立即生效");
   }
 });
+function syncAIUI(){
+  document.querySelectorAll("#segAI button").forEach(function(b){
+    b.classList.toggle("on", b.dataset.ai === settings.aiLevel);
+  });
+}
 function syncDiffUI(){
   document.querySelectorAll("#segDiff button").forEach(function(b){
     b.classList.toggle("on", b.dataset.diff === settings.diff);
@@ -2082,6 +2395,16 @@ document.getElementById("ovShare").addEventListener("click", function(e){
 });
 
 /* ================== 模式 / 图鉴 / 排行榜 入口 ================== */
+document.getElementById("segAI").addEventListener("click", function(e){
+  const b = e.target.closest("button[data-ai]");
+  if(!b) return;
+  settings.aiLevel = b.dataset.ai;
+  saveSettings(); syncAIUI();
+  // 立即作用于场上的 AI
+  const lv = AI_LEVELS[settings.aiLevel];
+  aiSnakes.forEach(function(a){ a.baseSpeed = BASE_SPEED.normal * lv.speed * (0.9 + Math.random()*0.2); a.speed = a.baseSpeed; });
+  toast("对手难度：" + lv.label);
+});
 document.getElementById("modeSeg").addEventListener("click", function(e){
   const b = e.target.closest("button[data-mode]");
   if(!b) return;
@@ -2090,7 +2413,9 @@ document.getElementById("modeSeg").addEventListener("click", function(e){
     x.classList.toggle("on", x.dataset.mode === mode);
   });
   refreshStartBest();
-  toast(mode === "timed" ? "⏱️ 限时模式：60 秒冲分" : "♾️ 经典模式：自由发挥");
+  refreshGhostTip();
+  toast(mode === "arena" ? "🔥 突围模式：安全区会不断缩小" :
+        mode === "timed" ? "⏱️ 限时模式：60 秒冲分" : "♾️ 经典模式：自由发挥");
 });
 document.getElementById("btnSkin").onclick = openSkin;
 document.getElementById("btnSkinClose").onclick = closeSkin;
