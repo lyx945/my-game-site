@@ -21,7 +21,7 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:var(--bg1);
   -webkit-user-select:none;user-select:none;}
 body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1) 62%,#080f14 100%);}
 
-#app{display:flex;flex-direction:column;height:100%;height:100dvh;padding:8px;gap:8px;max-width:1100px;margin:0 auto;}
+#app{display:block;position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;padding:0;max-width:none;margin:0;overflow:hidden;}
 
 /* ===== 开场品牌动画（取自《合成大西瓜》第一段） ===== */
 #splash{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;
@@ -58,7 +58,9 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
 .brand-line b{color:rgba(255,200,87,.62);font-weight:500;}
 
 /* ===== HUD ===== */
-#hud{flex:none;display:flex;align-items:center;gap:8px;padding:2px 4px;min-width:0;}
+#hud{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;align-items:center;gap:8px;
+  padding:calc(env(safe-area-inset-top,0px) + 8px) 10px 8px;min-width:0;
+  background:linear-gradient(180deg,rgba(8,15,18,.88),rgba(8,15,18,0));}
 .hud-logo{font-size:15px;font-weight:900;letter-spacing:.02em;min-width:0;overflow:hidden;text-overflow:ellipsis;
   white-space:nowrap;}
   background:linear-gradient(135deg,#fff,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent;white-space:nowrap;}
@@ -78,13 +80,13 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
 .icon-btn.on{background:var(--gold);color:#1a1206;border-color:var(--gold);font-weight:900;}
 
 /* ===== 棋盘 ===== */
-#boardWrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative;}
-#board{display:block;border-radius:16px;touch-action:none;
-  box-shadow:0 16px 50px rgba(0,0,0,.55), 0 0 0 1px rgba(255,200,87,.12);
-  background:#0f1b21;}
+#boardWrap{position:fixed;inset:0;}
+#board{position:fixed;inset:0;display:block;width:100vw;height:100vh;height:100dvh;
+  border-radius:0;touch-action:none;background:#0f1b21;}
 
 /* ===== 虚拟方向键 ===== */
-#pad{flex:none;display:flex;align-items:center;justify-content:center;padding:4px 0 6px;}
+#pad{position:fixed;left:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);z-index:20;
+  display:flex;align-items:center;justify-content:center;}
 #joystick{position:relative;width:132px;height:132px;border-radius:50%;touch-action:none;
   background:radial-gradient(circle,rgba(255,200,87,.06),rgba(255,255,255,.03) 70%);
   border:1px solid rgba(255,200,87,.28);box-shadow:0 6px 24px rgba(0,0,0,.35), inset 0 0 24px rgba(0,0,0,.3);}
@@ -97,7 +99,9 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
   transform:translate(-50%,-50%);background:radial-gradient(circle at 35% 30%,#ffe6a8,var(--gold) 55%,#c8912f);
   border:2px solid rgba(255,255,255,.7);box-shadow:0 3px 12px rgba(0,0,0,.5);
   transition:transform .08s ease-out;}
-#hint{flex:none;text-align:center;font-size:11px;color:var(--muted);padding-bottom:2px;}
+#hint{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 6px);z-index:19;
+  text-align:center;font-size:10px;color:rgba(143,163,173,.72);pointer-events:none;
+  text-shadow:0 1px 4px rgba(0,0,0,.7);}
 /* 桌面端有键盘，隐藏虚拟键位腾出棋盘空间 */
 @media (min-width:700px){
   #pad{display:none;}
@@ -379,9 +383,9 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
       <button type="button" data-mode="timed">⏱️ 限时 60 秒</button>
     </div>
     <ul class="rule-list">
-      <li>← → 持续转弯，松开直走；↑ ↓ 直接调头</li>
+      <li>手机拖圆形摇杆转向，电脑方向键/WASD</li>
       <li>电脑可点 🖱️ 开启鼠标跟随，速率不变</li>
-      <li>大地图带围墙，蛇始终在屏幕中央</li>
+      <li>撞 AI 会失败；AI 撞你会被你吃掉 +30</li>
       <li>吃到同学头像，队伍就多一位</li>
     </ul>
     <div class="big-score"><b id="startBest">0</b><small>历史最高分</small></div>
@@ -550,7 +554,7 @@ const SET_KEY  = "snake_settings";
 /* ================== 状态 ================== */
 const canvas = document.getElementById("board");
 const ctx = canvas.getContext("2d");
-let BOARD = 480, DPR = 1;
+let VIEW_W = 480, VIEW_H = 480, DPR = 1;
 
 let snake = [];           // [{x,y,face}] —— 沿路径等距采样的身体节点
 let path = [];            // [{x,y,d}] —— 蛇头走过的世界坐标轨迹，d 为累计里程
@@ -640,19 +644,13 @@ function sfxRecord(){
 
 /* ================== 布局 ================== */
 function layout(){
-  const wrap = document.getElementById("boardWrap");
-  const narrow = window.innerWidth <= 520;
-  const availW = narrow ? (window.innerWidth - 24) : (wrap.clientWidth - 4);
-  const availH = narrow ? availW : (wrap.clientHeight - 4);
-  const side = Math.max(220, Math.min(availW, availH));
-  const real = Math.round(side / 2) * 2;
-  BOARD = real;
-
-  canvas.style.width = real + "px";
-  canvas.style.height = real + "px";
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  VIEW_W = Math.max(200, Math.round(w));
+  VIEW_H = Math.max(200, Math.round(h));
   DPR = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = Math.round(real * DPR);
-  canvas.height = Math.round(real * DPR);
+  canvas.width = Math.round(VIEW_W * DPR);
+  canvas.height = Math.round(VIEW_H * DPR);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   render(performance.now());
 }
@@ -887,8 +885,12 @@ function randWorldPoint(margin){
 function spawnAI(){
   aiSnakes = [];
   for(let k = 0; k < 3; k++){
-    const cx = WORLD * (0.25 + Math.random() * 0.5);
-    const cy = WORLD * (0.25 + Math.random() * 0.5);
+    let cx, cy, tries = 0;
+    do{
+      cx = WORLD * (0.2 + Math.random() * 0.6);
+      cy = WORLD * (0.2 + Math.random() * 0.6);
+      tries++;
+    }while(Math.hypot(cx - WORLD/2, cy - WORLD/2) < 500 && tries < 30);
     aiSnakes.push({
       x: cx, y: cy,
       path: [{ x: cx, y: cy, d: 0 }], pathLen: 0,
@@ -965,7 +967,34 @@ function updateAI(dt){
     while(ai.path.length > 2 && ai.pathLen - ai.path[0].d > keep) ai.path.shift();
     rebuildAINodes(ai);
 
-    // 4) 吃食物（竞争）
+    // 4) AI 头撞到玩家身体 → AI 死亡，被玩家吃掉（算玩家的食物）
+    if(state === "playing"){
+      let hitPlayer = false;
+      for(let q = 0; q < snake.length; q++){
+        if(Math.hypot(ai.x - snake[q].x, ai.y - snake[q].y) < HEAD_R + BODY_R - 2){
+          hitPlayer = true; break;
+        }
+      }
+      if(hitPlayer){
+        // 玩家吃掉这条 AI：得分、身体增长、收集它的头像
+        const eatenFace = ai.nodes[0] ? ai.nodes[0].face : 1;
+        bodyFaces.push(eatenFace);
+        score += 30; eaten++;
+        collectFace(eatenFace);
+        sfxEat();
+        toast("😋 吃掉 " + ai.name + " +30");
+        syncHUD();
+        // AI 重置到远处，继续竞争
+        const p2 = randWorldPoint(300);
+        ai.x = p2.x; ai.y = p2.y;
+        ai.path = [{ x: p2.x, y: p2.y, d: 0 }]; ai.pathLen = 0;
+        ai.bodyFaces = []; ai.nodes = []; ai.score = 0;
+        ai.heading = Math.random() * Math.PI * 2;
+        return;
+      }
+    }
+
+    // 5) 吃食物（竞争）
     for(let i = foods.length - 1; i >= 0; i--){
       const f = foods[i];
       if(Math.hypot(f.x - nx, f.y - ny) < HEAD_R + BODY_R + 4){
@@ -1057,7 +1086,6 @@ function applyPowerup(){
 
 /* 连续运动核心：按 dt 转向 + 前进 + 路径采样 + 碰撞 */
 function update(dt){
-  updateAI(dt);
   // ---- 转向 ----
   if(mouseControl && mouseAngle !== null){
     targetAngle = mouseAngle;
@@ -1107,6 +1135,21 @@ function update(dt){
 
   rebuildSnake();
 
+  // 玩家头撞到任意 AI（头或身体）→ 玩家失败
+  if(state === "playing"){
+    for(let k = 0; k < aiSnakes.length; k++){
+      const ai = aiSnakes[k];
+      if(Math.hypot(nx - ai.x, ny - ai.y) < HEAD_R + BODY_R - 2){
+        return gameOver();
+      }
+      for(let q = 1; q < ai.nodes.length; q++){
+        if(Math.hypot(nx - ai.nodes[q].x, ny - ai.nodes[q].y) < HEAD_R + BODY_R - 3){
+          return gameOver();
+        }
+      }
+    }
+  }
+
   // 碰到自己的身体不会死亡（按用户需求移除自撞判定）
 
   // ---- 吃食物 ----
@@ -1138,6 +1181,9 @@ function update(dt){
   const ease = Math.min(1, dt * 7);
   cam.x += (nx - cam.x) * ease;
   cam.y += (ny - cam.y) * ease;
+
+  // AI 在玩家判定之后行动，保证「玩家撞 AI」优先于「AI 撞玩家」
+  if(state === "playing") updateAI(dt);
 }
 
 function gameOver(win){
@@ -1219,7 +1265,7 @@ function drawAvatar(cx, cy, radius, faceIdx, opts){
 }
 
 function render(t){
-  const W = BOARD, H = BOARD;
+  const W = VIEW_W, H = VIEW_H;
   ctx.clearRect(0, 0, W, H);
   ctx.fillStyle = "#0f1b21";
   roundRect(0, 0, W, H, 16); ctx.fill();
