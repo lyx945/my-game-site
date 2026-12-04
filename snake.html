@@ -109,6 +109,8 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
 .big-score{text-align:center;margin:2px 0 14px;}
 .big-score b{display:block;font-size:38px;font-weight:900;color:var(--gold);line-height:1.1;font-variant-numeric:tabular-nums;}
 .big-score small{font-size:11px;color:var(--muted);letter-spacing:.1em;}
+.today-line{text-align:center;font-size:11.5px;color:var(--muted);margin:-6px 0 12px;letter-spacing:.04em;}
+.today-line b{color:var(--gold);font-size:13px;font-weight:800;margin-left:4px;}
 .btn{display:block;width:100%;padding:12px;border:0;border-radius:12px;font-size:14.5px;font-weight:800;
   cursor:pointer;transition:.15s;margin-top:9px;}
 .btn-primary{background:linear-gradient(135deg,var(--gold),var(--gold-dim));color:#1a1206;}
@@ -177,10 +179,15 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
   .stat b{font-size:12.5px;}
   .stat small{font-size:8px;}
   .hud-stats{gap:4px;}
+  .stat.len-stat{display:none;}
   .hud-btns{gap:4px;}
   .icon-btn{width:29px;height:29px;font-size:13px;}
   .pad-btn{width:52px;height:46px;}
   .modal{padding:18px 16px;}
+}
+@media (max-width:360px){
+  .hud-logo .lg-short{display:none;}
+  .hud-logo{display:none;}
 }
 @media (max-height:640px){
   #hint{display:none;}
@@ -209,7 +216,8 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
     <div class="hud-stats">
       <div class="stat"><b id="uiScore">0</b><small>得分</small></div>
       <div class="stat"><b id="uiBest">0</b><small>最高</small></div>
-      <div class="stat"><b id="uiLen">3</b><small>长度</small></div>
+      <div class="stat"><b id="uiToday">0</b><small>今日</small></div>
+      <div class="stat len-stat"><b id="uiLen">3</b><small>长度</small></div>
     </div>
     <div class="hud-btns">
       <button class="icon-btn" id="btnMusic" title="音乐" aria-label="音乐">🎵</button>
@@ -229,7 +237,7 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
       <button class="pad-btn" data-dir="right" aria-label="右">▶</button>
     </div>
   </div>
-  <div id="hint">方向键 / WASD 控制 · 空格暂停</div>
+  <div id="hint">方向键 / WASD / 棋盘滑动 · 空格暂停</div>
 </div>
 
 <!-- 开始页 -->
@@ -244,6 +252,7 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
       <li>每吃 5 个，速度提升一档</li>
     </ul>
     <div class="big-score"><b id="startBest">0</b><small>历史最高分</small></div>
+    <div class="today-line">今日最高 <b id="startToday">0</b></div>
     <button class="btn btn-primary" id="btnStart">开始游戏</button>
     <div class="brand-line">LYX <b>STUDIO</b></div>
   </div>
@@ -258,8 +267,10 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
     <div class="over-stats">
       <div><b id="overLen">3</b><small>最终长度</small></div>
       <div><b id="overBest">0</b><small>最高分</small></div>
+      <div><b id="overToday">0</b><small>今日最高</small></div>
     </div>
     <button class="btn btn-primary" id="btnAgain">再来一局</button>
+    <button class="btn btn-ghost" id="btnShare">📤 分享战绩</button>
     <button class="btn btn-ghost" id="btnBackStart">返回开始页</button>
     <div class="brand-line">LYX <b>STUDIO</b></div>
   </div>
@@ -317,6 +328,17 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
   </div>
 </div>
 
+<!-- 战绩分享 -->
+<div class="overlay" id="ovShare">
+  <div class="modal" style="max-width:420px">
+    <h2>📤 分享战绩</h2>
+    <div class="sub">长按图片保存，或点下方按钮下载</div>
+    <img id="shareImg" src="" alt="战绩图" style="display:block;width:100%;border-radius:12px;border:1px solid var(--line);margin-bottom:4px">
+    <button class="btn btn-primary" id="btnShareSave">保存图片</button>
+    <button class="btn btn-ghost" id="btnShareClose">关闭</button>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -329,6 +351,7 @@ const FACE_PATH = "assets/face/face-";
 const BASE_STEP = { slow: 205, normal: 165, fast: 125 };
 const MIN_STEP = 68;                 // 最快节拍
 const BEST_KEY = "snake_best";
+const TODAY_KEY = "snake_daily_best";
 const SET_KEY  = "snake_settings";
 
 /* ================== 状态 ================== */
@@ -377,7 +400,15 @@ function beep(freq, dur, type, vol){
     o.start(); o.stop(AC.currentTime + dur);
   }catch(e){}
 }
-function sfxEat(){ beep(880, .06, "sine", .13); setTimeout(function(){ beep(1320, .05, "sine", .08); }, 45); }
+function sfxEat(){
+  if(!settings.sound) return;
+  // 连吃音阶：每吃 2 个升一阶，越往后越清脆
+  const scale = [523, 587, 659, 698, 784, 880, 988, 1047, 1175, 1319];
+  const i = Math.min(scale.length - 1, Math.floor(Math.max(0, eaten - 1) / 2));
+  const f = scale[i];
+  beep(f, .07, "sine", .12);
+  setTimeout(function(){ beep(f * 1.5, .05, "sine", .07); }, 48);
+}
 function sfxTurn(){ beep(420, .025, "square", .035); }
 function sfxDead(){
   beep(220, .18, "sawtooth", .12);
@@ -413,6 +444,23 @@ function layout(){
 }
 
 /* ================== 游戏逻辑 ================== */
+/* ===== 每日最高分：按本机日期存，跨天自动归零 ===== */
+function todayStr(){
+  const d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+}
+function loadTodayBest(){
+  try{
+    const t = JSON.parse(localStorage.getItem(TODAY_KEY) || "null");
+    if(t && t.date === todayStr()) return parseInt(t.score,10) || 0;
+  }catch(e){}
+  return 0;
+}
+function saveTodayBest(sc){
+  if(sc <= loadTodayBest()) return;
+  try{ localStorage.setItem(TODAY_KEY, JSON.stringify({date: todayStr(), score: sc})); }catch(e){}
+}
+
 function loadAll(){
   try{
     best = parseInt(localStorage.getItem(BEST_KEY) || "0", 10) || 0;
@@ -425,8 +473,11 @@ function loadAll(){
       if(typeof s.grid === "boolean") settings.grid = s.grid;
     }
   }catch(e){}
+  const today = loadTodayBest();
   document.getElementById("uiBest").textContent = best;
   document.getElementById("startBest").textContent = best;
+  document.getElementById("uiToday").textContent = today;
+  document.getElementById("startToday").textContent = today;
   document.getElementById("swSound").checked = settings.sound;
   document.getElementById("swGrid").checked = settings.grid;
   syncDiffUI();
@@ -453,6 +504,7 @@ function resetGame(){
 function syncHUD(){
   document.getElementById("uiScore").textContent = score;
   document.getElementById("uiBest").textContent = best;
+  document.getElementById("uiToday").textContent = loadTodayBest();
   document.getElementById("uiLen").textContent = snake.length;
 }
 
@@ -541,6 +593,11 @@ function gameOver(win){
   document.getElementById("overScore").textContent = score;
   document.getElementById("overLen").textContent = snake.length;
   document.getElementById("overBest").textContent = best;
+  saveTodayBest(score);
+  const todayBest = loadTodayBest();
+  document.getElementById("overToday").textContent = todayBest;
+  document.getElementById("uiToday").textContent = todayBest;
+  document.getElementById("startToday").textContent = todayBest;
   document.getElementById("uiBest").textContent = best;
   show("ovOver");
 }
@@ -693,7 +750,7 @@ function hide(id){
   document.getElementById(id).classList.remove("show");
 }
 function closeAll(){
-  ["ovStart","ovOver","ovPause","ovSet","ovMusic"].forEach(hide);
+  ["ovStart","ovOver","ovPause","ovSet","ovMusic","ovShare"].forEach(hide);
 }
 function toast(msg){
   const t = document.getElementById("toast");
@@ -753,6 +810,25 @@ document.querySelectorAll(".pad-btn").forEach(function(btn){
   }
   btn.addEventListener("pointerdown", fire, { passive: false });
 });
+
+/* 棋盘滑动手势：与虚拟方向键共存，阈值避免误触 */
+let swipeStart = null;
+canvas.addEventListener("pointerdown", function(e){
+  if(state !== "playing") return;
+  swipeStart = { x: e.clientX, y: e.clientY };
+}, { passive: true });
+canvas.addEventListener("pointerup", function(e){
+  if(!swipeStart || state !== "playing") return;
+  const dx = e.clientX - swipeStart.x;
+  const dy = e.clientY - swipeStart.y;
+  swipeStart = null;
+  const TH = 22;
+  if(Math.max(Math.abs(dx), Math.abs(dy)) < TH) return;   // 点击棋盘不转向
+  if(Math.abs(dx) >= Math.abs(dy)) queueDir(dx > 0 ? 1 : -1, 0);
+  else queueDir(0, dy > 0 ? 1 : -1);
+  sfxTurn();
+}, { passive: true });
+canvas.addEventListener("pointercancel", function(){ swipeStart = null; }, { passive: true });
 
 /* ================== 按钮 ================== */
 document.getElementById("btnStart").onclick = startGame;
@@ -875,6 +951,82 @@ document.getElementById("swMusic").onchange = function(){
   renderBgmList();
 };
 
+/* ================== 战绩分享图 ================== */
+function makeShareImage(){
+  const c = document.createElement("canvas");
+  c.width = 600; c.height = 760;
+  const g = c.getContext("2d");
+
+  // 背景与边框
+  const bg = g.createLinearGradient(0, 0, 0, 760);
+  bg.addColorStop(0, "#1e3631"); bg.addColorStop(1, "#080f14");
+  g.fillStyle = bg; g.fillRect(0, 0, 600, 760);
+  g.strokeStyle = "rgba(255,200,87,.32)"; g.lineWidth = 2;
+  g.strokeRect(18, 18, 564, 724);
+
+  g.textAlign = "center";
+  g.fillStyle = "rgba(255,200,87,.58)";
+  g.font = "500 17px Fraunces,Georgia,serif";
+  g.fillText("LYX STUDIO", 300, 70);
+
+  g.fillStyle = "#f4f7f5"; g.font = "800 36px system-ui,sans-serif";
+  g.fillText("超级贪吃蛇", 300, 142);
+  g.fillStyle = "rgba(255,200,87,.8)"; g.font = "15px system-ui";
+  g.fillText("12 班头像版", 300, 174);
+
+  g.fillStyle = "#ffc857"; g.font = "900 100px system-ui,sans-serif";
+  g.fillText(String(score), 300, 294);
+  g.fillStyle = "#9fb3ab"; g.font = "14px system-ui";
+  g.fillText("本局得分", 300, 324);
+
+  g.fillStyle = "#d9e4dd"; g.font = "600 19px system-ui";
+  g.fillText("我带了 " + snake.length + " 位同学一起跑", 300, 378);
+
+  // 前 15 位同学头像
+  const show = snake.slice(0, 15);
+  const size = 72, gap = 10, cols = 5;
+  const actualCols = Math.min(cols, show.length || 1);   // 头像少时按实际列数居中
+  const totalW = actualCols * size + (actualCols - 1) * gap;
+  const sx = 300 - totalW / 2 + size / 2;
+  show.forEach(function(s, i){
+    const x = sx + (i % cols) * (size + gap);
+    const y = 420 + Math.floor(i / cols) * 82 + size / 2;
+    const im = faces[s.face];
+    g.save(); g.beginPath(); g.arc(x, y, size / 2, 0, Math.PI * 2); g.clip();
+    if(im && im.complete && im.naturalWidth) g.drawImage(im, x - size/2, y - size/2, size, size);
+    else { g.fillStyle = "#40545c"; g.fillRect(x - size/2, y - size/2, size, size); }
+    g.restore();
+    g.beginPath(); g.arc(x, y, size/2 - 1, 0, Math.PI * 2);
+    g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = 2; g.stroke();
+  });
+  if(snake.length > 15){
+    g.fillStyle = "rgba(255,200,87,.62)"; g.font = "14px system-ui";
+    g.fillText("还有 " + (snake.length - 15) + " 位同学没入镜…", 300, 684);
+  }
+  g.fillStyle = "rgba(255,200,87,.42)"; g.font = "13px Fraunces,Georgia,serif";
+  g.fillText("LYX STUDIO · 2026", 300, 722);
+  return c.toDataURL("image/png");
+}
+document.getElementById("btnShare").onclick = function(){
+  try{
+    document.getElementById("shareImg").src = makeShareImage();
+    show("ovShare");
+  }catch(e){ toast("生成失败：" + ((e && e.message) || "未知")); }
+};
+document.getElementById("btnShareSave").onclick = function(){
+  try{
+    const a = document.createElement("a");
+    a.href = document.getElementById("shareImg").src;
+    a.download = "超级贪吃蛇-" + score + ".png";
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    toast("已开始下载 · 微信里可长按图片保存");
+  }catch(e){ toast("保存失败，请长按图片保存"); }
+};
+document.getElementById("btnShareClose").onclick = function(){ hide("ovShare"); };
+document.getElementById("ovShare").addEventListener("click", function(e){
+  if(e.target === this) hide("ovShare");
+});
+
 /* ================== 启动 ================== */
 preloadFaces();
 loadAll();
@@ -896,7 +1048,7 @@ window.addEventListener("orientationchange", function(){
 (function(){
   const h = document.getElementById("hint");
   if(window.matchMedia("(hover:none)").matches || window.innerWidth <= 820){
-    h.textContent = "点下方方向键控制 · 点 ⏸ 暂停";
+    h.textContent = "点方向键或在棋盘滑动 · 点 ⏸ 暂停";
   }
 })();
 /* 切到后台自动暂停，避免回来时蛇已经撞死 */
