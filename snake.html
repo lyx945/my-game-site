@@ -285,6 +285,7 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
 @media (max-width:520px){
   #app{justify-content:center;gap:12px;padding:10px 10px 14px;}
   #boardWrap{flex:none;}
+  .hud-logo{display:none;}
   .hud-logo{font-size:12.5px;}
   .hud-logo .lg-full{display:none;}
   .hud-logo .lg-short{display:inline;}
@@ -297,10 +298,6 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
   .icon-btn{width:29px;height:29px;font-size:13px;}
   #joystick{width:124px;height:124px;}
   .modal{padding:18px 16px;}
-}
-@media (max-width:360px){
-  .hud-logo .lg-short{display:none;}
-  .hud-logo{display:none;}
 }
 @media (max-height:640px){
   #hint{display:none;}
@@ -555,6 +552,7 @@ const SET_KEY  = "snake_settings";
 const canvas = document.getElementById("board");
 const ctx = canvas.getContext("2d");
 let VIEW_W = 480, VIEW_H = 480, DPR = 1;
+let ZOOM = 1;              // 视野缩放：小屏放大，保证蛇和食物看得清
 
 let snake = [];           // [{x,y,face}] —— 沿路径等距采样的身体节点
 let path = [];            // [{x,y,d}] —— 蛇头走过的世界坐标轨迹，d 为累计里程
@@ -649,6 +647,11 @@ function layout(){
   VIEW_W = Math.max(200, Math.round(w));
   VIEW_H = Math.max(200, Math.round(h));
   DPR = Math.min(window.devicePixelRatio || 1, 2);
+  // 视野缩放：手机竖屏放大（蛇和食物更清楚），桌面横屏略缩（看得更远）
+  const longSide = Math.max(VIEW_W, VIEW_H);
+  ZOOM = longSide < 700 ? 1.5
+       : longSide < 1000 ? 1.15
+       : 1;
   canvas.width = Math.round(VIEW_W * DPR);
   canvas.height = Math.round(VIEW_H * DPR);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -952,8 +955,10 @@ function updateAI(dt){
 
     const nx = ai.x + Math.cos(ai.heading) * ai.speed * dt;
     const ny = ai.y + Math.sin(ai.heading) * ai.speed * dt;
-    // 撞墙就调头
+    // 撞墙：把位置夹回场内并朝中心转向（不能 return，否则会卡死在墙边）
     if(nx < 30 || nx > WORLD-30 || ny < 30 || ny > WORLD-30){
+      ai.x = Math.max(32, Math.min(WORLD-32, nx));
+      ai.y = Math.max(32, Math.min(WORLD-32, ny));
       ai.heading = Math.atan2(WORLD/2 - ai.y, WORLD/2 - ai.x) + (Math.random()-0.5);
       return;
     }
@@ -1015,7 +1020,7 @@ const FOOD_NEAR = 5;      // 视野内数量下限
 function spawnFood(reset){
   if(reset) foods = [];
   const h = headPos();
-  const halfW = VIEW_W / 2, halfH = VIEW_H / 2;
+  const halfW = VIEW_W / 2 / ZOOM, halfH = VIEW_H / 2 / ZOOM;
   let near = 0;
   foods.forEach(function(f){
     if(Math.abs(f.x - h.x) < halfW * 0.92 && Math.abs(f.y - h.y) < halfH * 0.92) near++;
@@ -1319,11 +1324,12 @@ function render(t){
   ctx.fillStyle = "#0f1b21";
   roundRect(0, 0, W, H, 16); ctx.fill();
 
-  // 摄像机：世界中心 → 屏幕中心
-  const ox = W / 2 - cam.x;
-  const oy = H / 2 - cam.y;
-  const sx = function(x){ return x + ox; };
-  const sy = function(y){ return y + oy; };
+  // 摄像机：世界中心 → 屏幕中心（乘 ZOOM 实现视野缩放）
+  const ox = W / 2 - cam.x * ZOOM;
+  const oy = H / 2 - cam.y * ZOOM;
+  const sx = function(x){ return x * ZOOM + ox; };
+  const sy = function(y){ return y * ZOOM + oy; };
+  const Z = ZOOM;
 
   // 裁剪到圆角画布内
   ctx.save();
@@ -1334,10 +1340,11 @@ function render(t){
     ctx.strokeStyle = "rgba(255,255,255,.045)";
     ctx.lineWidth = 1;
     ctx.beginPath();
-    const gx0 = Math.max(0, Math.floor((cam.x - W/2) / GRID) * GRID);
-    const gx1 = Math.min(WORLD, cam.x + W/2);
-    const gy0 = Math.max(0, Math.floor((cam.y - H/2) / GRID) * GRID);
-    const gy1 = Math.min(WORLD, cam.y + H/2);
+    const halfW = W / 2 / Z, halfH = H / 2 / Z;
+    const gx0 = Math.max(0, Math.floor((cam.x - halfW) / GRID) * GRID);
+    const gx1 = Math.min(WORLD, cam.x + halfW);
+    const gy0 = Math.max(0, Math.floor((cam.y - halfH) / GRID) * GRID);
+    const gy1 = Math.min(WORLD, cam.y + halfH);
     for(let x = gx0; x <= gx1; x += GRID){
       const p = Math.round(sx(x)) + .5;
       ctx.moveTo(p, 0); ctx.lineTo(p, H);
@@ -1352,10 +1359,11 @@ function render(t){
   // 围墙（大地图边界）
   ctx.strokeStyle = "rgba(255,122,69,.85)";
   ctx.lineWidth = 3;
-  ctx.strokeRect(sx(0), sy(0), WORLD, WORLD);
+  ctx.strokeRect(sx(0), sy(0), WORLD * Z, WORLD * Z);
   // 墙外斜纹提示
   ctx.fillStyle = "rgba(255,122,69,.07)";
   const wl = sx(0), wt = sy(0), wr = sx(WORLD), wb = sy(WORLD);
+  const ww = WORLD * Z, wh = WORLD * Z;
   if(wl > 0) ctx.fillRect(0, 0, Math.max(0, wl), H);
   if(wr < W) ctx.fillRect(Math.max(0, wr), 0, W - Math.max(0, wr), H);
   if(wt > 0) ctx.fillRect(0, 0, W, Math.max(0, wt));
@@ -1366,7 +1374,7 @@ function render(t){
     const fx = sx(f.x), fy = sy(f.y);
     if(fx < -60 || fx > W + 60 || fy < -60 || fy > H + 60) return;
     const pulse = 1 + Math.sin(t / 320 + fx) * 0.09;
-    const r = 16 * pulse;
+    const r = 16 * Z * pulse;
     drawGlow(fx, fy, r * 2.1, "rgba(255,200,87,.42)");
     drawAvatar(fx, fy, r, f.face, { stroke: "#ffc857", lw: 2 });
   });
@@ -1377,12 +1385,12 @@ function render(t){
     if(px > -60 && px < W + 60 && py > -60 && py < H + 60){
       const pc = powerup.type.color;
       const pulse = 1 + Math.sin(t / 190) * 0.1;
-      const r = 17 * pulse;
+      const r = 17 * Z * pulse;
       drawGlow(px, py, r * 2, pc + "88");
       ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(10,18,22,.9)"; ctx.fill();
       ctx.lineWidth = 2.2; ctx.strokeStyle = pc; ctx.stroke();
-      ctx.font = "17px system-ui,sans-serif";
+      ctx.font = Math.round(17 * Z) + "px system-ui,sans-serif";
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText(powerup.type.icon, px, py + 1);
     }
@@ -1394,7 +1402,7 @@ function render(t){
       ctx.beginPath();
       ctx.moveTo(sx(ai.nodes[0].x), sy(ai.nodes[0].y));
       for(let i=1;i<ai.nodes.length;i++) ctx.lineTo(sx(ai.nodes[i].x), sy(ai.nodes[i].y));
-      ctx.lineWidth = BODY_R*1.5; ctx.lineCap="round"; ctx.lineJoin="round";
+      ctx.lineWidth = BODY_R*1.5*Z; ctx.lineCap="round"; ctx.lineJoin="round";
       ctx.strokeStyle = ai.color + "33"; ctx.stroke();
     }
     for(let i=ai.nodes.length-1;i>=1;i--){
@@ -1402,30 +1410,38 @@ function render(t){
       const cx=sx(b.x), cy=sy(b.y);
       if(cx<-40||cx>W+40||cy<-40||cy>H+40) continue;
       ctx.globalAlpha=.72;
-      drawAvatar(cx,cy,BODY_R*.92,b.face,{stroke:ai.color,lw:1.5});
+      drawAvatar(cx,cy,BODY_R*.92*Z,b.face,{stroke:ai.color,lw:1.5});
       ctx.globalAlpha=1;
     }
     // AI 头
     const hx=sx(ai.x), hy=sy(ai.y);
     if(hx>-40&&hx<W+40&&hy>-40&&hy<H+40){
       ctx.globalAlpha=.85;
-      drawAvatar(hx,hy,HEAD_R,ai.nodes[0]?ai.nodes[0].face:1,{stroke:ai.color,lw:2.6});
+      drawAvatar(hx,hy,HEAD_R*Z,ai.nodes[0]?ai.nodes[0].face:1,{stroke:ai.color,lw:2.6});
       ctx.globalAlpha=1;
       ctx.fillStyle=ai.color; ctx.font="10px system-ui,sans-serif";
       ctx.textAlign="center"; ctx.textBaseline="bottom";
-      ctx.fillText(ai.name, hx, hy-HEAD_R-6);
+      ctx.fillText(ai.name, hx, hy-HEAD_R*Z-6);
     }
   });
 
-  // 用路径画连续的身体色带（比等距头像更有「一条蛇」的感觉）
-  if(path.length > 1){
+  // 用路径画连续的身体色带：只画到最后一个身体节点，不留长尾
+  if(path.length > 1 && snake.length > 1){
+    const tailD = pathLen - (snake.length - 1) * BODY_GAP;
     ctx.beginPath();
-    ctx.moveTo(sx(path[0].x), sy(path[0].y));
-    for(let i = 1; i < path.length; i++) ctx.lineTo(sx(path[i].x), sy(path[i].y));
-    ctx.lineWidth = BODY_R * 1.7;
-    ctx.lineCap = "round"; ctx.lineJoin = "round";
-    ctx.strokeStyle = "rgba(255,200,87,.055)";
-    ctx.stroke();
+    let started = false;
+    for(let i = 0; i < path.length; i++){
+      if(path[i].d < tailD) continue;
+      const px = sx(path[i].x), py = sy(path[i].y);
+      if(!started){ ctx.moveTo(px, py); started = true; }
+      else ctx.lineTo(px, py);
+    }
+    if(started){
+      ctx.lineWidth = BODY_R * 1.7 * Z;
+      ctx.lineCap = "round"; ctx.lineJoin = "round";
+      ctx.strokeStyle = "rgba(255,200,87,.055)";
+      ctx.stroke();
+    }
   }
 
   // 身体节点（从尾到头）
@@ -1434,7 +1450,7 @@ function render(t){
     const cx = sx(b.x), cy = sy(b.y);
     if(cx < -40 || cx > W + 40 || cy < -40 || cy > H + 40) continue;
     const tr = i / Math.max(1, snake.length - 1);
-    const r = BODY_R * (1 - tr * 0.12);
+    const r = BODY_R * Z * (1 - tr * 0.12);
     drawAvatar(cx, cy, r, b.face, { stroke: "rgba(255,255,255,.42)", lw: 1.3 });
   }
 
@@ -1442,7 +1458,7 @@ function render(t){
   if(snake.length){
     const h = headPos();
     const cx = sx(h.x), cy = sy(h.y);
-    const hr = HEAD_R + 1;
+    const hr = (HEAD_R + 1) * Z;
     drawGlow(cx, cy, hr * 1.9, "rgba(255,200,87,.34)");
 
     const shielded = performance.now() < shieldUntil;
@@ -1453,9 +1469,9 @@ function render(t){
 
     // 朝向三角（按 heading 旋转）
     const dx = Math.cos(heading), dy = Math.sin(heading);
-    const tipX = cx + dx * (hr + 9), tipY = cy + dy * (hr + 9);
+    const tipX = cx + dx * (hr + 9 * Z), tipY = cy + dy * (hr + 9 * Z);
     const bx = cx + dx * hr * 0.85, by = cy + dy * hr * 0.85;
-    const px = -dy, py = dx, w = 5;
+    const px = -dy, py = dx, w = 5 * Z;
     ctx.beginPath();
     ctx.moveTo(tipX, tipY);
     ctx.lineTo(bx + px * w, by + py * w);
@@ -1467,16 +1483,23 @@ function render(t){
   ctx.restore();
 
   // 小地图（右下角）：显示蛇头在整个大地图中的位置
-  const mm = 74, mx = W - mm - 12, my = H - mm - 12;
+  const mm = Math.max(74, Math.min(120, Math.round(Math.min(W, H) * 0.16)));
+  const mx = W - mm - 12, my = H - mm - 12;
   ctx.fillStyle = "rgba(10,18,22,.72)";
   roundRect(mx, my, mm, mm, 8); ctx.fill();
   ctx.strokeStyle = "rgba(255,200,87,.35)"; ctx.lineWidth = 1; ctx.stroke();
-  ctx.fillStyle = "rgba(255,200,87,.85)";
+  // AI 蛇在小地图上的位置（按各自颜色）
+  aiSnakes.forEach(function(ai){
+    ctx.fillStyle = ai.color;
+    ctx.fillRect(mx + (ai.x / WORLD) * mm - 1.5, my + (ai.y / WORLD) * mm - 1.5, 3, 3);
+  });
+  // 玩家自己
+  ctx.fillStyle = "rgba(255,200,87,.95)";
   ctx.fillRect(mx + (cam.x / WORLD) * mm - 2, my + (cam.y / WORLD) * mm - 2, 4, 4);
   // 视野框
   ctx.strokeStyle = "rgba(255,255,255,.3)";
-  ctx.strokeRect(mx + ((cam.x - W/2) / WORLD) * mm, my + ((cam.y - H/2) / WORLD) * mm,
-    (W / WORLD) * mm, (H / WORLD) * mm);
+  ctx.strokeRect(mx + ((cam.x - W/2/Z) / WORLD) * mm, my + ((cam.y - H/2/Z) / WORLD) * mm,
+    (W/Z / WORLD) * mm, (H/Z / WORLD) * mm);
 
   // 鼠标模式指示
   if(mouseControl && state === "playing"){
@@ -1517,6 +1540,9 @@ function toast(msg){
 
 function startGame(){
   closeAll();
+  if(loadedCount < FACE_COUNT){
+    toast("头像加载中… " + loadedCount + "/" + FACE_COUNT);
+  }
   if(timedTimer){ clearInterval(timedTimer); timedTimer = null; }
   resetGame();
   lastFrame = 0;
@@ -2027,7 +2053,9 @@ document.getElementById("btnShare").onclick = function(){
   try{
     document.getElementById("shareImg").src = makeShareImage();
     show("ovShare");
-  }catch(e){ toast("生成失败：" + ((e && e.message) || "未知")); }
+  }catch(e){
+    toast("生成失败：" + ((e && e.message) || "未知") + "（头像未加载完？请稍后再试）");
+  }
 };
 document.getElementById("btnShareSave").onclick = function(){
   try{
