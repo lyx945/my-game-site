@@ -929,14 +929,14 @@ function rebuildAINodes(ai){
 function updateAI(dt){
   aiSnakes.forEach(function(ai){
     // 1) 找最近食物
-    let best = null, bestD = Infinity;
+    let nearestFood = null, nearestD = Infinity;   // 不叫 best，避免遮蔽全局最高分
     foods.forEach(function(f){
       const d = Math.hypot(f.x - ai.x, f.y - ai.y);
-      if(d < bestD){ bestD = d; best = f; }
+      if(d < nearestD){ nearestD = d; nearestFood = f; }
     });
     let want = ai.heading;
-    if(best){
-      want = Math.atan2(best.y - ai.y, best.x - ai.x);
+    if(nearestFood){
+      want = Math.atan2(nearestFood.y - ai.y, nearestFood.x - ai.x);
     }
     // 2) 靠近围墙就往中心转
     const margin = 260;
@@ -1224,8 +1224,11 @@ function update(dt){
 function gameOver(win){
   state = "over";
   if(timedTimer){ clearInterval(timedTimer); timedTimer = null; }
-  if(score > best){
-    best = score; newRecord = true;
+  // 只比较「进入本局时」的最高分，避免任何中途改写 best 造成误判
+  const baseline = readBest();
+  newRecord = score > baseline;
+  if(newRecord){
+    best = score;
     writeBest(best);
     sfxRecord();
   }else{
@@ -1322,7 +1325,7 @@ function render(t){
   const W = VIEW_W, H = VIEW_H;
   ctx.clearRect(0, 0, W, H);
   ctx.fillStyle = "#0f1b21";
-  roundRect(0, 0, W, H, 16); ctx.fill();
+  ctx.fillRect(0, 0, W, H);
 
   // 摄像机：世界中心 → 屏幕中心（乘 ZOOM 实现视野缩放）
   const ox = W / 2 - cam.x * ZOOM;
@@ -1331,9 +1334,8 @@ function render(t){
   const sy = function(y){ return y * ZOOM + oy; };
   const Z = ZOOM;
 
-  // 裁剪到圆角画布内
+  // 全屏画布无需圆角裁剪（每帧省一次 clip 路径重建）
   ctx.save();
-  roundRect(0, 0, W, H, 16); ctx.clip();
 
   // 世界网格（只画可见范围）
   if(settings.grid){
@@ -1679,25 +1681,33 @@ document.addEventListener("visibilitychange", function(){ if(document.hidden) cl
   }
   joy.addEventListener("pointerup", end);
   joy.addEventListener("pointercancel", end);
+  // 指针捕获被系统夺走时（来电/切应用）也要复位，否则摇杆会卡住
+  joy.addEventListener("lostpointercapture", end);
+  window.addEventListener("blur", end);
 })();
 
 /* 棋盘滑动手势：与虚拟方向键共存，阈值避免误触 */
-let swipeStart = null;
+let swipeStart = null, swipeId = null;
 canvas.addEventListener("pointerdown", function(e){
-  if(state !== "playing") return;
+  if(state !== "playing" || mouseControl) return;
+  if(swipeStart) return;                 // 多指时只认第一根
+  swipeId = e.pointerId;
   swipeStart = { x: e.clientX, y: e.clientY };
 }, { passive: true });
 canvas.addEventListener("pointerup", function(e){
-  if(!swipeStart || state !== "playing") return;
+  if(!swipeStart || e.pointerId !== swipeId) return;
   const dx = e.clientX - swipeStart.x;
   const dy = e.clientY - swipeStart.y;
-  swipeStart = null;
+  swipeStart = null; swipeId = null;
+  if(state !== "playing" || mouseControl) return;
   const TH = 22;
   if(Math.max(Math.abs(dx), Math.abs(dy)) < TH) return;   // 点击棋盘不转向
   aimBySwipe(dx, dy);
   sfxTurn();
 }, { passive: true });
-canvas.addEventListener("pointercancel", function(){ swipeStart = null; }, { passive: true });
+canvas.addEventListener("pointercancel", function(e){
+  if(e.pointerId === swipeId){ swipeStart = null; swipeId = null; }
+}, { passive: true });
 
 /* ================== 按钮 ================== */
 /* 鼠标控制开关：开启后蛇头跟随鼠标轨迹，移动速率保持不变 */
