@@ -58,26 +58,33 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
 .brand-line b{color:rgba(255,200,87,.62);font-weight:500;}
 
 /* ===== HUD ===== */
-#hud{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;align-items:center;gap:8px;
-  padding:calc(env(safe-area-inset-top,0px) + 8px) 10px 8px;min-width:0;
-  background:linear-gradient(180deg,rgba(8,15,18,.88),rgba(8,15,18,0));}
-.hud-logo{font-size:15px;font-weight:900;letter-spacing:.02em;min-width:0;overflow:hidden;text-overflow:ellipsis;
-  white-space:nowrap;}
-  background:linear-gradient(135deg,#fff,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent;white-space:nowrap;}
-.hud-logo .lg-short{display:none;}
+/* 顶部 HUD：数字与按钮一行铺满、放大、半透明，不遮挡视野 */
+#hud{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;align-items:flex-start;
+  justify-content:center;gap:6px;flex-wrap:wrap;
+  padding:calc(env(safe-area-inset-top,0px) + 6px) 8px 6px;min-width:0;
+  background:linear-gradient(180deg,rgba(8,15,18,.42),rgba(8,15,18,.06) 70%,transparent);
+  pointer-events:none;}
+#hud .hud-btns{pointer-events:auto;}   /* 只有按钮接收点击，数字区不挡滑动 */
+.hud-logo{display:none;}
 .stat[hidden]{display:none;}
-.hud-stats{display:flex;gap:6px;margin-left:auto;flex:none;}
-.stat{display:flex;flex-direction:column;align-items:center;min-width:52px;padding:3px 8px;
-  background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:9px;}
-.stat b{font-size:15px;font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums;line-height:1.2;}
-.stat small{font-size:9px;color:var(--muted);letter-spacing:.06em;}
-.hud-btns{display:flex;gap:5px;flex:none;}
-.icon-btn{width:34px;height:34px;border:1px solid var(--line);border-radius:9px;
-  background:rgba(255,255,255,.06);color:var(--text);font-size:15px;line-height:1;cursor:pointer;
-  display:flex;align-items:center;justify-content:center;transition:.15s;padding:0;}
-.icon-btn:hover{background:rgba(255,255,255,.12);border-color:var(--gold-dim);}
+.hud-stats{display:flex;gap:6px;flex:1 1 auto;min-width:0;justify-content:center;}
+.stat{flex:1 1 0;max-width:104px;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;min-width:52px;padding:4px 6px;
+  background:rgba(8,16,20,.38);border:1px solid rgba(255,255,255,.16);border-radius:11px;
+  backdrop-filter:blur(2px);}
+.stat b{font-size:19px;font-weight:900;color:var(--gold);font-variant-numeric:tabular-nums;line-height:1.15;}
+.stat small{font-size:9.5px;color:rgba(220,234,230,.8);letter-spacing:.05em;white-space:nowrap;}
+.hud-btns{display:flex;gap:6px;flex:none;}
+.icon-btn{width:42px;height:42px;border:1px solid rgba(255,255,255,.18);border-radius:11px;
+  background:rgba(8,16,20,.38);color:var(--text);font-size:19px;line-height:1;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;transition:.15s;padding:0;
+  backdrop-filter:blur(2px);}
+.icon-btn:hover{background:rgba(255,255,255,.16);border-color:var(--gold-dim);}
 .icon-btn:active{transform:scale(.94);}
-.icon-btn.on{background:var(--gold);color:#1a1206;border-color:var(--gold);font-weight:900;}
+.icon-btn.on{background:rgba(255,200,87,.82);color:#1a1206;border-color:var(--gold);font-weight:900;}
+/* 鼠标按钮只在电脑端显示 */
+@media (hover:none) and (pointer:coarse){ .desktop-only{display:none;} }
+@media (max-width:700px){ .desktop-only{display:none;} }
 
 /* ===== 棋盘 ===== */
 #boardWrap{position:fixed;inset:0;}
@@ -310,26 +317,16 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
 
 @media (max-width:520px){
-  #app{justify-content:center;gap:12px;padding:10px 10px 14px;}
-  #boardWrap{flex:none;}
-  .hud-logo{display:none;}
-  .hud-logo{font-size:12.5px;}
-  .hud-logo .lg-full{display:none;}
-  .hud-logo .lg-short{display:inline;}
-  .stat{min-width:38px;padding:2px 5px;}
-  .stat b{font-size:12.5px;}
-  .stat small{font-size:8px;}
-  .hud-stats{gap:4px;}
+  .stat b{font-size:17px;}
+  .stat small{font-size:9px;}
   .stat.len-stat{display:none;}
-  .hud-btns{gap:4px;}
-  .icon-btn{width:29px;height:29px;font-size:13px;}
+  .icon-btn{width:40px;height:40px;font-size:18px;}
   #joystick{width:124px;height:124px;}
   .modal{padding:18px 16px;}
 }
 @media (max-height:640px){
   #hint{display:none;}
   #joystick{width:108px;height:108px;} #jsKnob{width:44px;height:44px;}
-  .hud-logo{display:none;}
 }
 </style>
 </head>
@@ -358,12 +355,10 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
       <div class="stat len-stat"><b id="uiLen">3</b><small>长度</small></div>
     </div>
     <div class="hud-btns">
-      <button class="icon-btn" id="btnSkin" title="蛇设置" aria-label="蛇设置" style="font-size:14px">🐍</button>
-      <button class="icon-btn" id="btnMouse" title="鼠标控制：关" aria-label="鼠标控制" style="font-size:13px">🖱️</button>
+      <button class="icon-btn" id="btnSkin" title="蛇设置" aria-label="蛇设置">🐍</button>
+      <button class="icon-btn desktop-only" id="btnMouse" title="鼠标控制：关" aria-label="鼠标控制">🖱️</button>
       <button class="icon-btn" id="btnMusic" title="音乐" aria-label="音乐">🎵</button>
       <button class="icon-btn" id="btnSet" title="设置" aria-label="设置">⚙️</button>
-      <button class="icon-btn" id="btnPause" title="暂停" aria-label="暂停">⏸</button>
-      <button class="icon-btn" id="btnHome" title="主界面" aria-label="主界面">🏠</button>
     </div>
   </header>
 
@@ -376,7 +371,7 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
       <div id="jsKnob"></div>
     </div>
   </div>
-  <div id="hint">←→ 持续转向 · ↑↓ 设定方向 · 🖱️ 可开鼠标控制 · 空格暂停</div>
+  <div id="hint">← → 持续转向 · 空格暂停 · 设置面板可暂停</div>
 </div>
 
 <!-- 右侧蛇设置抽屉 -->
@@ -454,7 +449,7 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
 <div class="overlay" id="ovPause">
   <div class="modal">
     <h2>⏸ 已暂停</h2>
-    <div class="sub">按空格或点继续回到游戏</div>
+    <div class="sub">电脑按空格，或关闭设置面板即可继续</div>
     <button class="btn btn-primary" id="btnResume">继续游戏</button>
     <button class="btn btn-ghost" id="btnRestartPause">重新开始</button>
   </div>
@@ -490,6 +485,7 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
       <span class="switch"><input type="checkbox" id="swGrid" checked><span class="sl"></span></span>
     </div>
     <button class="btn btn-primary" id="btnSetClose">完成</button>
+    <button class="btn btn-ghost" id="btnHomeInSet">返回主界面</button>
   </div>
 </div>
 
@@ -1619,14 +1615,25 @@ function roundRect(x, y, w, h, r){
 
 /* 光晕预渲染成离屏图，避免每帧创建渐变对象（长蛇/多食物时明显掉帧） */
 const glowCache = {};
+/* 把 #RRGGBB / #RRGGBBAA / rgba(...) 统一解析为 rgb 分量 */
+function parseGlowRGB(color){
+  if(color[0] === "#"){
+    let h = color.slice(1);
+    if(h.length === 3) h = h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+    return [parseInt(h.slice(0,2),16), parseInt(h.slice(2,4),16), parseInt(h.slice(4,6),16)];
+  }
+  const m = color.match(/(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+  return m ? [ +m[1], +m[2], +m[3] ] : [255, 200, 87];
+}
 function getGlow(color){
   if(glowCache[color]) return glowCache[color];
   const c = document.createElement("canvas");
   c.width = c.height = 96;
   const g = c.getContext("2d");
-  const grd = g.createRadialGradient(48, 48, 10, 48, 48, 48);
-  grd.addColorStop(0, color);
-  grd.addColorStop(1, color.replace(/[\d.]+\)$/, "0)"));
+  const rgb = parseGlowRGB(color);
+  const grd = g.createRadialGradient(48, 48, 6, 48, 48, 48);
+  grd.addColorStop(0, "rgba(" + rgb[0] + "," + rgb[1] + "," + rgb[2] + ",.55)");
+  grd.addColorStop(1, "rgba(" + rgb[0] + "," + rgb[1] + "," + rgb[2] + ",0)");
   g.fillStyle = grd;
   g.fillRect(0, 0, 96, 96);
   glowCache[color] = c;
@@ -2216,14 +2223,17 @@ canvas.addEventListener("pointercancel", function(e){
 
 /* ================== 按钮 ================== */
 /* 鼠标控制开关：开启后蛇头跟随鼠标轨迹，移动速率保持不变 */
-document.getElementById("btnMouse").onclick = function(){
-  mouseControl = !mouseControl;
-  this.classList.toggle("on", mouseControl);
-  this.title = mouseControl ? "鼠标控制：开（点击关闭）" : "鼠标控制：关（点击开启）";
-  turnHold = 0;
-  mouseAngle = null;
-  toast(mouseControl ? "🖱️ 鼠标控制已开启 · 移动鼠标引导蛇" : "🖱️ 鼠标控制已关闭");
-};
+const btnMouseEl = document.getElementById("btnMouse");
+if(btnMouseEl){
+  btnMouseEl.onclick = function(){
+    mouseControl = !mouseControl;
+    this.classList.toggle("on", mouseControl);
+    this.title = mouseControl ? "鼠标控制：开（点击关闭）" : "鼠标控制：关（点击开启）";
+    turnHold = 0;
+    mouseAngle = null;
+    toast(mouseControl ? "🖱️ 鼠标控制已开启 · 移动鼠标引导蛇" : "🖱️ 鼠标控制已关闭");
+  };
+}
 canvas.addEventListener("mousemove", function(e){
   if(!mouseControl || state !== "playing") return;
   const r = canvas.getBoundingClientRect();
@@ -2240,13 +2250,10 @@ document.getElementById("btnBackStart").onclick = function(){
   document.getElementById("startBest").textContent = best;
   show("ovStart");
 };
-document.getElementById("btnPause").onclick = function(){
-  if(state === "playing") pauseGame();
-  else if(state === "paused") resumeGame();
-};
 document.getElementById("btnResume").onclick = resumeGame;
 document.getElementById("btnRestartPause").onclick = startGame;
-document.getElementById("btnHome").onclick = function(){ location.href = "/index.html"; };
+const btnHomeInSet = document.getElementById("btnHomeInSet");
+if(btnHomeInSet) btnHomeInSet.onclick = function(){ location.href = "/index.html"; };
 document.getElementById("btnSet").onclick = function(){ openSoftPause(); show("ovSet"); };
 document.getElementById("btnSetClose").onclick = function(){ hide("ovSet"); closeSoftPause(); };
 document.getElementById("btnMusic").onclick = function(){ openSoftPause(); renderBgmList(); show("ovMusic"); };
@@ -2710,7 +2717,7 @@ window.addEventListener("orientationchange", function(){
 (function(){
   const h = document.getElementById("hint");
   if(window.matchMedia("(hover:none)").matches || window.innerWidth <= 820){
-    h.textContent = "拖动摇杆控制方向 · 点 ⏸ 暂停";
+    h.textContent = "拖动圆形摇杆控制方向";
   }
 })();
 /* 切到后台自动暂停，避免回来时蛇已经撞死 */
