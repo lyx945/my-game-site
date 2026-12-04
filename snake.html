@@ -84,13 +84,19 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
   background:#0f1b21;}
 
 /* ===== 虚拟方向键 ===== */
-#pad{flex:none;display:flex;flex-direction:column;align-items:center;gap:6px;padding-bottom:2px;}
-.pad-row{display:flex;gap:6px;}
-.pad-btn{width:58px;height:50px;border-radius:12px;border:1px solid var(--line);
-  background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.04));
-  color:var(--text);font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;
-  transition:.1s;touch-action:none;}
-.pad-btn:active{transform:scale(.94);background:rgba(255,200,87,.25);border-color:var(--gold);}
+#pad{flex:none;display:flex;align-items:center;justify-content:center;padding:4px 0 6px;}
+#joystick{position:relative;width:132px;height:132px;border-radius:50%;touch-action:none;
+  background:radial-gradient(circle,rgba(255,200,87,.06),rgba(255,255,255,.03) 70%);
+  border:1px solid rgba(255,200,87,.28);box-shadow:0 6px 24px rgba(0,0,0,.35), inset 0 0 24px rgba(0,0,0,.3);}
+.js-ring{position:absolute;inset:14px;border-radius:50%;border:1px dashed rgba(255,255,255,.12);}
+.js-cross{position:absolute;inset:0;}
+.js-cross:before,.js-cross:after{content:"";position:absolute;background:rgba(255,255,255,.07);}
+.js-cross:before{left:50%;top:14px;bottom:14px;width:1px;transform:translateX(-50%);}
+.js-cross:after{top:50%;left:14px;right:14px;height:1px;transform:translateY(-50%);}
+#jsKnob{position:absolute;left:50%;top:50%;width:52px;height:52px;border-radius:50%;
+  transform:translate(-50%,-50%);background:radial-gradient(circle at 35% 30%,#ffe6a8,var(--gold) 55%,#c8912f);
+  border:2px solid rgba(255,255,255,.7);box-shadow:0 3px 12px rgba(0,0,0,.5);
+  transition:transform .08s ease-out;}
 #hint{flex:none;text-align:center;font-size:11px;color:var(--muted);padding-bottom:2px;}
 /* 桌面端有键盘，隐藏虚拟键位腾出棋盘空间 */
 @media (min-width:700px){
@@ -262,6 +268,10 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
 .over-stats div{text-align:center;}
 .over-stats b{display:block;font-size:20px;font-weight:900;color:var(--gold);font-variant-numeric:tabular-nums;}
 .over-stats small{font-size:10px;color:var(--muted);}
+.ai-result{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:10px 0 2px;}
+.ai-result .ai-chip{font-size:10.5px;padding:4px 9px;border-radius:999px;
+  border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--muted);}
+.ai-result .ai-chip b{font-weight:800;margin-left:3px;}
 .toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%) translateY(8px);
   background:rgba(20,32,38,.96);border:1px solid rgba(255,200,87,.3);color:var(--text);
   padding:9px 18px;border-radius:999px;font-size:12.5px;z-index:99;opacity:0;pointer-events:none;
@@ -281,7 +291,7 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
   .stat.len-stat{display:none;}
   .hud-btns{gap:4px;}
   .icon-btn{width:29px;height:29px;font-size:13px;}
-  .pad-btn{width:52px;height:46px;}
+  #joystick{width:124px;height:124px;}
   .modal{padding:18px 16px;}
 }
 @media (max-width:360px){
@@ -290,7 +300,7 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
 }
 @media (max-height:640px){
   #hint{display:none;}
-  .pad-btn{width:50px;height:40px;}
+  #joystick{width:108px;height:108px;} #jsKnob{width:44px;height:44px;}
   .hud-logo{display:none;}
 }
 </style>
@@ -332,11 +342,10 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
   <div id="boardWrap"><canvas id="board"></canvas></div>
 
   <div id="pad">
-    <div class="pad-row"><button class="pad-btn" data-dir="up" aria-label="上">▲</button></div>
-    <div class="pad-row">
-      <button class="pad-btn" data-dir="left" aria-label="左">◀</button>
-      <button class="pad-btn" data-dir="down" aria-label="下">▼</button>
-      <button class="pad-btn" data-dir="right" aria-label="右">▶</button>
+    <div id="joystick" aria-label="方向摇杆">
+      <div class="js-ring"></div>
+      <div class="js-cross"></div>
+      <div id="jsKnob"></div>
     </div>
   </div>
   <div id="hint">←→ 持续转向 · ↑↓ 设定方向 · 🖱️ 可开鼠标控制 · 空格暂停</div>
@@ -397,6 +406,7 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
       <div><b id="overBest">0</b><small>最高分</small></div>
       <div><b id="overToday">0</b><small>今日最高</small></div>
     </div>
+    <div class="ai-result" id="aiResult"></div>
     <div class="lb-upload">
       <input type="text" id="lbName" maxlength="16" placeholder="留个名字上榜（可选）" autocomplete="off">
       <button type="button" id="btnLBAdd">上传成绩</button>
@@ -545,6 +555,10 @@ let BOARD = 480, DPR = 1;
 let snake = [];           // [{x,y,face}] —— 沿路径等距采样的身体节点
 let path = [];            // [{x,y,d}] —— 蛇头走过的世界坐标轨迹，d 为累计里程
 let pathLen = 0;
+let bodyFaces = [];       // 吃到的食物头像队列：蛇身由这些头像依次构成
+let aiSnakes = [];        // AI 对手蛇
+const AI_COLORS = ["#7ec8ff", "#ff8fa3", "#a8e063"];
+const AI_NAMES  = ["对手 1 号", "对手 2 号", "对手 3 号"];
 let heading = 0;          // 当前朝向 rad
 let targetAngle = 0;      // 目标朝向 rad
 let turnHold = 0;         // 键盘/摇杆持续转向：-1/0/1
@@ -804,11 +818,12 @@ function resetGame(){
   turnHold = 0;
   mouseAngle = null;
   path = []; pathLen = 0;
-  // 预先铺好一条向下的初始轨迹，蛇身由它采样
-  for(let i = 0; i <= 220; i += NODE_GAP){
-    path.push({ x: cx, y: cy - i, d: i });
+  // 预铺足够长的历史路径供身体采样；但 bodyFaces 为空时只显示蛇头
+  for(let i = 0; i <= 600; i += NODE_GAP){
+    path.push({ x: cx, y: cy + i, d: i });
   }
-  pathLen = 220;
+  pathLen = 600;
+  bodyFaces = [];                    // 开局只有蛇头，吃到食物才长身体
   cam.x = cx; cam.y = cy;
 
   score = 0; eaten = 0; newRecord = false;
@@ -816,6 +831,7 @@ function resetGame(){
   powerup = null; powerupLife = 0; wallPass = 0; shieldUntil = 0;
   timeLeft = 60;
   rebuildSnake();
+  spawnAI();
   spawnFood(true);
   syncHUD();
 }
@@ -823,15 +839,16 @@ function resetGame(){
 /* 沿路径从蛇头往回按里程等距取点，生成身体节点 —— 这是平滑弯曲的关键 */
 function rebuildSnake(){
   snake = [];
-  if(path.length < 2) return;
+  if(path.length < 1) return;
   // 蛇头 = 路径最后一个点，之后每个节点在「距头部 n*BODY_GAP 里程」处
   const h = path[path.length - 1];
   snake.push({ x: h.x, y: h.y, face: heroFace });
+  if(path.length < 2) return;
 
-  const maxNodes = 400;
-  for(let n = 1; n < maxNodes; n++){
+  // 身体长度 = 已吃到的食物数量；每个节点的头像就是当时吃到的那位同学
+  for(let n = 1; n <= bodyFaces.length && n < 400; n++){
     const wantD = pathLen - n * BODY_GAP;   // 目标里程（从起点算）
-    if(wantD < path[0].d) break;             // 路径不够长了
+    if(wantD < path[0].d) break;             // 路径还不够长，身体会随前进慢慢长出
     // 从后往前找第一个 d <= wantD 的点，与它的下一个点插值
     let j = path.length - 1;
     while(j > 0 && path[j].d > wantD) j--;
@@ -842,7 +859,7 @@ function rebuildSnake(){
     snake.push({
       x: p1.x + (p2.x - p1.x) * k,
       y: p1.y + (p2.y - p1.y) * k,
-      face: ((n - 1) % FACE_COUNT) + 1
+      face: bodyFaces[n - 1]
     });
   }
 }
@@ -866,6 +883,101 @@ function randWorldPoint(margin){
     y: margin + Math.random() * (WORLD - margin * 2)
   };
 }
+/* ===== AI 对手蛇：简单寻食 + 避墙算法 ===== */
+function spawnAI(){
+  aiSnakes = [];
+  for(let k = 0; k < 3; k++){
+    const cx = WORLD * (0.25 + Math.random() * 0.5);
+    const cy = WORLD * (0.25 + Math.random() * 0.5);
+    aiSnakes.push({
+      x: cx, y: cy,
+      path: [{ x: cx, y: cy, d: 0 }], pathLen: 0,
+      heading: Math.random() * Math.PI * 2,
+      bodyFaces: [], speed: BASE_SPEED.normal * (0.85 + Math.random() * 0.2),
+      score: 0, color: AI_COLORS[k], name: AI_NAMES[k],
+      nodes: [{ x: cx, y: cy, face: 1 + Math.floor(Math.random()*FACE_COUNT) }],
+      wander: Math.random() * Math.PI * 2
+    });
+  }
+}
+function rebuildAINodes(ai){
+  const p = ai.path;
+  ai.nodes = p.length ? [{ x: p[p.length-1].x, y: p[p.length-1].y,
+    face: 1 + Math.floor(Math.random()*FACE_COUNT) }] : [];
+  for(let n = 1; n <= ai.bodyFaces.length && n < 200; n++){
+    const wantD = ai.pathLen - n * BODY_GAP;
+    if(wantD < p[0].d) break;
+    let j = p.length - 1;
+    while(j > 0 && p[j].d > wantD) j--;
+    const p1 = p[j], p2 = p[j+1] || p1;
+    const seg = p2.d - p1.d;
+    const k2 = seg > 0 ? Math.max(0, Math.min(1, (wantD - p1.d) / seg)) : 0;
+    ai.nodes.push({
+      x: p1.x + (p2.x-p1.x)*k2,
+      y: p1.y + (p2.y-p1.y)*k2,
+      face: ai.bodyFaces[n-1]
+    });
+  }
+}
+function updateAI(dt){
+  aiSnakes.forEach(function(ai){
+    // 1) 找最近食物
+    let best = null, bestD = Infinity;
+    foods.forEach(function(f){
+      const d = Math.hypot(f.x - ai.x, f.y - ai.y);
+      if(d < bestD){ bestD = d; best = f; }
+    });
+    let want = ai.heading;
+    if(best){
+      want = Math.atan2(best.y - ai.y, best.x - ai.x);
+    }
+    // 2) 靠近围墙就往中心转
+    const margin = 260;
+    if(ai.x < margin || ai.x > WORLD - margin || ai.y < margin || ai.y > WORLD - margin){
+      want = Math.atan2(WORLD/2 - ai.y, WORLD/2 - ai.x);
+    }
+    // 3) 偶尔 wander，避免几条蛇轨迹重合
+    ai.wander += dt * 0.7;
+    want += Math.sin(ai.wander) * 0.25;
+    // 平滑转向
+    let diff = want - ai.heading;
+    while(diff > Math.PI) diff -= Math.PI*2;
+    while(diff < -Math.PI) diff += Math.PI*2;
+    const maxT = 2.2 * dt;
+    ai.heading += Math.max(-maxT, Math.min(maxT, diff));
+
+    const nx = ai.x + Math.cos(ai.heading) * ai.speed * dt;
+    const ny = ai.y + Math.sin(ai.heading) * ai.speed * dt;
+    // 撞墙就调头
+    if(nx < 30 || nx > WORLD-30 || ny < 30 || ny > WORLD-30){
+      ai.heading = Math.atan2(WORLD/2 - ai.y, WORLD/2 - ai.x) + (Math.random()-0.5);
+      return;
+    }
+    ai.x = nx; ai.y = ny;
+    ai.pathLen += Math.hypot(nx - ai.path[ai.path.length-1].x, ny - ai.path[ai.path.length-1].y);
+    const last = ai.path[ai.path.length-1];
+    if(Math.hypot(nx-last.x, ny-last.y) >= NODE_GAP){
+      ai.path.push({x:nx, y:ny, d:ai.pathLen});
+    }else{
+      last.x=nx; last.y=ny; last.d=ai.pathLen;
+    }
+    const keep = ai.bodyFaces.length * BODY_GAP + 120;
+    while(ai.path.length > 2 && ai.pathLen - ai.path[0].d > keep) ai.path.shift();
+    rebuildAINodes(ai);
+
+    // 4) 吃食物（竞争）
+    for(let i = foods.length - 1; i >= 0; i--){
+      const f = foods[i];
+      if(Math.hypot(f.x - nx, f.y - ny) < HEAD_R + BODY_R + 4){
+        foods.splice(i,1);
+        ai.bodyFaces.push(f.face);
+        ai.score += 10;
+        break;
+      }
+    }
+  });
+}
+
 function spawnFood(reset){
   if(reset) foods = [];
   while(foods.length < FOOD_COUNT){
@@ -945,6 +1057,7 @@ function applyPowerup(){
 
 /* 连续运动核心：按 dt 转向 + 前进 + 路径采样 + 碰撞 */
 function update(dt){
+  updateAI(dt);
   // ---- 转向 ----
   if(mouseControl && mouseAngle !== null){
     targetAngle = mouseAngle;
@@ -994,14 +1107,7 @@ function update(dt){
 
   rebuildSnake();
 
-  // ---- 咬到自己（跳过头后几节） ----
-  if(!shielded){
-    for(let i = 6; i < snake.length; i++){
-      if(Math.hypot(snake[i].x - nx, snake[i].y - ny) < HEAD_R + BODY_R - 5){
-        return gameOver();
-      }
-    }
-  }
+  // 碰到自己的身体不会死亡（按用户需求移除自撞判定）
 
   // ---- 吃食物 ----
   for(let i = foods.length - 1; i >= 0; i--){
@@ -1009,6 +1115,7 @@ function update(dt){
     if(Math.hypot(f.x - nx, f.y - ny) < HEAD_R + BODY_R + 4){
       foods.splice(i, 1);
       score += 10; eaten++;
+      bodyFaces.push(f.face);        // 吃到的同学成为身体的一节
       collectFace(f.face);
       sfxEat();
       if(eaten % 5 === 0) speed = Math.min(MAX_SPEED, Math.round(speed * 1.07));
@@ -1050,6 +1157,13 @@ function gameOver(win){
   document.getElementById("overScore").textContent = score;
   document.getElementById("overLen").textContent = snake.length;
   document.getElementById("overBest").textContent = best;
+  const aiBox = document.getElementById("aiResult");
+  if(aiBox){
+    const sorted = aiSnakes.slice().sort(function(a,b){ return b.score-a.score; });
+    aiBox.innerHTML = sorted.map(function(a){
+      return '<span class="ai-chip">' + esc(a.name) + '<b style="color:'+a.color+'">'+a.score+'</b></span>';
+    }).join("");
+  }
   saveTodayBest(score);
   const todayBest = loadTodayBest();
   document.getElementById("overToday").textContent = todayBest;
@@ -1186,6 +1300,35 @@ function render(t){
       ctx.fillText(powerup.type.icon, px, py + 1);
     }
   }
+
+  // AI 对手蛇（半透明 + 彩色描边，明显区分敌我）
+  aiSnakes.forEach(function(ai){
+    if(ai.nodes.length > 1){
+      ctx.beginPath();
+      ctx.moveTo(sx(ai.nodes[0].x), sy(ai.nodes[0].y));
+      for(let i=1;i<ai.nodes.length;i++) ctx.lineTo(sx(ai.nodes[i].x), sy(ai.nodes[i].y));
+      ctx.lineWidth = BODY_R*1.5; ctx.lineCap="round"; ctx.lineJoin="round";
+      ctx.strokeStyle = ai.color + "33"; ctx.stroke();
+    }
+    for(let i=ai.nodes.length-1;i>=1;i--){
+      const b=ai.nodes[i];
+      const cx=sx(b.x), cy=sy(b.y);
+      if(cx<-40||cx>W+40||cy<-40||cy>H+40) continue;
+      ctx.globalAlpha=.72;
+      drawAvatar(cx,cy,BODY_R*.92,b.face,{stroke:ai.color,lw:1.5});
+      ctx.globalAlpha=1;
+    }
+    // AI 头
+    const hx=sx(ai.x), hy=sy(ai.y);
+    if(hx>-40&&hx<W+40&&hy>-40&&hy<H+40){
+      ctx.globalAlpha=.85;
+      drawAvatar(hx,hy,HEAD_R,ai.nodes[0]?ai.nodes[0].face:1,{stroke:ai.color,lw:2.6});
+      ctx.globalAlpha=1;
+      ctx.fillStyle=ai.color; ctx.font="10px system-ui,sans-serif";
+      ctx.textAlign="center"; ctx.textBaseline="bottom";
+      ctx.fillText(ai.name, hx, hy-HEAD_R-6);
+    }
+  });
 
   // 用路径画连续的身体色带（比等距头像更有「一条蛇」的感觉）
   if(path.length > 1){
@@ -1383,20 +1526,41 @@ document.addEventListener("keyup", function(e){
   refreshTurnHold();
 });
 
-document.querySelectorAll(".pad-btn").forEach(function(btn){
-  const map = { up:[0,-1], down:[0,1], left:[-1,0], right:[1,0] };
-  btn.addEventListener("pointerdown", function(e){
+/* 圆形摇杆：拖动方向即转向目标，松手保持朝向 */
+(function(){
+  const joy = document.getElementById("joystick");
+  const knob = document.getElementById("jsKnob");
+  if(!joy || !knob) return;
+  let active = false;
+  function apply(e){
+    if(!active) return;
+    const r = joy.getBoundingClientRect();
+    let dx = e.clientX - (r.left + r.width / 2);
+    let dy = e.clientY - (r.top + r.height / 2);
+    const dist = Math.hypot(dx, dy);
+    const max = r.width / 2 - 30;
+    if(dist > max){ dx = dx / dist * max; dy = dy / dist * max; }
+    knob.style.transform = "translate(calc(-50% + " + dx + "px), calc(-50% + " + dy + "px))";
+    // 摇杆偏移超过死区就设定朝向（连续转圈也能做到）
+    if(Math.hypot(dx, dy) > 12 && state === "playing" && !mouseControl){
+      targetAngle = Math.atan2(dy, dx);
+      turnHold = 0;
+    }
+  }
+  joy.addEventListener("pointerdown", function(e){
     e.preventDefault();
-    const m = map[btn.dataset.dir];
-    if(!m || mouseControl || state !== "playing") return;
-    if(m[0] === 0){ setTurn(m[0], m[1]); }   // 上下：设方向
-    else{ setTurnHold(m[0]); }              // 左右：持续转，能画圆
+    active = true;
+    try{ joy.setPointerCapture(e.pointerId); }catch(err){}
+    apply(e);
   }, { passive: false });
-  function stop(){ if(map[btn.dataset.dir][0] !== 0) setTurnHold(0); }
-  btn.addEventListener("pointerup", stop);
-  btn.addEventListener("pointercancel", stop);
-  btn.addEventListener("pointerleave", stop);
-});
+  joy.addEventListener("pointermove", apply, { passive: true });
+  function end(){
+    active = false;
+    knob.style.transform = "translate(-50%,-50%)";
+  }
+  joy.addEventListener("pointerup", end);
+  joy.addEventListener("pointercancel", end);
+})();
 
 /* 棋盘滑动手势：与虚拟方向键共存，阈值避免误触 */
 let swipeStart = null;
@@ -1853,7 +2017,7 @@ window.addEventListener("orientationchange", function(){
 (function(){
   const h = document.getElementById("hint");
   if(window.matchMedia("(hover:none)").matches || window.innerWidth <= 820){
-    h.textContent = "◀ ▶ 持续转弯 · ▲ ▼ 定方向 · 点 ⏸ 暂停";
+    h.textContent = "拖动摇杆控制方向 · 点 ⏸ 暂停";
   }
 })();
 /* 切到后台自动暂停，避免回来时蛇已经撞死 */
