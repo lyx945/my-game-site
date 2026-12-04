@@ -75,6 +75,7 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
   display:flex;align-items:center;justify-content:center;transition:.15s;padding:0;}
 .icon-btn:hover{background:rgba(255,255,255,.12);border-color:var(--gold-dim);}
 .icon-btn:active{transform:scale(.94);}
+.icon-btn.on{background:var(--gold);color:#1a1206;border-color:var(--gold);font-weight:900;}
 
 /* ===== 棋盘 ===== */
 #boardWrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative;}
@@ -92,7 +93,7 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
 .pad-btn:active{transform:scale(.94);background:rgba(255,200,87,.25);border-color:var(--gold);}
 #hint{flex:none;text-align:center;font-size:11px;color:var(--muted);padding-bottom:2px;}
 /* 桌面端有键盘，隐藏虚拟键位腾出棋盘空间 */
-@media (hover:hover) and (pointer:fine) and (min-width:820px){
+@media (min-width:700px){
   #pad{display:none;}
 }
 
@@ -281,6 +282,7 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
       <div class="stat len-stat"><b id="uiLen">3</b><small>长度</small></div>
     </div>
     <div class="hud-btns">
+      <button class="icon-btn" id="btnMouse" title="鼠标控制：关" aria-label="鼠标控制" style="font-size:13px">🖱️</button>
       <button class="icon-btn" id="btnMusic" title="音乐" aria-label="音乐">🎵</button>
       <button class="icon-btn" id="btnSet" title="设置" aria-label="设置">⚙️</button>
       <button class="icon-btn" id="btnPause" title="暂停" aria-label="暂停">⏸</button>
@@ -298,7 +300,7 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
       <button class="pad-btn" data-dir="right" aria-label="右">▶</button>
     </div>
   </div>
-  <div id="hint">方向键 / WASD / 棋盘滑动 · 空格暂停</div>
+  <div id="hint">←→ 持续转向 · ↑↓ 设定方向 · 🖱️ 可开鼠标控制 · 空格暂停</div>
 </div>
 
 <!-- 开始页 -->
@@ -311,10 +313,10 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
       <button type="button" data-mode="timed">⏱️ 限时 60 秒</button>
     </div>
     <ul class="rule-list">
-      <li>方向键 / WASD 控制方向</li>
+      <li>← → 持续转弯，松开直走；↑ ↓ 直接调头</li>
+      <li>电脑可点 🖱️ 开启鼠标跟随，速率不变</li>
+      <li>大地图带围墙，蛇始终在屏幕中央</li>
       <li>吃到同学头像，队伍就多一位</li>
-      <li>撞墙或咬到自己就结束</li>
-      <li>每吃 5 个，速度提升一档</li>
     </ul>
     <div class="big-score"><b id="startBest">0</b><small>历史最高分</small></div>
     <div class="today-line">今日最高 <b id="startToday">0</b></div>
@@ -450,12 +452,21 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
 <script>
 "use strict";
 /* ================== 常量 ================== */
-const COLS = 20, ROWS = 20;
-const HERO_FACE = 1;                 // 蛇头固定为 1 号同学
+/* 自由转向引擎：世界坐标 + 路径采样 + 摄像机跟随 */
+const WORLD = 3200;                  // 正方形大地图边长（约 6 屏）
+const GRID = 40;                     // 世界网格间距
+const HEAD_R = 15;                   // 蛇头碰撞半径
+const BODY_R = 13;                   // 身体节点绘制半径
+const NODE_GAP = 15;                 // 路径采样间距（越小越圆滑）
+const BODY_GAP = 24;                 // 相邻头像节点间距
+const BASE_SPEED = { slow: 115, normal: 155, fast: 210 };  // 世界像素/秒
+const MIN_SPEED = 90, MAX_SPEED = 330;
+const TURN_RATE = 3.1;               // 最大角速度 rad/s（不能瞬间掉头）
+const FOOD_COUNT = 9;                // 大地图上同时存在的食物数
+const POWERUP_SEC = 12;              // 道具在场秒数
+const HERO_FACE = 1;
 const FACE_COUNT = 25;
 const FACE_PATH = "assets/face/face-";
-const BASE_STEP = { slow: 205, normal: 165, fast: 125 };
-const MIN_STEP = 68;                 // 最快节拍
 const BEST_KEY = "snake_best";
 const TODAY_KEY = "snake_daily_best";
 const COLLECT_KEY = "snake_collected";
@@ -471,17 +482,22 @@ const SET_KEY  = "snake_settings";
 /* ================== 状态 ================== */
 const canvas = document.getElementById("board");
 const ctx = canvas.getContext("2d");
-let CELL = 24, BOARD = 480;
+let BOARD = 480, DPR = 1;
 
-let snake = [];           // [{x,y,face}]
-let dir = { x: 1, y: 0 };
-let inputQ = [];
-let food = { x: 0, y: 0, face: 1 };
+let snake = [];           // [{x,y,face}] —— 沿路径等距采样的身体节点
+let path = [];            // [{x,y,d}] —— 蛇头走过的世界坐标轨迹，d 为累计里程
+let pathLen = 0;
+let heading = 0;          // 当前朝向 rad
+let targetAngle = 0;      // 目标朝向 rad
+let turnHold = 0;         // 键盘/摇杆持续转向：-1/0/1
+let mouseControl = false; // 鼠标控制开关
+let mouseAngle = null;    // 鼠标指向的角度
+let foods = [];           // [{x,y,face}]
+let speed = BASE_SPEED.normal;
+let cam = { x: WORLD/2, y: WORLD/2 };
+let lastFrame = 0;
 let score = 0, eaten = 0, best = 0;
 let state = "idle";       // idle | playing | paused | softpaused | over
-let stepMs = BASE_STEP.normal;
-let lastStep = 0;
-let foodPulse = 0;
 let newRecord = false;
 
 let settings = { sound: true, diff: "normal", grid: true };
@@ -490,7 +506,7 @@ let settings = { sound: true, diff: "normal", grid: true };
 let mode = "classic";              // classic | timed
 let timeLeft = 60, timedTimer = null;
 let powerup = null;                // {x,y,type}
-let powerupLife = 0;               // 剩余步数
+let powerupLife = 0;               // 道具剩余秒数
 let wallPass = 0;                  // 穿墙次数
 let shieldUntil = 0;               // 无敌截止时间戳(ms)
 let lbMode = "classic";            // 排行榜当前标签
@@ -556,19 +572,16 @@ function layout(){
   const narrow = window.innerWidth <= 520;
   const availW = narrow ? (window.innerWidth - 24) : (wrap.clientWidth - 4);
   const availH = narrow ? availW : (wrap.clientHeight - 4);
-  const side = Math.max(200, Math.min(availW, availH));
-  const cell = Math.max(10, Math.floor(side / COLS));
-  const real = cell * COLS;
-  CELL = cell; BOARD = real;
+  const side = Math.max(220, Math.min(availW, availH));
+  const real = Math.round(side / 2) * 2;
+  BOARD = real;
 
   canvas.style.width = real + "px";
   canvas.style.height = real + "px";
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = Math.round(real * dpr);
-  canvas.height = Math.round(real * dpr);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-  // 弹层在暂停/结算时也要跟着重绘
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(real * DPR);
+  canvas.height = Math.round(real * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   render(performance.now());
 }
 
@@ -650,7 +663,7 @@ function loadAll(){
     const s = JSON.parse(localStorage.getItem(SET_KEY) || "null");
     if(s && typeof s === "object"){
       if(typeof s.sound === "boolean") settings.sound = s.sound;
-      if(BASE_STEP[s.diff]) settings.diff = s.diff;
+      if(BASE_SPEED[s.diff]) settings.diff = s.diff;
       if(typeof s.grid === "boolean") settings.grid = s.grid;
     }
   }catch(e){}
@@ -678,20 +691,50 @@ function saveSettings(){
 }
 
 function resetGame(){
-  const cx = Math.floor(COLS / 2), cy = Math.floor(ROWS / 2);
-  snake = [
-    { x: cx,     y: cy, face: HERO_FACE },
-    { x: cx - 1, y: cy, face: 2 },
-    { x: cx - 2, y: cy, face: 3 }
-  ];
-  dir = { x: 1, y: 0 };
-  inputQ = [];
+  const cx = WORLD / 2, cy = WORLD / 2;
+  heading = -Math.PI / 2;            // 初始朝上
+  targetAngle = heading;
+  turnHold = 0;
+  mouseAngle = null;
+  path = []; pathLen = 0;
+  // 预先铺好一条向下的初始轨迹，蛇身由它采样
+  for(let i = 0; i <= 220; i += NODE_GAP){
+    path.push({ x: cx, y: cy - i, d: i });
+  }
+  pathLen = 220;
+  cam.x = cx; cam.y = cy;
+
   score = 0; eaten = 0; newRecord = false;
-  stepMs = BASE_STEP[settings.diff] || BASE_STEP.normal;
+  speed = BASE_SPEED[settings.diff] || BASE_SPEED.normal;
   powerup = null; powerupLife = 0; wallPass = 0; shieldUntil = 0;
   timeLeft = 60;
-  spawnFood();
+  rebuildSnake();
+  spawnFood(true);
   syncHUD();
+}
+
+/* 沿路径从蛇头往回按里程等距取点，生成身体节点 —— 这是平滑弯曲的关键 */
+function rebuildSnake(){
+  snake = [];
+  let need = BODY_GAP;
+  for(let i = path.length - 1; i >= 0 && snake.length < 400; i--){
+    const p = path[i];
+    if(p.d <= need) continue;
+    // 在相邻路径点之间插值，拿到精确的等距位置
+    const prev = path[i - 1] || p;
+    const seg = p.d - prev.d;
+    const back = p.d - need;
+    const k = seg > 0 ? (back - prev.d) / seg : 0;
+    const x = prev.x + (p.x - prev.x) * k;
+    const y = prev.y + (p.y - prev.y) * k;
+    snake.push({ x: x, y: y, face: snake.length === 0 ? HERO_FACE : ((snake.length - 1) % FACE_COUNT) + 1 });
+    need += BODY_GAP;
+  }
+}
+
+/* 蛇头当前世界坐标 */
+function headPos(){
+  return path.length ? path[path.length - 1] : { x: WORLD/2, y: WORLD/2 };
 }
 
 function syncHUD(){
@@ -701,26 +744,49 @@ function syncHUD(){
   document.getElementById("uiLen").textContent = snake.length;
 }
 
-function spawnFood(){
-  const occupied = new Set();
-  snake.forEach(function(s){ occupied.add(s.x + "," + s.y); });
-  const free = [];
-  for(let y = 0; y < ROWS; y++){
-    for(let x = 0; x < COLS; x++){
-      if(!occupied.has(x + "," + y)) free.push({ x: x, y: y });
+function randWorldPoint(margin){
+  margin = margin || 90;
+  return {
+    x: margin + Math.random() * (WORLD - margin * 2),
+    y: margin + Math.random() * (WORLD - margin * 2)
+  };
+}
+function spawnFood(reset){
+  if(reset) foods = [];
+  while(foods.length < FOOD_COUNT){
+    const p = randWorldPoint(80);
+    // 别刷在蛇身上
+    let tooClose = false;
+    for(let i = 0; i < snake.length; i += 3){
+      if(Math.hypot(snake[i].x - p.x, snake[i].y - p.y) < 60){ tooClose = true; break; }
     }
+    if(tooClose) continue;
+    foods.push({ x: p.x, y: p.y, face: 1 + Math.floor(Math.random() * FACE_COUNT) });
   }
-  if(!free.length){ return; }   // 棋盘满了，理论上已通关
-  const cell = free[Math.floor(Math.random() * free.length)];
-  food = { x: cell.x, y: cell.y, face: 1 + Math.floor(Math.random() * FACE_COUNT) };
 }
 
-function queueDir(dx, dy){
+/* 键盘/摇杆：按住持续朝该方向旋转；松开保持当前朝向直走 */
+function setTurn(dx, dy){
   if(state !== "playing") return;
-  const last = inputQ.length ? inputQ[inputQ.length - 1] : dir;
-  if(dx === -last.x && dy === -last.y) return;   // 禁止 180° 掉头
-  if(dx === last.x && dy === last.y) return;     // 同方向忽略
-  if(inputQ.length < 2) inputQ.push({ x: dx, y: dy });
+  if(mouseControl) return;          // 鼠标模式优先
+  const want = Math.atan2(dy, dx);
+  let diff = want - targetAngle;
+  while(diff > Math.PI) diff -= Math.PI * 2;
+  while(diff < -Math.PI) diff += Math.PI * 2;
+  // 点按：直接把目标方向转过去；持续按住由 update 里 turnHold 接管
+  targetAngle = want;
+  turnHold = 0;
+  sfxTurn();
+}
+function setTurnHold(v){
+  if(state !== "playing" || mouseControl) return;
+  turnHold = v;
+}
+function aimBySwipe(dx, dy){
+  if(state !== "playing" || mouseControl) return;
+  targetAngle = Math.atan2(dy, dx);
+  turnHold = 0;
+  sfxTurn();
 }
 
 /* ===== 道具系统 ===== */
@@ -731,35 +797,24 @@ const POWERUPS = [
   { id: "clear",  icon: "💣", name: "爆分", color: "#ff8a65" },
   { id: "shield", icon: "🛡️", name: "无敌", color: "#ba68c8" }
 ];
-const POWERUP_LIFE = 70;   // 道具在场步数
-
+/* ===== 道具系统（世界坐标） ===== */
 function spawnPowerup(){
   if(powerup) return;
-  const occupied = new Set();
-  snake.forEach(function(s){ occupied.add(s.x + "," + s.y); });
-  if(food) occupied.add(food.x + "," + food.y);
-  const free = [];
-  for(let y = 0; y < ROWS; y++){
-    for(let x = 0; x < COLS; x++){
-      if(!occupied.has(x + "," + y)) free.push({ x: x, y: y });
-    }
-  }
-  if(!free.length) return;
-  const cell = free[Math.floor(Math.random() * free.length)];
+  const p = randWorldPoint(120);
   powerup = {
-    x: cell.x, y: cell.y,
+    x: p.x, y: p.y,
     type: POWERUPS[Math.floor(Math.random() * POWERUPS.length)]
   };
-  powerupLife = POWERUP_LIFE;
+  powerupLife = POWERUP_SEC;
 }
 function applyPowerup(){
   if(!powerup) return;
   const id = powerup.type.id;
   if(id === "speed"){
-    stepMs = Math.max(MIN_STEP, Math.round(stepMs * 0.75));
+    speed = Math.min(MAX_SPEED, Math.round(speed * 1.25));
     toast("⚡ 加速！");
   }else if(id === "slow"){
-    stepMs = Math.min(260, Math.round(stepMs * 1.35));
+    speed = Math.max(MIN_SPEED, Math.round(speed * 0.75));
     toast("🐢 减速 · 从容一点");
   }else if(id === "wall"){
     wallPass = 2; toast("🌀 穿墙 ×2");
@@ -773,72 +828,94 @@ function applyPowerup(){
   syncHUD();
 }
 
-function step(){
-  if(inputQ.length) dir = inputQ.shift();
+/* 连续运动核心：按 dt 转向 + 前进 + 路径采样 + 碰撞 */
+function update(dt){
+  // ---- 转向 ----
+  if(mouseControl && mouseAngle !== null){
+    targetAngle = mouseAngle;
+  }else if(turnHold !== 0){
+    // 按住方向键/摇杆：目标角持续旋转，可画圆
+    targetAngle += turnHold * TURN_RATE * dt;
+  }
+  let diff = targetAngle - heading;
+  while(diff > Math.PI) diff -= Math.PI * 2;
+  while(diff < -Math.PI) diff += Math.PI * 2;
+  const maxTurn = TURN_RATE * dt;
+  heading += Math.max(-maxTurn, Math.min(maxTurn, diff));
+  if(heading > Math.PI) heading -= Math.PI * 2;
+  if(heading < -Math.PI) heading += Math.PI * 2;
 
-  const head = snake[0];
-  let nx = head.x + dir.x, ny = head.y + dir.y;
+  // ---- 前进 ----
+  const h = headPos();
+  let nx = h.x + Math.cos(heading) * speed * dt;
+  let ny = h.y + Math.sin(heading) * speed * dt;
   const shielded = performance.now() < shieldUntil;
 
-  // 撞墙：穿墙次数或未满 3 秒的无敌都可以穿过去
-  if(nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS){
+  // 围墙：只有穿墙/无敌才能穿过去（穿到对侧）
+  if(nx < HEAD_R || nx > WORLD - HEAD_R || ny < HEAD_R || ny > WORLD - HEAD_R){
     if(wallPass > 0 || shielded){
       if(wallPass > 0) wallPass--;
-      nx = (nx + COLS) % COLS;
-      ny = (ny + ROWS) % ROWS;
+      nx = Math.max(HEAD_R, Math.min(WORLD - HEAD_R, nx));
+      ny = Math.max(HEAD_R, Math.min(WORLD - HEAD_R, ny));
+      // 撞墙后弹一下方向，避免贴墙抖动
+      targetAngle = heading + Math.PI * 0.45;
     }else{
       return gameOver();
     }
   }
 
-  const willEat = (nx === food.x && ny === food.y);
-  const willGetPower = !!(powerup && nx === powerup.x && ny === powerup.y);
+  // ---- 路径推进（固定间距采样，保证身体平滑） ----
+  const stepDist = Math.hypot(nx - h.x, ny - h.y);
+  pathLen += stepDist;
+  const last = path[path.length - 1];
+  if(!last || Math.hypot(nx - last.x, ny - last.y) >= NODE_GAP){
+    path.push({ x: nx, y: ny, d: pathLen });
+  }else{
+    last.x = nx; last.y = ny; last.d = pathLen;
+  }
+  // 丢弃过旧路径，只保留够长的尾巴
+  const keepLen = Math.max(400, snake.length * BODY_GAP + 120);
+  while(path.length > 2 && pathLen - path[0].d > keepLen) path.shift();
 
-  // 撞自己：吃到东西时尾巴不动，需要连尾巴一起判定；无敌时忽略
+  rebuildSnake();
+
+  // ---- 咬到自己（跳过头后几节） ----
   if(!shielded){
-    const checkLen = (willEat || willGetPower) ? snake.length : snake.length - 1;
-    for(let i = 0; i < checkLen; i++){
-      if(snake[i].x === nx && snake[i].y === ny) return gameOver();
+    for(let i = 6; i < snake.length; i++){
+      if(Math.hypot(snake[i].x - nx, snake[i].y - ny) < HEAD_R + BODY_R - 5){
+        return gameOver();
+      }
     }
   }
 
-  const tail = snake[snake.length - 1];
-  const tailPos = { x: tail.x, y: tail.y };
-
-  // 整体前移
-  for(let i = snake.length - 1; i > 0; i--){
-    snake[i].x = snake[i - 1].x;
-    snake[i].y = snake[i - 1].y;
-  }
-  snake[0].x = nx; snake[0].y = ny;
-
-  if(willEat){
-    // 队尾长出一位新同学
-    snake.push({ x: tailPos.x, y: tailPos.y, face: food.face });
-    score += 10; eaten++;
-    collectFace(food.face);
-    sfxEat();
-
-    // 每 5 个提速
-    if(eaten % 5 === 0){
-      stepMs = Math.max(MIN_STEP, Math.round(stepMs * 0.93));
-    }
-    spawnFood();
-    // 有概率刷一个道具，让棋盘不只是「吃头像」
-    if(!powerup && Math.random() < 0.28) spawnPowerup();
-    syncHUD();
-
-    // 棋盘填满 → 通关
-    if(snake.length >= COLS * ROWS){
-      return gameOver(true);
+  // ---- 吃食物 ----
+  for(let i = foods.length - 1; i >= 0; i--){
+    const f = foods[i];
+    if(Math.hypot(f.x - nx, f.y - ny) < HEAD_R + BODY_R + 4){
+      foods.splice(i, 1);
+      score += 10; eaten++;
+      collectFace(f.face);
+      sfxEat();
+      if(eaten % 5 === 0) speed = Math.min(MAX_SPEED, Math.round(speed * 1.07));
+      if(!powerup && Math.random() < 0.28) spawnPowerup();
+      syncHUD();
     }
   }
+  spawnFood(false);
 
-  if(willGetPower) applyPowerup();
+  // ---- 道具 ----
+  if(powerup && Math.hypot(powerup.x - nx, powerup.y - ny) < HEAD_R + BODY_R + 6){
+    applyPowerup();
+  }
   if(powerup){
-    powerupLife--;
-    if(powerupLife <= 0){ powerup = null; }
+    powerupLife -= dt;
+    if(powerupLife <= 0) powerup = null;
   }
+
+  // ---- 摄像机平滑跟随，蛇头始终在屏幕中心 ----
+  const ease = Math.min(1, dt * 7);
+  cam.x += (nx - cam.x) * ease;
+  cam.y += (ny - cam.y) * ease;
 }
 
 function gameOver(win){
@@ -915,84 +992,112 @@ function drawAvatar(cx, cy, radius, faceIdx, opts){
 function render(t){
   const W = BOARD, H = BOARD;
   ctx.clearRect(0, 0, W, H);
-
-  // 棋盘底
   ctx.fillStyle = "#0f1b21";
   roundRect(0, 0, W, H, 16); ctx.fill();
 
-  // 网格
+  // 摄像机：世界中心 → 屏幕中心
+  const ox = W / 2 - cam.x;
+  const oy = H / 2 - cam.y;
+  const sx = function(x){ return x + ox; };
+  const sy = function(y){ return y + oy; };
+
+  // 裁剪到圆角画布内
+  ctx.save();
+  roundRect(0, 0, W, H, 16); ctx.clip();
+
+  // 世界网格（只画可见范围）
   if(settings.grid){
     ctx.strokeStyle = "rgba(255,255,255,.045)";
     ctx.lineWidth = 1;
     ctx.beginPath();
-    for(let i = 1; i < COLS; i++){
-      const p = Math.round(i * CELL) + .5;
+    const gx0 = Math.max(0, Math.floor((cam.x - W/2) / GRID) * GRID);
+    const gx1 = Math.min(WORLD, cam.x + W/2);
+    const gy0 = Math.max(0, Math.floor((cam.y - H/2) / GRID) * GRID);
+    const gy1 = Math.min(WORLD, cam.y + H/2);
+    for(let x = gx0; x <= gx1; x += GRID){
+      const p = Math.round(sx(x)) + .5;
       ctx.moveTo(p, 0); ctx.lineTo(p, H);
+    }
+    for(let y = gy0; y <= gy1; y += GRID){
+      const p = Math.round(sy(y)) + .5;
       ctx.moveTo(0, p); ctx.lineTo(W, p);
     }
     ctx.stroke();
   }
 
-  // 食物：脉冲光环 + 头像
-  if(food){
-    const fx = food.x * CELL + CELL / 2;
-    const fy = food.y * CELL + CELL / 2;
-    const pulse = 1 + Math.sin(t / 320) * 0.09;
-    const r = CELL * 0.4 * pulse;
+  // 围墙（大地图边界）
+  ctx.strokeStyle = "rgba(255,122,69,.85)";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(sx(0), sy(0), WORLD, WORLD);
+  // 墙外斜纹提示
+  ctx.fillStyle = "rgba(255,122,69,.07)";
+  const wl = sx(0), wt = sy(0), wr = sx(WORLD), wb = sy(WORLD);
+  if(wl > 0) ctx.fillRect(0, 0, Math.max(0, wl), H);
+  if(wr < W) ctx.fillRect(Math.max(0, wr), 0, W - Math.max(0, wr), H);
+  if(wt > 0) ctx.fillRect(0, 0, W, Math.max(0, wt));
+  if(wb < H) ctx.fillRect(0, Math.max(0, wb), W, H - Math.max(0, wb));
 
+  // 食物：脉冲光环 + 头像
+  foods.forEach(function(f){
+    const fx = sx(f.x), fy = sy(f.y);
+    if(fx < -60 || fx > W + 60 || fy < -60 || fy > H + 60) return;
+    const pulse = 1 + Math.sin(t / 320 + fx) * 0.09;
+    const r = 16 * pulse;
     const g = ctx.createRadialGradient(fx, fy, r * 0.6, fx, fy, r * 2.1);
     g.addColorStop(0, "rgba(255,200,87,.42)");
     g.addColorStop(1, "rgba(255,200,87,0)");
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(fx, fy, r * 2.1, 0, Math.PI * 2); ctx.fill();
+    drawAvatar(fx, fy, r, f.face, { stroke: "#ffc857", lw: 2 });
+  });
 
-    drawAvatar(fx, fy, r, food.face, { stroke: "#ffc857", lw: 2.2 });
-  }
-
-  // 道具：发光圆底 + emoji，与头像食物明显区分
+  // 道具
   if(powerup){
-    const px = powerup.x * CELL + CELL / 2;
-    const py = powerup.y * CELL + CELL / 2;
-    const pc = powerup.type.color;
-    const pulse = 1 + Math.sin(t / 190) * 0.1;
-    const r = CELL * 0.42 * pulse;
-
-    const pg = ctx.createRadialGradient(px, py, r * 0.5, px, py, r * 2);
-    pg.addColorStop(0, pc + "88");
-    pg.addColorStop(1, pc + "00");
-    ctx.fillStyle = pg;
-    ctx.beginPath(); ctx.arc(px, py, r * 2, 0, Math.PI * 2); ctx.fill();
-
-    ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(10,18,22,.9)"; ctx.fill();
-    ctx.lineWidth = 2.2; ctx.strokeStyle = pc; ctx.stroke();
-
-    ctx.font = Math.round(CELL * 0.46) + "px system-ui,sans-serif";
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText(powerup.type.icon, px, py + 1);
+    const px = sx(powerup.x), py = sy(powerup.y);
+    if(px > -60 && px < W + 60 && py > -60 && py < H + 60){
+      const pc = powerup.type.color;
+      const pulse = 1 + Math.sin(t / 190) * 0.1;
+      const r = 17 * pulse;
+      const pg = ctx.createRadialGradient(px, py, r * 0.5, px, py, r * 2);
+      pg.addColorStop(0, pc + "88");
+      pg.addColorStop(1, pc + "00");
+      ctx.fillStyle = pg;
+      ctx.beginPath(); ctx.arc(px, py, r * 2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(10,18,22,.9)"; ctx.fill();
+      ctx.lineWidth = 2.2; ctx.strokeStyle = pc; ctx.stroke();
+      ctx.font = "17px system-ui,sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(powerup.type.icon, px, py + 1);
+    }
   }
 
-  // 蛇身（从尾到头，保证头在最上层）
+  // 用路径画连续的身体色带（比等距头像更有「一条蛇」的感觉）
+  if(path.length > 1){
+    ctx.beginPath();
+    ctx.moveTo(sx(path[0].x), sy(path[0].y));
+    for(let i = 1; i < path.length; i++) ctx.lineTo(sx(path[i].x), sy(path[i].y));
+    ctx.lineWidth = BODY_R * 2 - 2;
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    ctx.strokeStyle = "rgba(255,200,87,.10)";
+    ctx.stroke();
+  }
+
+  // 身体节点（从尾到头）
   for(let i = snake.length - 1; i >= 1; i--){
-    const s = snake[i];
-    const cx = s.x * CELL + CELL / 2;
-    const cy = s.y * CELL + CELL / 2;
-    // 越靠近尾巴略小，形成收束感
-    const tRatio = i / Math.max(1, snake.length - 1);
-    const r = CELL * (0.41 - tRatio * 0.028);
-    drawAvatar(cx, cy, Math.max(CELL * 0.3, r), s.face, {
-      stroke: "rgba(255,255,255,.42)", lw: 1.4
-    });
+    const b = snake[i];
+    const cx = sx(b.x), cy = sy(b.y);
+    if(cx < -40 || cx > W + 40 || cy < -40 || cy > H + 40) continue;
+    const tr = i / Math.max(1, snake.length - 1);
+    const r = BODY_R * (1 - tr * 0.12);
+    drawAvatar(cx, cy, r, b.face, { stroke: "rgba(255,255,255,.42)", lw: 1.3 });
   }
 
-  // 蛇头：金色描边 + 朝向指示
+  // 蛇头
   if(snake.length){
-    const h = snake[0];
-    const cx = h.x * CELL + CELL / 2;
-    const cy = h.y * CELL + CELL / 2;
-    const hr = CELL * 0.445;
-
-    // 光晕
+    const h = headPos();
+    const cx = sx(h.x), cy = sy(h.y);
+    const hr = HEAD_R + 1;
     const hg = ctx.createRadialGradient(cx, cy, hr * 0.7, cx, cy, hr * 1.9);
     hg.addColorStop(0, "rgba(255,200,87,.34)");
     hg.addColorStop(1, "rgba(255,200,87,0)");
@@ -1000,39 +1105,54 @@ function render(t){
     ctx.beginPath(); ctx.arc(cx, cy, hr * 1.9, 0, Math.PI * 2); ctx.fill();
 
     const shielded = performance.now() < shieldUntil;
-    drawAvatar(cx, cy, hr, h.face, {
+    drawAvatar(cx, cy, hr, HERO_FACE, {
       stroke: shielded ? "#ba68c8" : "#ffc857",
       lw: shielded ? 3.4 : 2.6
     });
 
-    // 朝向小三角
-    const dx = dir.x, dy = dir.y;
-    const tipX = cx + dx * (hr + CELL * 0.18);
-    const tipY = cy + dy * (hr + CELL * 0.18);
-    const bx = cx + dx * hr * 0.86;
-    const by = cy + dy * hr * 0.86;
-    const px = -dy, py = dx;
-    const w = CELL * 0.16;
+    // 朝向三角（按 heading 旋转）
+    const dx = Math.cos(heading), dy = Math.sin(heading);
+    const tipX = cx + dx * (hr + 9), tipY = cy + dy * (hr + 9);
+    const bx = cx + dx * hr * 0.85, by = cy + dy * hr * 0.85;
+    const px = -dy, py = dx, w = 5;
     ctx.beginPath();
     ctx.moveTo(tipX, tipY);
     ctx.lineTo(bx + px * w, by + py * w);
     ctx.lineTo(bx - px * w, by - py * w);
     ctx.closePath();
-    ctx.fillStyle = "#ffc857";
-    ctx.fill();
+    ctx.fillStyle = "#ffc857"; ctx.fill();
+  }
+
+  ctx.restore();
+
+  // 小地图（右下角）：显示蛇头在整个大地图中的位置
+  const mm = 74, mx = W - mm - 12, my = H - mm - 12;
+  ctx.fillStyle = "rgba(10,18,22,.72)";
+  roundRect(mx, my, mm, mm, 8); ctx.fill();
+  ctx.strokeStyle = "rgba(255,200,87,.35)"; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = "rgba(255,200,87,.85)";
+  ctx.fillRect(mx + (cam.x / WORLD) * mm - 2, my + (cam.y / WORLD) * mm - 2, 4, 4);
+  // 视野框
+  ctx.strokeStyle = "rgba(255,255,255,.3)";
+  ctx.strokeRect(mx + ((cam.x - W/2) / WORLD) * mm, my + ((cam.y - H/2) / WORLD) * mm,
+    (W / WORLD) * mm, (H / WORLD) * mm);
+
+  // 鼠标模式指示
+  if(mouseControl && state === "playing"){
+    ctx.fillStyle = "rgba(255,200,87,.75)";
+    ctx.font = "11px system-ui,sans-serif";
+    ctx.textAlign = "left"; ctx.textBaseline = "top";
+    ctx.fillText("🖱 鼠标控制中", 12, 12);
   }
 }
 
 /* ================== 主循环 ================== */
 function loop(t){
   requestAnimationFrame(loop);
-  if(state === "playing"){
-    if(!lastStep) lastStep = t;
-    if(t - lastStep >= stepMs){
-      lastStep = t;
-      step();
-    }
-  }
+  if(!lastFrame) lastFrame = t;
+  const dt = Math.min(0.05, (t - lastFrame) / 1000);   // 限幅，切后台回来不会瞬移
+  lastFrame = t;
+  if(state === "playing") update(dt);
   render(t);
 }
 
@@ -1058,9 +1178,10 @@ function startGame(){
   closeAll();
   if(timedTimer){ clearInterval(timedTimer); timedTimer = null; }
   resetGame();
+  lastFrame = 0;
   best = readBest();
   state = "playing";
-  lastStep = 0;
+  lastFrame = 0;
 
   const ts = document.querySelector(".time-stat");
   const td = document.querySelector(".today-stat");
@@ -1075,7 +1196,7 @@ function startGame(){
       if(el) el.textContent = Math.max(0, timeLeft);
       if(timeLeft <= 0){ gameOver(); return; }
       if(timeLeft % 10 === 0){
-        stepMs = Math.max(MIN_STEP, stepMs - 10);
+        speed = Math.min(MAX_SPEED, speed + 12);
         toast("⏩ 剩余 " + timeLeft + " 秒 · 加速！");
         beep(760, .09, "square", .08);
       }
@@ -1092,7 +1213,7 @@ function openSoftPause(){
   if(state === "playing"){ state = "softpaused"; softPaused = true; }
 }
 function closeSoftPause(){
-  if(state === "softpaused" && softPaused){ state = "playing"; softPaused = false; lastStep = 0; }
+  if(state === "softpaused" && softPaused){ state = "playing"; softPaused = false; lastFrame = 0; }
 }
 function pauseGame(){
   if(state !== "playing") return;
@@ -1103,7 +1224,7 @@ function resumeGame(){
   if(state !== "paused") return;
   state = "playing";
   hide("ovPause");
-  lastStep = 0;
+  lastFrame = 0;
 }
 
 /* ================== 输入 ================== */
@@ -1112,6 +1233,18 @@ const KEYMAP = {
   w:[0,-1], s:[0,1], a:[-1,0], d:[1,0],
   W:[0,-1], S:[0,1], A:[-1,0], D:[1,0]
 };
+const heldKeys = {};
+function refreshTurnHold(){
+  // 同时按左右/上下会抵消
+  let v = 0;
+  if(heldKeys.ArrowLeft || heldKeys.a || heldKeys.A) v -= 1;
+  if(heldKeys.ArrowRight || heldKeys.d || heldKeys.D) v += 1;
+  if(v === 0){
+    if(heldKeys.ArrowUp || heldKeys.w || heldKeys.W) v = 0;   // 上下键：设方向不持续转
+    if(heldKeys.ArrowDown || heldKeys.s || heldKeys.S) v = 0;
+  }
+  turnHold = v;
+}
 document.addEventListener("keydown", function(e){
   if(e.key === " "){
     e.preventDefault();
@@ -1122,20 +1255,32 @@ document.addEventListener("keydown", function(e){
   const m = KEYMAP[e.key];
   if(!m) return;
   e.preventDefault();
-  if(state === "playing"){ queueDir(m[0], m[1]); sfxTurn(); }
+  heldKeys[e.key] = true;
+  if(state !== "playing") return;
+  if(mouseControl) return;
+  // 上下键直接设定朝向；左右键持续旋转
+  if(m[0] === 0) setTurn(m[0], m[1]);
+  else refreshTurnHold();
+});
+document.addEventListener("keyup", function(e){
+  if(!KEYMAP[e.key]) return;
+  delete heldKeys[e.key];
+  refreshTurnHold();
 });
 
 document.querySelectorAll(".pad-btn").forEach(function(btn){
   const map = { up:[0,-1], down:[0,1], left:[-1,0], right:[1,0] };
-  function fire(e){
+  btn.addEventListener("pointerdown", function(e){
     e.preventDefault();
     const m = map[btn.dataset.dir];
-    if(!m) return;
-    if(state === "idle" || state === "over") return;
-    queueDir(m[0], m[1]);
-    sfxTurn();
-  }
-  btn.addEventListener("pointerdown", fire, { passive: false });
+    if(!m || mouseControl || state !== "playing") return;
+    if(m[0] === 0){ setTurn(m[0], m[1]); }   // 上下：设方向
+    else{ setTurnHold(m[0]); }              // 左右：持续转，能画圆
+  }, { passive: false });
+  function stop(){ if(map[btn.dataset.dir][0] !== 0) setTurnHold(0); }
+  btn.addEventListener("pointerup", stop);
+  btn.addEventListener("pointercancel", stop);
+  btn.addEventListener("pointerleave", stop);
 });
 
 /* 棋盘滑动手势：与虚拟方向键共存，阈值避免误触 */
@@ -1151,13 +1296,30 @@ canvas.addEventListener("pointerup", function(e){
   swipeStart = null;
   const TH = 22;
   if(Math.max(Math.abs(dx), Math.abs(dy)) < TH) return;   // 点击棋盘不转向
-  if(Math.abs(dx) >= Math.abs(dy)) queueDir(dx > 0 ? 1 : -1, 0);
-  else queueDir(0, dy > 0 ? 1 : -1);
+  aimBySwipe(dx, dy);
   sfxTurn();
 }, { passive: true });
 canvas.addEventListener("pointercancel", function(){ swipeStart = null; }, { passive: true });
 
 /* ================== 按钮 ================== */
+/* 鼠标控制开关：开启后蛇头跟随鼠标轨迹，移动速率保持不变 */
+document.getElementById("btnMouse").onclick = function(){
+  mouseControl = !mouseControl;
+  this.classList.toggle("on", mouseControl);
+  this.title = mouseControl ? "鼠标控制：开（点击关闭）" : "鼠标控制：关（点击开启）";
+  turnHold = 0;
+  mouseAngle = null;
+  toast(mouseControl ? "🖱️ 鼠标控制已开启 · 移动鼠标引导蛇" : "🖱️ 鼠标控制已关闭");
+};
+canvas.addEventListener("mousemove", function(e){
+  if(!mouseControl || state !== "playing") return;
+  const r = canvas.getBoundingClientRect();
+  const dx = e.clientX - r.left - r.width / 2;
+  const dy = e.clientY - r.top - r.height / 2;
+  if(Math.hypot(dx, dy) > 6) mouseAngle = Math.atan2(dy, dx);
+});
+canvas.addEventListener("mouseleave", function(){ if(mouseControl) mouseAngle = null; });
+
 document.getElementById("btnStart").onclick = startGame;
 document.getElementById("btnAgain").onclick = startGame;
 document.getElementById("btnBackStart").onclick = function(){
@@ -1190,7 +1352,7 @@ document.getElementById("segDiff").addEventListener("click", function(e){
   if(!b) return;
   settings.diff = b.dataset.diff; saveSettings(); syncDiffUI();
   if(state === "playing"){
-    stepMs = BASE_STEP[settings.diff];
+    speed = BASE_SPEED[settings.diff];
     toast("难度已切换，本局立即生效");
   }
 });
@@ -1566,7 +1728,7 @@ window.addEventListener("orientationchange", function(){
 (function(){
   const h = document.getElementById("hint");
   if(window.matchMedia("(hover:none)").matches || window.innerWidth <= 820){
-    h.textContent = "点方向键或在棋盘滑动 · 点 ⏸ 暂停";
+    h.textContent = "◀ ▶ 持续转弯 · ▲ ▼ 定方向 · 点 ⏸ 暂停";
   }
 })();
 /* 切到后台自动暂停，避免回来时蛇已经撞死 */
