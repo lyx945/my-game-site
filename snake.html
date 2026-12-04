@@ -63,6 +63,7 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
   white-space:nowrap;}
   background:linear-gradient(135deg,#fff,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent;white-space:nowrap;}
 .hud-logo .lg-short{display:none;}
+.stat[hidden]{display:none;}
 .hud-stats{display:flex;gap:6px;margin-left:auto;flex:none;}
 .stat{display:flex;flex-direction:column;align-items:center;min-width:52px;padding:3px 8px;
   background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:9px;}
@@ -121,6 +122,48 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
 
 .rule-list{font-size:12.5px;line-height:2;color:#c8d6dc;margin:0 0 16px;padding-left:18px;}
 .rule-list li::marker{color:var(--gold);}
+/* 模式选择 */
+.mode-seg{display:flex;gap:6px;background:rgba(255,255,255,.05);padding:4px;border-radius:11px;margin:0 0 14px;}
+.mode-seg button{flex:1;border:0;background:transparent;color:var(--muted);font-size:12.5px;font-weight:800;
+  padding:9px 6px;border-radius:8px;cursor:pointer;transition:.15s;}
+.mode-seg button.on{background:var(--gold);color:#1a1206;}
+/* 开始页次级入口 */
+.sub-links{display:flex;gap:8px;margin-top:10px;}
+.sub-links button{flex:1;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.05);
+  color:var(--text);font-size:12px;font-weight:700;padding:9px 6px;cursor:pointer;transition:.15s;}
+.sub-links button:hover{border-color:var(--gold-dim);background:rgba(255,200,87,.09);}
+.sub-links b{color:var(--gold);font-size:11px;}
+/* 图鉴 */
+.book-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:9px;margin:14px 0 4px;}
+.book-cell{position:relative;aspect-ratio:1;border:1px solid var(--line);border-radius:10px;
+  background:rgba(255,255,255,.04);display:flex;align-items:center;justify-content:center;overflow:hidden;}
+.book-cell img{width:100%;height:100%;object-fit:cover;}
+.book-cell .book-unknown{font-size:22px;font-weight:800;color:rgba(255,255,255,.16);}
+.book-cell span{position:absolute;right:3px;bottom:2px;font-size:9px;font-weight:800;
+  color:#fff;text-shadow:0 1px 3px #000;}
+.book-cell.got{border-color:rgba(255,200,87,.55);box-shadow:0 0 0 1px rgba(255,200,87,.15) inset;}
+/* 排行榜 */
+.lb-tabs{display:flex;gap:6px;margin-bottom:10px;}
+.lb-tabs button{flex:1;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.04);
+  color:var(--muted);font-size:12px;font-weight:800;padding:7px;cursor:pointer;}
+.lb-tabs button.on{border-color:var(--gold);color:var(--gold);background:rgba(255,200,87,.12);}
+.lb-list{max-height:44vh;overflow-y:auto;display:flex;flex-direction:column;gap:5px;margin-bottom:12px;}
+.lb-row{display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:9px;
+  background:rgba(255,255,255,.04);border:1px solid var(--line);font-size:12px;}
+.lb-row.top{background:rgba(255,200,87,.12);border-color:rgba(255,200,87,.4);}
+.lb-row .rk{width:22px;font-weight:900;color:var(--gold);text-align:center;}
+.lb-row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.lb-row .sc{font-weight:900;color:var(--gold);font-variant-numeric:tabular-nums;}
+.lb-row .md{font-size:9px;color:var(--muted);}
+.lb-empty,.lb-err{text-align:center;color:var(--muted);font-size:12px;padding:22px 8px;}
+/* 结算页上传 */
+.lb-upload{display:flex;gap:6px;margin:10px 0 2px;}
+.lb-upload input{flex:1;min-width:0;border:1px solid var(--line);border-radius:9px;
+  background:rgba(255,255,255,.05);color:var(--text);padding:9px 10px;font-size:12px;outline:none;}
+.lb-upload input:focus{border-color:var(--gold-dim);}
+.lb-upload button{border:0;border-radius:9px;background:rgba(255,200,87,.18);color:var(--gold);
+  font-size:12px;font-weight:800;padding:0 12px;cursor:pointer;white-space:nowrap;}
+.lb-upload button:disabled{opacity:.45;cursor:default;}
 
 /* 设置行 */
 .set-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;
@@ -146,6 +189,23 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
 .bgm-master b{font-size:13.5px;}
 .bgm-master .tiny{font-size:10.5px;color:var(--muted);margin-top:2px;}
 .bgm-list{display:flex;flex-direction:column;gap:6px;}
+  .bgm-sec-title{font-size:11.5px;font-weight:800;color:var(--gold);letter-spacing:.04em;
+    margin:12px 0 6px;padding-bottom:4px;border-bottom:1px solid var(--line);}
+  .bgm-sec-title:first-of-type{margin-top:2px;}
+  #classBgmList .bgm-item{padding:7px 10px;font-size:12px;}
+  /* 播放进度条 */
+  .bgm-progress{display:flex;align-items:center;gap:7px;margin:12px 2px 0;height:16px;}
+  .bgm-progress[hidden]{display:none;}
+  .bgm-progress .bp-time{min-width:32px;text-align:center;font:10px/1 monospace;
+    color:var(--muted);font-variant-numeric:tabular-nums;}
+  #bpRange{flex:1;min-width:0;height:4px;margin:0;padding:0;border-radius:4px;outline:none;cursor:pointer;
+    -webkit-appearance:none;appearance:none;
+    background:linear-gradient(to right,var(--gold) 0,var(--gold) var(--bp,0%),
+      rgba(255,255,255,.16) var(--bp,0%),rgba(255,255,255,.16) 100%);}
+  #bpRange:disabled{opacity:.45;cursor:default;}
+  #bpRange::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;
+    background:var(--gold);border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.3);}
+  #bpRange::-moz-range-thumb{width:10px;height:10px;border-radius:50%;background:var(--gold);border:2px solid #fff;}
 .bgm-item{display:flex;align-items:center;gap:9px;width:100%;text-align:left;cursor:pointer;
   border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.04);
   padding:9px 11px;color:var(--text);font-size:12.5px;transition:.15s;}
@@ -216,7 +276,8 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
     <div class="hud-stats">
       <div class="stat"><b id="uiScore">0</b><small>得分</small></div>
       <div class="stat"><b id="uiBest">0</b><small>最高</small></div>
-      <div class="stat"><b id="uiToday">0</b><small>今日</small></div>
+      <div class="stat today-stat"><b id="uiToday">0</b><small>今日</small></div>
+      <div class="stat time-stat" hidden><b id="uiTime">60</b><small>剩余</small></div>
       <div class="stat len-stat"><b id="uiLen">3</b><small>长度</small></div>
     </div>
     <div class="hud-btns">
@@ -245,6 +306,10 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
   <div class="modal">
     <h2>🐍 超级贪吃蛇</h2>
     <div class="sub">12 班头像版 · 每一节蛇身都是一位同学</div>
+    <div class="mode-seg" id="modeSeg">
+      <button type="button" data-mode="classic" class="on">♾️ 经典模式</button>
+      <button type="button" data-mode="timed">⏱️ 限时 60 秒</button>
+    </div>
     <ul class="rule-list">
       <li>方向键 / WASD 控制方向</li>
       <li>吃到同学头像，队伍就多一位</li>
@@ -254,6 +319,10 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
     <div class="big-score"><b id="startBest">0</b><small>历史最高分</small></div>
     <div class="today-line">今日最高 <b id="startToday">0</b></div>
     <button class="btn btn-primary" id="btnStart">开始游戏</button>
+    <div class="sub-links">
+      <button type="button" id="btnBook">📖 同学图鉴 <b id="bookMini">0/25</b></button>
+      <button type="button" id="btnLB">🏆 排行榜</button>
+    </div>
     <div class="brand-line">LYX <b>STUDIO</b></div>
   </div>
 </div>
@@ -269,8 +338,13 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
       <div><b id="overBest">0</b><small>最高分</small></div>
       <div><b id="overToday">0</b><small>今日最高</small></div>
     </div>
+    <div class="lb-upload">
+      <input type="text" id="lbName" maxlength="16" placeholder="留个名字上榜（可选）" autocomplete="off">
+      <button type="button" id="btnLBAdd">上传成绩</button>
+    </div>
     <button class="btn btn-primary" id="btnAgain">再来一局</button>
     <button class="btn btn-ghost" id="btnShare">📤 分享战绩</button>
+    <button class="btn btn-ghost" id="btnLB">🏆 排行榜</button>
     <button class="btn btn-ghost" id="btnBackStart">返回开始页</button>
     <div class="brand-line">LYX <b>STUDIO</b></div>
   </div>
@@ -323,8 +397,40 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
       </div>
       <span class="switch"><input type="checkbox" id="swMusic"><span class="sl"></span></span>
     </div>
+    <div class="bgm-sec-title">🎵 常规曲目（7 首）</div>
     <div class="bgm-list" id="bgmList"></div>
+    <div class="bgm-sec-title">🎵 12 班特色（6 首）</div>
+    <div class="bgm-list" id="classBgmList"></div>
+    <div class="bgm-progress" id="bgmProgress" hidden>
+      <span class="bp-time" id="bpCur">0:00</span>
+      <input type="range" id="bpRange" min="0" max="1" step="0.1" value="0" aria-label="音乐播放进度">
+      <span class="bp-time" id="bpDur">0:00</span>
+    </div>
     <button class="btn btn-primary" id="btnMusicClose">完成</button>
+  </div>
+</div>
+
+<!-- 同学图鉴 -->
+<div class="overlay" id="ovBook">
+  <div class="modal" style="max-width:460px">
+    <h2>📖 同学图鉴</h2>
+    <div class="sub">已收集 <b id="bookCount">0</b> / 25 位同学 · 吃到对应的头像就点亮</div>
+    <div class="book-grid" id="bookGrid"></div>
+    <button class="btn btn-primary" id="btnBookClose">完成</button>
+  </div>
+</div>
+
+<!-- 排行榜 -->
+<div class="overlay" id="ovLB">
+  <div class="modal" style="max-width:460px">
+    <h2>🏆 排行榜</h2>
+    <div class="sub">全班前 20 名 · 与《合成大西瓜》分开记录</div>
+    <div class="lb-tabs" id="lbTabs">
+      <button type="button" data-mode="classic" class="on">经典模式</button>
+      <button type="button" data-mode="timed">限时模式</button>
+    </div>
+    <div class="lb-list" id="lbList"><div class="lb-empty">加载中…</div></div>
+    <button class="btn btn-primary" id="btnLBClose">完成</button>
   </div>
 </div>
 
@@ -352,6 +458,14 @@ const BASE_STEP = { slow: 205, normal: 165, fast: 125 };
 const MIN_STEP = 68;                 // 最快节拍
 const BEST_KEY = "snake_best";
 const TODAY_KEY = "snake_daily_best";
+const COLLECT_KEY = "snake_collected";
+const CELEBRATE_KEY = "snake_all25_done";
+const BEST_TIMED_KEY = "snake_best_timed";
+const LB_NAME_KEY = "snake_lb_name";
+const LB_CACHE_KEY = "snake_lb_cache";
+const LB_API = "https://znqiksqldqthcnlbrwzi.supabase.co/rest/v1/snake_scores";
+const LB_PUB = "sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg";
+const LB_HEAD = { "apikey": LB_PUB, "Authorization": "Bearer " + LB_PUB, "Content-Type": "application/json" };
 const SET_KEY  = "snake_settings";
 
 /* ================== 状态 ================== */
@@ -364,13 +478,28 @@ let dir = { x: 1, y: 0 };
 let inputQ = [];
 let food = { x: 0, y: 0, face: 1 };
 let score = 0, eaten = 0, best = 0;
-let state = "idle";       // idle | playing | paused | over
+let state = "idle";       // idle | playing | paused | softpaused | over
 let stepMs = BASE_STEP.normal;
 let lastStep = 0;
 let foodPulse = 0;
 let newRecord = false;
 
 let settings = { sound: true, diff: "normal", grid: true };
+
+/* 玩法状态 */
+let mode = "classic";              // classic | timed
+let timeLeft = 60, timedTimer = null;
+let powerup = null;                // {x,y,type}
+let powerupLife = 0;               // 剩余步数
+let wallPass = 0;                  // 穿墙次数
+let shieldUntil = 0;               // 无敌截止时间戳(ms)
+let lbMode = "classic";            // 排行榜当前标签
+
+function esc(v){
+  return String(v == null ? "" : v).replace(/[&<>"']/g, function(c){
+    return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c];
+  });
+}
 
 /* ================== 图片预加载 ================== */
 const faces = [];
@@ -444,6 +573,53 @@ function layout(){
 }
 
 /* ================== 游戏逻辑 ================== */
+/* ===== 同学图鉴：吃到谁点亮谁，集齐 25 位触发彩蛋 ===== */
+function loadCollected(){
+  try{
+    const a = JSON.parse(localStorage.getItem(COLLECT_KEY) || "[]");
+    return Array.isArray(a) ? a : [];
+  }catch(e){ return []; }
+}
+function saveCollected(a){
+  try{ localStorage.setItem(COLLECT_KEY, JSON.stringify(a)); }catch(e){}
+}
+function collectFace(n){
+  const a = loadCollected();
+  if(a.indexOf(n) >= 0) return;
+  a.push(n); saveCollected(a);
+  const mini = document.getElementById("bookMini");
+  if(mini) mini.textContent = a.length + "/25";
+  if(a.length >= 25){
+    let celebrated = false;
+    try{ celebrated = localStorage.getItem(CELEBRATE_KEY) === "1"; }catch(e){}
+    if(!celebrated){
+      try{ localStorage.setItem(CELEBRATE_KEY, "1"); }catch(e){}
+      toast("🎉 全班到齐！25 位同学全部集齐");
+      sfxRecord();
+    }
+  }
+}
+function renderBook(){
+  const a = loadCollected();
+  const cnt = document.getElementById("bookCount");
+  if(cnt) cnt.textContent = a.length;
+  const grid = document.getElementById("bookGrid");
+  if(!grid) return;
+  grid.innerHTML = "";
+  for(let i = 1; i <= FACE_COUNT; i++){
+    const got = a.indexOf(i) >= 0;
+    const cell = document.createElement("div");
+    cell.className = "book-cell" + (got ? " got" : "");
+    if(got){
+      cell.innerHTML = '<img src="assets/face/face-' + i + '.jpg" alt="同学 ' + i + '">' +
+        '<span>' + i + '</span>';
+    }else{
+      cell.innerHTML = '<div class="book-unknown">?</div><span>' + i + '</span>';
+    }
+    grid.appendChild(cell);
+  }
+}
+
 /* ===== 每日最高分：按本机日期存，跨天自动归零 ===== */
 function todayStr(){
   const d = new Date();
@@ -456,15 +632,20 @@ function loadTodayBest(){
   }catch(e){}
   return 0;
 }
+function bestKey(){ return mode === "timed" ? BEST_TIMED_KEY : BEST_KEY; }
+function readBest(){
+  try{ return parseInt(localStorage.getItem(bestKey()) || "0", 10) || 0; }catch(e){ return 0; }
+}
+function writeBest(v){
+  try{ localStorage.setItem(bestKey(), String(v)); }catch(e){}
+}
 function saveTodayBest(sc){
   if(sc <= loadTodayBest()) return;
   try{ localStorage.setItem(TODAY_KEY, JSON.stringify({date: todayStr(), score: sc})); }catch(e){}
 }
 
 function loadAll(){
-  try{
-    best = parseInt(localStorage.getItem(BEST_KEY) || "0", 10) || 0;
-  }catch(e){ best = 0; }
+  best = readBest();
   try{
     const s = JSON.parse(localStorage.getItem(SET_KEY) || "null");
     if(s && typeof s === "object"){
@@ -478,9 +659,19 @@ function loadAll(){
   document.getElementById("startBest").textContent = best;
   document.getElementById("uiToday").textContent = today;
   document.getElementById("startToday").textContent = today;
+  document.getElementById("bookMini").textContent = loadCollected().length + "/25";
+  try{
+    const nm = localStorage.getItem(LB_NAME_KEY);
+    if(nm) document.getElementById("lbName").value = nm;
+  }catch(e){}
   document.getElementById("swSound").checked = settings.sound;
   document.getElementById("swGrid").checked = settings.grid;
   syncDiffUI();
+}
+function refreshStartBest(){
+  best = readBest();
+  document.getElementById("startBest").textContent = best;
+  document.getElementById("uiBest").textContent = best;
 }
 function saveSettings(){
   try{ localStorage.setItem(SET_KEY, JSON.stringify(settings)); }catch(e){}
@@ -497,6 +688,8 @@ function resetGame(){
   inputQ = [];
   score = 0; eaten = 0; newRecord = false;
   stepMs = BASE_STEP[settings.diff] || BASE_STEP.normal;
+  powerup = null; powerupLife = 0; wallPass = 0; shieldUntil = 0;
+  timeLeft = 60;
   spawnFood();
   syncHUD();
 }
@@ -530,21 +723,83 @@ function queueDir(dx, dy){
   if(inputQ.length < 2) inputQ.push({ x: dx, y: dy });
 }
 
+/* ===== 道具系统 ===== */
+const POWERUPS = [
+  { id: "speed",  icon: "⚡", name: "加速", color: "#ffd54a" },
+  { id: "slow",   icon: "🐢", name: "减速", color: "#81c784" },
+  { id: "wall",   icon: "🌀", name: "穿墙", color: "#64b5f6" },
+  { id: "clear",  icon: "💣", name: "爆分", color: "#ff8a65" },
+  { id: "shield", icon: "🛡️", name: "无敌", color: "#ba68c8" }
+];
+const POWERUP_LIFE = 70;   // 道具在场步数
+
+function spawnPowerup(){
+  if(powerup) return;
+  const occupied = new Set();
+  snake.forEach(function(s){ occupied.add(s.x + "," + s.y); });
+  if(food) occupied.add(food.x + "," + food.y);
+  const free = [];
+  for(let y = 0; y < ROWS; y++){
+    for(let x = 0; x < COLS; x++){
+      if(!occupied.has(x + "," + y)) free.push({ x: x, y: y });
+    }
+  }
+  if(!free.length) return;
+  const cell = free[Math.floor(Math.random() * free.length)];
+  powerup = {
+    x: cell.x, y: cell.y,
+    type: POWERUPS[Math.floor(Math.random() * POWERUPS.length)]
+  };
+  powerupLife = POWERUP_LIFE;
+}
+function applyPowerup(){
+  if(!powerup) return;
+  const id = powerup.type.id;
+  if(id === "speed"){
+    stepMs = Math.max(MIN_STEP, Math.round(stepMs * 0.75));
+    toast("⚡ 加速！");
+  }else if(id === "slow"){
+    stepMs = Math.min(260, Math.round(stepMs * 1.35));
+    toast("🐢 减速 · 从容一点");
+  }else if(id === "wall"){
+    wallPass = 2; toast("🌀 穿墙 ×2");
+  }else if(id === "clear"){
+    score += 30; toast("💣 爆分 +30");
+  }else if(id === "shield"){
+    shieldUntil = performance.now() + 3000; toast("🛡️ 无敌 3 秒");
+  }
+  beep(1046, .12, "sine", .13);
+  powerup = null; powerupLife = 0;
+  syncHUD();
+}
+
 function step(){
   if(inputQ.length) dir = inputQ.shift();
 
   const head = snake[0];
-  const nx = head.x + dir.x, ny = head.y + dir.y;
+  let nx = head.x + dir.x, ny = head.y + dir.y;
+  const shielded = performance.now() < shieldUntil;
 
-  // 撞墙
-  if(nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS){ return gameOver(); }
+  // 撞墙：穿墙次数或未满 3 秒的无敌都可以穿过去
+  if(nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS){
+    if(wallPass > 0 || shielded){
+      if(wallPass > 0) wallPass--;
+      nx = (nx + COLS) % COLS;
+      ny = (ny + ROWS) % ROWS;
+    }else{
+      return gameOver();
+    }
+  }
 
   const willEat = (nx === food.x && ny === food.y);
+  const willGetPower = !!(powerup && nx === powerup.x && ny === powerup.y);
 
-  // 撞自己：吃到食物时尾巴不动，需要连尾巴一起判定
-  const checkLen = willEat ? snake.length : snake.length - 1;
-  for(let i = 0; i < checkLen; i++){
-    if(snake[i].x === nx && snake[i].y === ny) return gameOver();
+  // 撞自己：吃到东西时尾巴不动，需要连尾巴一起判定；无敌时忽略
+  if(!shielded){
+    const checkLen = (willEat || willGetPower) ? snake.length : snake.length - 1;
+    for(let i = 0; i < checkLen; i++){
+      if(snake[i].x === nx && snake[i].y === ny) return gameOver();
+    }
   }
 
   const tail = snake[snake.length - 1];
@@ -561,6 +816,7 @@ function step(){
     // 队尾长出一位新同学
     snake.push({ x: tailPos.x, y: tailPos.y, face: food.face });
     score += 10; eaten++;
+    collectFace(food.face);
     sfxEat();
 
     // 每 5 个提速
@@ -568,6 +824,8 @@ function step(){
       stepMs = Math.max(MIN_STEP, Math.round(stepMs * 0.93));
     }
     spawnFood();
+    // 有概率刷一个道具，让棋盘不只是「吃头像」
+    if(!powerup && Math.random() < 0.28) spawnPowerup();
     syncHUD();
 
     // 棋盘填满 → 通关
@@ -575,13 +833,20 @@ function step(){
       return gameOver(true);
     }
   }
+
+  if(willGetPower) applyPowerup();
+  if(powerup){
+    powerupLife--;
+    if(powerupLife <= 0){ powerup = null; }
+  }
 }
 
 function gameOver(win){
   state = "over";
+  if(timedTimer){ clearInterval(timedTimer); timedTimer = null; }
   if(score > best){
     best = score; newRecord = true;
-    try{ localStorage.setItem(BEST_KEY, String(best)); }catch(e){}
+    writeBest(best);
     sfxRecord();
   }else{
     sfxDead();
@@ -599,6 +864,8 @@ function gameOver(win){
   document.getElementById("uiToday").textContent = todayBest;
   document.getElementById("startToday").textContent = todayBest;
   document.getElementById("uiBest").textContent = best;
+  const lbAddBtn = document.getElementById("btnLBAdd");
+  if(lbAddBtn){ lbAddBtn.disabled = false; lbAddBtn.textContent = "上传成绩"; }
   show("ovOver");
 }
 
@@ -682,6 +949,29 @@ function render(t){
     drawAvatar(fx, fy, r, food.face, { stroke: "#ffc857", lw: 2.2 });
   }
 
+  // 道具：发光圆底 + emoji，与头像食物明显区分
+  if(powerup){
+    const px = powerup.x * CELL + CELL / 2;
+    const py = powerup.y * CELL + CELL / 2;
+    const pc = powerup.type.color;
+    const pulse = 1 + Math.sin(t / 190) * 0.1;
+    const r = CELL * 0.42 * pulse;
+
+    const pg = ctx.createRadialGradient(px, py, r * 0.5, px, py, r * 2);
+    pg.addColorStop(0, pc + "88");
+    pg.addColorStop(1, pc + "00");
+    ctx.fillStyle = pg;
+    ctx.beginPath(); ctx.arc(px, py, r * 2, 0, Math.PI * 2); ctx.fill();
+
+    ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(10,18,22,.9)"; ctx.fill();
+    ctx.lineWidth = 2.2; ctx.strokeStyle = pc; ctx.stroke();
+
+    ctx.font = Math.round(CELL * 0.46) + "px system-ui,sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(powerup.type.icon, px, py + 1);
+  }
+
   // 蛇身（从尾到头，保证头在最上层）
   for(let i = snake.length - 1; i >= 1; i--){
     const s = snake[i];
@@ -709,7 +999,11 @@ function render(t){
     ctx.fillStyle = hg;
     ctx.beginPath(); ctx.arc(cx, cy, hr * 1.9, 0, Math.PI * 2); ctx.fill();
 
-    drawAvatar(cx, cy, hr, h.face, { stroke: "#ffc857", lw: 2.6 });
+    const shielded = performance.now() < shieldUntil;
+    drawAvatar(cx, cy, hr, h.face, {
+      stroke: shielded ? "#ba68c8" : "#ffc857",
+      lw: shielded ? 3.4 : 2.6
+    });
 
     // 朝向小三角
     const dx = dir.x, dy = dir.y;
@@ -750,7 +1044,7 @@ function hide(id){
   document.getElementById(id).classList.remove("show");
 }
 function closeAll(){
-  ["ovStart","ovOver","ovPause","ovSet","ovMusic","ovShare"].forEach(hide);
+  ["ovStart","ovOver","ovPause","ovSet","ovMusic","ovShare","ovBook","ovLB"].forEach(hide);
 }
 function toast(msg){
   const t = document.getElementById("toast");
@@ -762,10 +1056,43 @@ function toast(msg){
 
 function startGame(){
   closeAll();
+  if(timedTimer){ clearInterval(timedTimer); timedTimer = null; }
   resetGame();
+  best = readBest();
   state = "playing";
   lastStep = 0;
+
+  const ts = document.querySelector(".time-stat");
+  const td = document.querySelector(".today-stat");
+  if(mode === "timed"){
+    if(ts) ts.hidden = false;
+    if(td) td.style.display = "none";
+    document.getElementById("uiTime").textContent = timeLeft;
+    timedTimer = setInterval(function(){
+      if(state !== "playing" && state !== "softpaused") return;
+      timeLeft--;
+      const el = document.getElementById("uiTime");
+      if(el) el.textContent = Math.max(0, timeLeft);
+      if(timeLeft <= 0){ gameOver(); return; }
+      if(timeLeft % 10 === 0){
+        stepMs = Math.max(MIN_STEP, stepMs - 10);
+        toast("⏩ 剩余 " + timeLeft + " 秒 · 加速！");
+        beep(760, .09, "square", .08);
+      }
+    }, 1000);
+  }else{
+    if(ts) ts.hidden = true;
+    if(td) td.style.display = "";
+  }
   if(bgmWanted && !bgmMuted) bgmPlay();
+}
+/* 打开设置/音乐时临时停住，关闭面板后自动恢复（不弹暂停层） */
+let softPaused = false;
+function openSoftPause(){
+  if(state === "playing"){ state = "softpaused"; softPaused = true; }
+}
+function closeSoftPause(){
+  if(state === "softpaused" && softPaused){ state = "playing"; softPaused = false; lastStep = 0; }
 }
 function pauseGame(){
   if(state !== "playing") return;
@@ -845,10 +1172,10 @@ document.getElementById("btnPause").onclick = function(){
 document.getElementById("btnResume").onclick = resumeGame;
 document.getElementById("btnRestartPause").onclick = startGame;
 document.getElementById("btnHome").onclick = function(){ location.href = "/index.html"; };
-document.getElementById("btnSet").onclick = function(){ show("ovSet"); };
-document.getElementById("btnSetClose").onclick = function(){ hide("ovSet"); };
-document.getElementById("btnMusic").onclick = function(){ renderBgmList(); show("ovMusic"); };
-document.getElementById("btnMusicClose").onclick = function(){ hide("ovMusic"); };
+document.getElementById("btnSet").onclick = function(){ openSoftPause(); show("ovSet"); };
+document.getElementById("btnSetClose").onclick = function(){ hide("ovSet"); closeSoftPause(); };
+document.getElementById("btnMusic").onclick = function(){ openSoftPause(); renderBgmList(); show("ovMusic"); };
+document.getElementById("btnMusicClose").onclick = function(){ hide("ovMusic"); closeSoftPause(); };
 
 /* 设置项 */
 document.getElementById("swSound").onchange = function(){
@@ -875,20 +1202,26 @@ function syncDiffUI(){
 /* 点遮罩关闭设置/音乐 */
 ["ovSet","ovMusic"].forEach(function(id){
   document.getElementById(id).addEventListener("click", function(e){
-    if(e.target === this) hide(id);
+    if(e.target === this){ hide(id); closeSoftPause(); }
   });
 });
 
 /* ================== BGM ================== */
 /* 与《合成大西瓜》共用同目录曲目；只放常规 7 首 */
 const BGM_TRACKS = [
-  { name: "樱花树下的约定", file: "bgm.mp3"  },
-  { name: "一路生花",       file: "bgm2.mp3" },
-  { name: "玫瑰少年",       file: "bgm3.mp3" },
-  { name: "繁华的寂静",     file: "bgm4.mp3" },
-  { name: "葬花",           file: "bgm5.mp3" },
-  { name: "我期待的不是雪", file: "bgm6.mp3" },
-  { name: "离别开出花",     file: "bgm7.mp3" }
+  { name: "樱花树下的约定", file: "bgm.mp3",  group: "std" },
+  { name: "一路生花",       file: "bgm2.mp3", group: "std" },
+  { name: "玫瑰少年",       file: "bgm3.mp3", group: "std" },
+  { name: "繁华的寂静",     file: "bgm4.mp3", group: "std" },
+  { name: "葬花",           file: "bgm5.mp3", group: "std" },
+  { name: "我期待的不是雪", file: "bgm6.mp3", group: "std" },
+  { name: "离别开出花",     file: "bgm7.mp3", group: "std" },
+  { name: "孤独患者",       file: "class-bgm1.mp3", group: "class" },
+  { name: "计划生育好",     file: "class-bgm2.mp3", group: "class" },
+  { name: "五十五天在北京", file: "class-bgm3.mp3", group: "class" },
+  { name: "雨爱（司凤版）", file: "class-bgm4.mp3", group: "class" },
+  { name: "苦行东南山",     file: "class-bgm5.mp3", group: "class" },
+  { name: "麻雀",           file: "class-bgm6.mp3", group: "class" }
 ];
 const BGM_MUTE_KEY = "snake_bgm_muted";
 const BGM_IDX_KEY  = "snake_bgm_idx";
@@ -905,6 +1238,9 @@ try{
   if(i >= 0 && i < BGM_TRACKS.length) bgmIdx = i;
 }catch(e){}
 
+function bgmResetProgress(){
+  if(typeof bpReset === "function") bpReset();
+}
 function bgmPlay(){
   try{
     if(!bgmAudio.src) bgmAudio.src = BGM_TRACKS[bgmIdx].file;
@@ -918,38 +1254,184 @@ function bgmApply(idx, autoplay){
   try{ localStorage.setItem(BGM_IDX_KEY, String(idx)); }catch(e){}
   bgmAudio.pause();
   bgmAudio.src = BGM_TRACKS[idx].file;
+  bgmResetProgress();
   try{ bgmAudio.load(); }catch(e){}
   if(autoplay && !bgmMuted) bgmPlay();
   renderBgmList();
 }
 function renderBgmList(){
-  const box = document.getElementById("bgmList");
-  if(!box) return;
   document.getElementById("swMusic").checked = !bgmMuted;
-  box.innerHTML = "";
-  BGM_TRACKS.forEach(function(t, i){
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "bgm-item" + (i === bgmIdx ? " active" : "");
-    b.innerHTML = '<span class="ic">' + (i === bgmIdx ? "🎵" : "🎶") + '</span>' +
-      '<span class="nm">' + t.name + '</span>' +
-      '<span class="st">' + (i === bgmIdx ? (bgmMuted ? "已静音" : "播放中") : "待选") + '</span>';
-    b.onclick = function(){
-      bgmMuted = false; bgmWanted = true;
-      try{ localStorage.setItem(BGM_MUTE_KEY, "0"); }catch(e){}
-      bgmApply(i, true);
-      toast("🎵 " + t.name);
-    };
-    box.appendChild(b);
+  const groups = [
+    { box: document.getElementById("bgmList"),      g: "std"   },
+    { box: document.getElementById("classBgmList"), g: "class" }
+  ];
+  groups.forEach(function(grp){
+    if(!grp.box) return;
+    grp.box.innerHTML = "";
+    BGM_TRACKS.forEach(function(t, i){
+      if(t.group !== grp.g) return;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "bgm-item" + (i === bgmIdx ? " active" : "");
+      b.innerHTML = '<span class="ic">' + (i === bgmIdx ? "🎵" : "🎶") + '</span>' +
+        '<span class="nm">' + t.name + '</span>' +
+        '<span class="st">' + (i === bgmIdx ? (bgmMuted ? "已静音" : "播放中") : "待选") + '</span>';
+      b.onclick = function(){
+        bgmMuted = false; bgmWanted = true;
+        try{ localStorage.setItem(BGM_MUTE_KEY, "0"); }catch(e){}
+        bgmApply(i, true);
+        toast("🎵 " + t.name);
+      };
+      grp.box.appendChild(b);
+    });
   });
+  bpShow();
 }
+
+/* ---- 播放进度条：拖动/点击跳转 ---- */
+const bpBox = document.getElementById("bgmProgress");
+const bpRange = document.getElementById("bpRange");
+const bpCur = document.getElementById("bpCur");
+const bpDur = document.getElementById("bpDur");
+let bpSeeking = false, bpDurVal = 0;
+
+function bpFmt(sec){
+  if(!isFinite(sec) || sec < 0) sec = 0;
+  sec = Math.floor(sec);
+  return Math.floor(sec/60) + ":" + String(sec%60).padStart(2,"0");
+}
+function bpShow(){
+  if(!bpBox) return;
+  bpBox.hidden = bgmMuted;    // 静音时收起，选曲后自动出现
+  bpRefresh();
+}
+function bpReset(){
+  bpSeeking = false; bpDurVal = 0;
+  if(bpRange){ bpRange.max = 1; bpRange.value = 0; bpRange.disabled = true; bpRange.style.setProperty("--bp","0%"); }
+  if(bpCur) bpCur.textContent = "0:00";
+  if(bpDur) bpDur.textContent = "0:00";
+}
+function bpRefresh(){
+  if(!bpBox || bpBox.hidden || !bpRange) return;
+  const d = bgmAudio.duration;
+  if(isFinite(d) && d > 0){
+    bpDurVal = d;
+    bpRange.max = d.toFixed(2);
+    bpRange.disabled = false;
+  }else{
+    bpRange.disabled = true;
+  }
+  if(!bpSeeking){
+    const c = bgmAudio.currentTime || 0;
+    bpRange.value = Math.min(c, parseFloat(bpRange.max) || 0);
+    if(bpCur) bpCur.textContent = bpFmt(c);
+  }
+  if(bpDur) bpDur.textContent = bpFmt(bpDurVal || 0);
+  const pct = bpDurVal > 0 ? (parseFloat(bpRange.value) / bpDurVal * 100) : 0;
+  bpRange.style.setProperty("--bp", Math.max(0, Math.min(100, pct)).toFixed(2) + "%");
+}
+if(bpRange){
+  bpRange.addEventListener("input", function(){
+    bpSeeking = true;
+    const v = parseFloat(bpRange.value);
+    if(bpCur) bpCur.textContent = bpFmt(v);
+    bpRange.style.setProperty("--bp", ((bpDurVal||0) > 0 ? v/bpDurVal*100 : 0).toFixed(2) + "%");
+  });
+  function bpCommit(){
+    if(!bpSeeking) return;
+    bpSeeking = false;
+    try{ bgmAudio.currentTime = parseFloat(bpRange.value); }catch(e){}
+    bpRefresh();
+  }
+  bpRange.addEventListener("change", bpCommit);
+  bpRange.addEventListener("pointerup", bpCommit);
+  bpRange.addEventListener("pointercancel", bpCommit);
+}
+bgmAudio.addEventListener("loadedmetadata", function(){ bpShow(); bpRefresh(); });
+bgmAudio.addEventListener("timeupdate", bpRefresh);
+bgmAudio.addEventListener("play", bpShow);
+bgmAudio.addEventListener("pause", bpRefresh);
 document.getElementById("swMusic").onchange = function(){
   bgmMuted = !this.checked;
   try{ localStorage.setItem(BGM_MUTE_KEY, bgmMuted ? "1" : "0"); }catch(e){}
-  if(bgmMuted){ bgmAudio.pause(); }
+  if(bgmMuted){ bgmAudio.pause(); bpShow(); }
   else{ bgmWanted = true; bgmPlay(); }
   renderBgmList();
 };
+
+/* ================== 排行榜 ================== */
+function lbRenderRows(list){
+  const box = document.getElementById("lbList");
+  if(!box) return;
+  if(!list.length){
+    box.innerHTML = '<div class="lb-empty">这个模式还没有人上榜<br>来当第一名吧</div>';
+    return;
+  }
+  box.innerHTML = list.map(function(r, i){
+    return '<div class="lb-row' + (i < 3 ? " top" : "") + '">' +
+      '<span class="rk">' + (i + 1) + '</span>' +
+      '<span class="nm">' + esc(String(r.name || "匿名")) + '</span>' +
+      '<span class="md">' + (r.snake_len || 0) + '节</span>' +
+      '<span class="sc">' + r.score + '</span></div>';
+  }).join("");
+}
+async function lbLoad(){
+  const box = document.getElementById("lbList");
+  if(!box) return;
+  // 先用本地缓存秒显，别让用户干等网络
+  try{
+    const c = JSON.parse(localStorage.getItem(LB_CACHE_KEY) || "null");
+    if(c && c.mode === lbMode && Array.isArray(c.rows)) lbRenderRows(c.rows);
+    else box.innerHTML = '<div class="lb-empty">加载中…</div>';
+  }catch(e){ box.innerHTML = '<div class="lb-empty">加载中…</div>'; }
+  try{
+    const res = await fetch(
+      LB_API + "?select=name,score,snake_len,mode&order=score.desc&limit=20",
+      { headers: LB_HEAD, cache: "no-store", signal: AbortSignal.timeout(12000) }
+    );
+    if(!res.ok) throw new Error("HTTP " + res.status);
+    const rows = await res.json();
+    const list = (Array.isArray(rows) ? rows : []).filter(function(r){ return r.mode === lbMode; });
+    lbRenderRows(list);
+    try{ localStorage.setItem(LB_CACHE_KEY, JSON.stringify({ mode: lbMode, rows: list })); }catch(e){}
+  }catch(e){
+    box.innerHTML = '<div class="lb-err">加载失败：' + esc((e && e.message) || "网络异常") + '</div>';
+  }
+}
+async function lbAdd(){
+  const btn = document.getElementById("btnLBAdd");
+  if(!btn || btn.disabled) return;
+  let name = "";
+  try{ name = (localStorage.getItem(LB_NAME_KEY) || "").trim(); }catch(e){}
+  const input = document.getElementById("lbName");
+  if(input && input.value.trim()) name = input.value.trim();
+  if(!name) name = "同学";
+  name = name.slice(0, 16);
+  btn.disabled = true; btn.textContent = "上传中…";
+  try{
+    const res = await fetch(LB_API, {
+      method: "POST", headers: LB_HEAD,
+      body: JSON.stringify({ name: name, score: score, snake_len: snake.length, mode: mode }),
+      signal: AbortSignal.timeout(7000)
+    });
+    if(!res.ok) throw new Error("HTTP " + res.status);
+    try{ localStorage.setItem(LB_NAME_KEY, name); }catch(e){}
+    toast("🏆 已上榜：" + name);
+    lbMode = mode;
+    syncLBTabs();
+    try{ localStorage.removeItem(LB_CACHE_KEY); }catch(e){}
+    lbLoad();
+  }catch(e){
+    toast("上传失败：" + ((e && e.message) || "网络异常"));
+  }finally{
+    btn.disabled = false; btn.textContent = "上传成绩";
+  }
+}
+function syncLBTabs(){
+  document.querySelectorAll("#lbTabs button").forEach(function(b){
+    b.classList.toggle("on", b.dataset.mode === lbMode);
+  });
+}
 
 /* ================== 战绩分享图 ================== */
 function makeShareImage(){
@@ -1025,6 +1507,42 @@ document.getElementById("btnShareSave").onclick = function(){
 document.getElementById("btnShareClose").onclick = function(){ hide("ovShare"); };
 document.getElementById("ovShare").addEventListener("click", function(e){
   if(e.target === this) hide("ovShare");
+});
+
+/* ================== 模式 / 图鉴 / 排行榜 入口 ================== */
+document.getElementById("modeSeg").addEventListener("click", function(e){
+  const b = e.target.closest("button[data-mode]");
+  if(!b) return;
+  mode = b.dataset.mode;
+  document.querySelectorAll("#modeSeg button").forEach(function(x){
+    x.classList.toggle("on", x.dataset.mode === mode);
+  });
+  refreshStartBest();
+  toast(mode === "timed" ? "⏱️ 限时模式：60 秒冲分" : "♾️ 经典模式：自由发挥");
+});
+document.getElementById("btnBook").onclick = function(){
+  renderBook(); show("ovBook");
+};
+document.getElementById("btnBookClose").onclick = function(){ hide("ovBook"); };
+function openLB(){
+  lbMode = mode;
+  syncLBTabs();
+  lbLoad();
+  show("ovLB");
+}
+document.getElementById("btnLB").onclick = openLB;
+document.getElementById("btnLBClose").onclick = function(){ hide("ovLB"); };
+document.getElementById("btnLBAdd").onclick = lbAdd;
+document.getElementById("lbTabs").addEventListener("click", function(e){
+  const b = e.target.closest("button[data-mode]");
+  if(!b) return;
+  lbMode = b.dataset.mode;
+  syncLBTabs(); lbLoad();
+});
+["ovBook","ovLB"].forEach(function(id){
+  document.getElementById(id).addEventListener("click", function(e){
+    if(e.target === this) hide(id);
+  });
 });
 
 /* ================== 启动 ================== */
