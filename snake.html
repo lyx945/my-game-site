@@ -309,6 +309,18 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
   color:#ffd9d2;letter-spacing:.02em;text-align:left;
   background:linear-gradient(180deg,transparent,rgba(8,14,18,.92));}
 
+/* 联机房间 */
+.mp-code-row{margin:14px 0 10px;}
+.mp-code-row input{width:190px;padding:10px;border-radius:12px;border:1px solid var(--line);
+  background:rgba(255,255,255,.05);color:var(--gold);text-transform:uppercase;}
+.mp-actions{display:flex;gap:8px;justify-content:center;margin-bottom:10px;}
+.mp-actions button{flex:1;}
+.mp-status{font-size:12px;color:var(--muted);margin:10px 0;min-height:18px;}
+.mp-players{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:10px 0;}
+.mp-players span{padding:5px 10px;border-radius:8px;background:rgba(255,200,87,.12);
+  border:1px solid rgba(255,200,87,.3);font-size:11px;font-weight:700;}
+.mp-tip{font-size:10.5px;color:var(--muted);line-height:1.6;margin:12px 0;}
+
 /* 结算 */
 .over-badge{display:inline-block;padding:3px 11px;border-radius:999px;font-size:11px;font-weight:800;
   background:rgba(255,200,87,.16);color:var(--gold);border:1px solid rgba(255,200,87,.35);margin-bottom:8px;}
@@ -428,6 +440,7 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
       <button type="button" id="btnBook">📖 同学图鉴 <b id="bookMini">0/25</b></button>
       <button type="button" id="btnLB">🏆 排行榜</button>
     </div>
+    <button class="btn btn-ghost" id="btnMultiplayer" style="margin-top:8px">🌐 联机对战</button>
     <div class="brand-line">LYX <b>STUDIO</b></div>
   </div>
 </div>
@@ -513,6 +526,27 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
     </div>
     <button class="btn btn-primary" id="btnSetClose">完成</button>
     <button class="btn btn-ghost" id="btnHomeInSet">返回主界面</button>
+  </div>
+</div>
+
+<!-- 联机房间 -->
+<div class="overlay" id="ovMulti">
+  <div class="modal">
+    <h2>🌐 联机对战</h2>
+    <div class="sub">和同学实时同场竞技 · 输入同一个房间码即可加入</div>
+    <div class="mp-code-row">
+      <input type="text" id="mpCode" maxlength="4" placeholder="4 位房间码" autocomplete="off"
+             style="text-transform:uppercase;text-align:center;font-size:22px;letter-spacing:.25em;font-weight:900">
+    </div>
+    <div class="mp-actions">
+      <button class="btn btn-primary" id="mpCreate">创建房间</button>
+      <button class="btn btn-ghost" id="mpJoin">加入房间</button>
+    </div>
+    <div class="mp-status" id="mpStatus">尚未连接</div>
+    <div class="mp-players" id="mpPlayers" hidden></div>
+    <button class="btn btn-ghost" id="mpStart" hidden>进入战场</button>
+    <div class="mp-tip">房间码相同即可看到彼此 · 最多 8 人 · 延迟会影响手感</div>
+    <button class="btn btn-ghost" id="mpClose">关闭</button>
   </div>
 </div>
 
@@ -697,6 +731,13 @@ let boosting = false, boostAcc = 0;
 let floatingOrb = null, orbT = 0;   // 会逃跑的高价值浮动球
 let airdrop = null, airdropT = 0;   // 空投 {x,y,landed,face,t}
 let spikes = [];                   // 刺球 [{x,y,r,hitUntil}]
+/* ===== 联机（Supabase Realtime Broadcast） ===== */
+let mpClient = null, mpChannel = null, mpRoom = "";
+let mpId = "P" + Math.floor(Math.random()*1e9).toString(36);
+let mpName = "", mpPlayers = {}, mpReady = false;
+let mpLastSend = 0, mpLatency = 0;
+const remoteSnakes = {};   // id → 与 aiSnakes 同结构的远端蛇
+const mpDead = {};         // 已死亡玩家 id → 死亡时间
 let lbTop = [];                    // 常驻榜单：云端前10（本地缓存）
 const FIXED_DT = 1 / 60;
 const MAX_SUBSTEPS = 4;          // 防死亡螺旋：单帧最多补 4 步
@@ -977,6 +1018,16 @@ function loadLbTop(){
   }catch(e){}
 }
 function liveRankRows(){
+  // 联机房间的实时榜：只显示本房玩家，云端榜让位
+  const remoteRows = Object.keys(remoteSnakes).map(function(id){
+    const r = remoteSnakes[id];
+    return { name: r.name, score: r.score, remote:true, color:r.color };
+  });
+  if(mpReady && (remoteRows.length || state === "playing")){
+    const rows = remoteRows.concat([{ name: "你（本局）", score: score, me: true }]);
+    rows.sort(function(a,b){ return b.score - a.score; });
+    return rows.slice(0, 10);
+  }
   const rows = lbTop.map(function(r){
     return { name: String(r.name || "同学"), score: parseInt(r.score,10) || 0, cloud: true };
   });
@@ -1662,8 +1713,26 @@ function updateAI(dt){
         addFaceCount(eatenFace);
         dropAIFood(ai);
         sfxEat();
-        pushKill("你 吃掉 " + ai.name, ai.color, true);
-        spawnParticles(ai.x, ai.y, ai.color, 22, 180);
+        pushKill("你 " + (ai.remote ? "击败" : "吃掉") + " " + ai.name, ai.color, true);
+        spawnParticles(ai.x, ai.y, ai.color, ai.remote ? 32 : 22, 180);
+        if(ai.remote){
+          // 击败联机玩家：爆出它身体的大串食物 + 更多分
+          const bonus = 80 + Math.floor(ai.bodyFaces.length * 2);
+          score += bonus;
+          const pieces = Math.min(40, 14 + ai.bodyFaces.length);
+          for(let g = 0; g < pieces; g++){
+            const f = ai.bodyFaces[g % Math.max(1, ai.bodyFaces.length)] || ai.headFace;
+            foods.push({ x:ai.x + (Math.random()*2-1)*140, y:ai.y + (Math.random()*2-1)*140,
+              face:f, tier:2 });
+          }
+          addFloater(ai.x, ai.y, "+" + bonus, ai.color);
+          toast("⚔️ 击败玩家 " + ai.name + "！+" + bonus + " 分");
+          addHitStop(5); addShake(0.5);
+          mpReportDeath(ai.id, "eaten");
+          removeRemoteSnake(ai.id);
+          syncHUD();
+          return;
+        }
         addFloater(ai.x, ai.y, "+50", ai.color);
         buzz([45, 30, 70]);
         addHitStop(4); addShake(0.5); addSquash(0.4);
@@ -1935,6 +2004,8 @@ function update(dt){
   }else{ shakeX = 0; shakeY = 0; }
   // 蛇头挤压回弹
   if(squash !== 0) squash *= Math.exp(-dt * 9);
+  updateRemoteSnakes(dt);
+  mpBroadcastState();
   updateAirdrop(dt);
   updateFloatingOrb(dt);
 
@@ -2029,15 +2100,19 @@ function update(dt){
 
   // 玩家头撞到任意 AI（头或身体）→ 护盾期间免疫，否则失败
   if(state === "playing" && !shielded){
-    for(let k = 0; k < aiSnakes.length; k++){
-      const ai = aiSnakes[k];
+    const opponents = allOpponents();
+    for(let k = 0; k < opponents.length; k++){
+      const ai = opponents[k];
+      if(mpIsDead(ai.id)) continue;
       if(Math.hypot(nx - ai.x, ny - ai.y) < HEAD_R + BODY_R - 2){
         captureCrash(ai.x, ai.y, "撞上了 " + ai.name + " 的头");
+        if(ai.remote) mpReportDeath(ai.id, "head");
         return gameOver();
       }
       for(let q = 1; q < ai.nodes.length; q++){
         if(Math.hypot(nx - ai.nodes[q].x, ny - ai.nodes[q].y) < HEAD_R + BODY_R - 3){
           captureCrash(ai.nodes[q].x, ai.nodes[q].y, "撞上了 " + ai.name + " 的身体");
+          if(ai.remote) mpReportDeath(ai.id, "body");
           return gameOver();
         }
       }
@@ -2199,6 +2274,7 @@ function applyCrashShot(){
 }
 
 function gameOver(win){
+  if(state === "playing") mpReportDeath("", win ? "win" : "crash");
   state = "over";
   buzz([100, 60, 160]);
   addHitStop(6); addShake(0.85);
@@ -2600,32 +2676,38 @@ function render(t){
     }
   }
 
-  // AI 对手蛇（半透明 + 彩色描边，明显区分敌我）
-  aiSnakes.forEach(function(ai){
+  // AI 与联机玩家蛇（半透明 + 彩色描边；联机玩家更亮、带名字）
+  allOpponents().forEach(function(ai){
+    const isRemote = !!ai.remote;
     if(ai.nodes.length > 1){
       ctx.beginPath();
       ctx.moveTo(sx(ai.nodes[0].x), sy(ai.nodes[0].y));
       for(let i=1;i<ai.nodes.length;i++) ctx.lineTo(sx(ai.nodes[i].x), sy(ai.nodes[i].y));
       ctx.lineWidth = BODY_R*1.5*Z; ctx.lineCap="round"; ctx.lineJoin="round";
-      ctx.strokeStyle = ai.color + "33"; ctx.stroke();
+      ctx.strokeStyle = ai.color + (isRemote ? "55" : "33"); ctx.stroke();
     }
     for(let i=ai.nodes.length-1;i>=1;i--){
       const b=ai.nodes[i];
       const cx=sx(b.x), cy=sy(b.y);
       if(cx<-40||cx>W+40||cy<-40||cy>H+40) continue;
-      ctx.globalAlpha=.72;
-      drawAvatar(cx,cy,BODY_R*.92*Z,b.face,{stroke:ai.color,lw:1.5});
+      ctx.globalAlpha = isRemote ? .9 : .72;
+      drawAvatar(cx,cy,BODY_R*.92*Z,b.face,{stroke:ai.color,lw:isRemote?1.8:1.5});
       ctx.globalAlpha=1;
     }
-    // AI 头
     const hx=sx(ai.x), hy=sy(ai.y);
     if(hx>-40&&hx<W+40&&hy>-40&&hy<H+40){
-      ctx.globalAlpha=.85;
+      ctx.globalAlpha = isRemote ? 1 : .85;
       drawAvatar(hx,hy,HEAD_R*Z,ai.nodes[0]?ai.nodes[0].face:1,{stroke:ai.color,lw:2.6});
       ctx.globalAlpha=1;
+      // 联机玩家带底色标签，避免名字看不清
+      if(isRemote){
+        const tw = ctx.measureText(ai.name).width;
+        ctx.fillStyle = "rgba(8,14,18,.72)";
+        ctx.fillRect(hx - tw/2 - 6, hy - HEAD_R*Z - 22, tw + 12, 14);
+      }
       ctx.fillStyle=ai.color; ctx.font="10px system-ui,sans-serif";
       ctx.textAlign="center"; ctx.textBaseline="bottom";
-      ctx.fillText(ai.name, hx, hy-HEAD_R*Z-6);
+      ctx.fillText(ai.name, hx, hy-HEAD_R*Z-8);
     }
   });
 
@@ -3220,6 +3302,37 @@ document.getElementById("btnResume").onclick = resumeGame;
 document.getElementById("btnRestartPause").onclick = startGame;
 const btnHomeInSet = document.getElementById("btnHomeInSet");
 if(btnHomeInSet) btnHomeInSet.onclick = function(){ location.href = "/index.html"; };
+/* 联机房间 UI 绑定 */
+document.getElementById("btnMultiplayer").onclick = function(){
+  show("ovMulti");
+  if(!document.getElementById("mpCode").value)
+    document.getElementById("mpCode").value = mpRandomCode();
+};
+document.getElementById("mpClose").onclick = function(){ hide("ovMulti"); };
+document.getElementById("mpCreate").onclick = function(){
+  const c = document.getElementById("mpCode").value || mpRandomCode();
+  document.getElementById("mpCode").value = c;
+  mpConnect(c, true);
+};
+document.getElementById("mpJoin").onclick = function(){
+  mpConnect(document.getElementById("mpCode").value, false);
+};
+document.getElementById("mpStart").onclick = function(){
+  if(!mpReady){ mpStatus("请先连接房间"); return; }
+  mode = "classic";
+  document.querySelectorAll("#modeSeg button").forEach(function(b){
+    b.classList.toggle("on", b.dataset.mode === "classic");
+  });
+  hide("ovMulti");
+  startGame();
+  mpSend("hello", { name: mpName });
+  toast("🌐 已进入房间 " + mpRoom + " · 看看谁在场");
+};
+window.addEventListener("beforeunload", function(){ mpDisconnect(); });
+document.addEventListener("visibilitychange", function(){
+  if(document.hidden && mpReady) mpStatus("页面后台中，联机可能延迟");
+});
+
 document.getElementById("btnSet").onclick = function(){ openSoftPause(); show("ovSet"); };
 document.getElementById("btnSetClose").onclick = function(){ hide("ovSet"); closeSoftPause(); };
 document.getElementById("btnMusic").onclick = function(){ openSoftPause(); renderBgmList(); show("ovMusic"); };
@@ -3279,6 +3392,255 @@ function bgmFirstGesture(){
 ["pointerdown", "keydown", "touchstart"].forEach(function(ev){
   document.addEventListener(ev, bgmFirstGesture, { once: true, passive: true });
 });
+
+/* ================== 联机：房间广播 + 远端轨迹重建 ================== */
+const MP_URL = "https://znqiksqldqthcnlbrwzi.supabase.co";
+const MP_KEY = "sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg";
+const MP_SDK = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+
+function mpRandomCode(){
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let c = "";
+  for(let i = 0; i < 4; i++) c += chars[Math.floor(Math.random()*chars.length)];
+  return c;
+}
+function mpStatus(msg){
+  const el = document.getElementById("mpStatus");
+  if(el) el.textContent = msg;
+}
+function mpRenderPlayers(){
+  const box = document.getElementById("mpPlayers");
+  if(!box) return;
+  const ids = Object.keys(mpPlayers);
+  box.hidden = false;
+  box.innerHTML = ids.map(function(id){
+    const p = mpPlayers[id];
+    return '<span>' + (id === mpId ? '★ ' : '') + esc(p.name || "同学") + '</span>';
+  }).join("");
+  const btn = document.getElementById("mpStart");
+  if(btn) btn.hidden = !mpReady;
+}
+const MP_SDK_FALLBACK = [
+  "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm",
+  "https://esm.sh/@supabase/supabase-js@2",
+  "https://unpkg.com/@supabase/supabase-js@2/dist/module/index.js"
+];
+async function mpLoadSDK(){
+  if(mpClient) return true;
+  const errs = [];
+  for(const url of MP_SDK_FALLBACK){
+    try{
+      const mod = await Promise.race([
+        import(url),
+        new Promise(function(_, rej){ setTimeout(function(){ rej(new Error("超时")); }, 12000); })
+      ]);
+      if(mod && mod.createClient){
+        mpClient = mod.createClient(MP_URL, MP_KEY, {
+          realtime: { params: { eventsPerSecond: 40 } }
+        });
+        return true;
+      }
+    }catch(e){ errs.push(String(e.message || "失败").slice(0, 40)); }
+  }
+  mpStatus("连接组件加载失败：" + errs.join(" / "));
+  return false;
+}
+async function mpConnect(code, isCreate){
+  code = String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
+  if(code.length < 4){ mpStatus("请输入 4 位房间码"); return; }
+  if(!isCreate && code === mpRoom){ mpStatus("你已在这个房间"); return; }
+  mpStatus("正在连接…");
+  if(!await mpLoadSDK()) return;
+  if(mpChannel){
+    try{ mpClient.removeChannel(mpChannel); }catch(e){}
+    mpChannel = null;
+  }
+  mpRoom = code;
+  mpPlayers = {};
+  mpReady = false;
+  const nm = (document.getElementById("lbName").value || "").trim() ||
+             (localStorage.getItem(LB_NAME_KEY) || "") || ("同学" + mpId.slice(-3));
+  mpName = nm.slice(0, 10);
+
+  mpChannel = mpClient.channel("snake-room-" + code);
+  mpChannel.on("broadcast", { event: "hello" }, function(p){
+    const d = p.payload;
+    if(!d || !d.id || d.id === mpId) return;
+    mpPlayers[d.id] = { name: d.name || "同学", last: performance.now() };
+    // 收到别人 hello 时回一个，保证后来者也能看到我
+    mpSend("here", { name: mpName });
+    mpRenderPlayers();
+  });
+  mpChannel.on("broadcast", { event: "here" }, function(p){
+    const d = p.payload;
+    if(!d || !d.id || d.id === mpId) return;
+    mpPlayers[d.id] = { name: d.name || "同学", last: performance.now() };
+    mpRenderPlayers();
+  });
+  mpChannel.on("broadcast", { event: "state" }, function(p){
+    const d = p.payload;
+    if(!d || !d.id || d.id === mpId) return;
+    mpOnRemoteState(d);
+  });
+  mpChannel.on("broadcast", { event: "dead" }, function(p){ mpOnDeath(p.payload); });
+  mpChannel.on("broadcast", { event: "leave" }, function(p){
+    const d = p.payload;
+    if(!d || !d.id) return;
+    delete mpPlayers[d.id];
+    removeRemoteSnake(d.id);
+    mpRenderPlayers();
+  });
+
+  await new Promise(function(resolve){
+    let done = false;
+    const fin = function(){
+      if(done) return; done = true;
+      mpReady = true;
+      mpStatus("已连接房间 " + code + " · 等待玩家…");
+      mpPlayers[mpId] = { name: mpName, last: performance.now() };
+      mpSend("hello", { name: mpName });
+      mpRenderPlayers();
+      resolve();
+    };
+    mpChannel.subscribe(function(status){
+      if(status === "SUBSCRIBED") fin();
+    });
+    setTimeout(fin, 5000);   // 网络慢时也不一直卡住
+  });
+}
+function mpSend(event, payload){
+  if(!mpChannel || !mpReady) return;
+  try{
+    mpChannel.send({ type: "broadcast", event: event,
+      payload: Object.assign({ id: mpId, name: mpName, t: Date.now() }, payload || {}) });
+  }catch(e){}
+}
+function mpDisconnect(){
+  if(mpChannel){
+    mpSend("leave", {});
+    try{ mpClient.removeChannel(mpChannel); }catch(e){}
+  }
+  mpChannel = null; mpReady = false; mpPlayers = {};
+  for(const id in remoteSnakes) removeRemoteSnake(id);
+}
+/* 远端蛇：用现有轨迹系统重建身体，不独立模拟 */
+function getRemoteSnake(id, d){
+  let r = remoteSnakes[id];
+  if(!r){
+    const col = AI_COLORS[Object.keys(remoteSnakes).length % AI_COLORS.length];
+    r = {
+      id:id, name:d.name || "同学", color:col, remote:true,
+      x:d.x, y:d.y, heading:d.a || 0, speed:BASE_SPEED.normal,
+      path:[], pathLen:0, bodyFaces:[], nodes:[], score:0,
+      headFace:d.face || (1 + Math.floor(Math.random()*FACE_COUNT)),
+      lastPacket:performance.now(), rx:d.x, ry:d.y, tx:d.x, ty:d.y,
+      lastRxT:performance.now(), packetT:120
+    };
+    for(let i = 0; i < 16; i++) r.path.push({ x:d.x, y:d.y, d:0 });
+    remoteSnakes[id] = r;
+  }
+  return r;
+}
+function mpOnRemoteState(d){
+  const r = getRemoteSnake(d.id, d);
+  const now = performance.now();
+  // 收到新包：把上次目标位置作为插值起点，新位置作为终点
+  r.rx = r.tx; r.ry = r.ty;
+  r.tx = d.x; r.ty = d.y;
+  r.lastRxT = now;
+  r.heading = d.a;
+  r.speed = d.s || BASE_SPEED.normal;
+  r.score = d.sc || 0;
+  r.boost = d.boost;
+  r.lastPacket = now;
+  // 身体节数按对方实际长度同步（次线性换算一致）
+  const grown = d.len || 0;
+  const want = Math.min(400, Math.floor(1.6 * grown + 9 * Math.sqrt(Math.max(0, grown))));
+  while(r.bodyFaces.length < want) r.bodyFaces.push(r.headFace);
+  if(r.bodyFaces.length > want) r.bodyFaces.length = want;
+  mpRenderPlayers();
+}
+function updateRemoteSnakes(dt){
+  const now = performance.now();
+  for(const id in remoteSnakes){
+    const r = remoteSnakes[id];
+    if(now - r.lastPacket > 6000){ removeRemoteSnake(id); continue; }
+    // 插值到最新位置，喂给现有轨迹系统（身体自然折叠/展开）
+    const k = Math.min(1, (now - r.lastRxT) / Math.max(40, r.packetT));
+    const px = r.rx + (r.tx - r.rx) * k;
+    const py = r.ry + (r.ty - r.ry) * k;
+    const old = r.path[r.path.length - 1];
+    r.pathLen = advanceTrail(r.path, old.x, old.y, px, py, r.pathLen);
+    trimTrail(r.path, r.pathLen, (r.bodyFaces.length + 2) * BODY_GAP + 80);
+    rebuildAINodes(r);
+    r.x = px; r.y = py;
+  }
+}
+function removeRemoteSnake(id){
+  const r = remoteSnakes[id];
+  if(!r) return;
+  delete remoteSnakes[id];
+  delete mpPlayers[id];
+}
+function allOpponents(){
+  return aiSnakes.concat(Object.keys(remoteSnakes).map(function(id){ return remoteSnakes[id]; }));
+}
+
+setInterval(function(){
+  if(mpReady) mpSend("here", { name: mpName });
+  // 清理超过 12 秒没心跳的玩家
+  const now = performance.now();
+  for(const id in mpPlayers){
+    if(id !== mpId && now - mpPlayers[id].last > 12000){
+      delete mpPlayers[id];
+      removeRemoteSnake(id);
+    }
+  }
+}, 3000);
+/* 碰撞同步：死亡时广播，两端一致；不依赖谁先判定 */
+function mpReportDeath(killerId, cause){
+  if(!mpReady) return;
+  mpDead[mpId] = performance.now();
+  mpSend("dead", { victim: mpId, killer: killerId || "", cause: cause || "crash" });
+}
+function mpOnDeath(d){
+  if(!d || !d.victim) return;
+  mpDead[d.victim] = performance.now();
+  if(d.victim === mpId){
+    if(state === "playing") gameOver();
+    return;
+  }
+  const r = remoteSnakes[d.victim];
+  if(r){
+    spawnParticles(r.x, r.y, "#ff8a65", 30, 240);
+    pushKill((d.killer === mpId ? "你 击杀 " : "") + r.name, "#ff8a65", d.killer === mpId);
+    removeRemoteSnake(d.victim);
+  }
+  if(d.killer && d.killer !== mpId && remoteSnakes[d.killer]){
+    pushKill(remoteSnakes[d.killer].name + " 击杀 " + (d.victim === mpId ? "你" : "玩家"), "#ff8a65", false);
+  }
+}
+function mpIsDead(id){
+  if(!id) return false;
+  const t = mpDead[id];
+  return !!t && (performance.now() - t < 8000);
+}
+function mpBroadcastState(){
+  if(!mpReady || state !== "playing") return;
+  const now = performance.now();
+  if(now - mpLastSend < 50) return;        // 20 次/秒
+  mpLastSend = now;
+  const h = headPos();
+  mpSend("state", {
+    x: Math.round(h.x), y: Math.round(h.y),
+    a: Math.round(heading * 100) / 100,
+    s: Math.round(speed),
+    sc: score,
+    len: bodyFaces.length,
+    face: heroFace,
+    boost: boosting
+  });
+}
 
 /* ================== BGM ================== */
 /* 与《合成大西瓜》共用同目录曲目；只放常规 7 首 */
