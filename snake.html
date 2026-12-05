@@ -110,10 +110,7 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
 #hint{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 6px);z-index:19;
   text-align:center;font-size:10px;color:rgba(143,163,173,.72);pointer-events:none;
   text-shadow:0 1px 4px rgba(0,0,0,.7);}
-/* 桌面端有键盘，隐藏虚拟键位腾出棋盘空间 */
-@media (min-width:700px){
-  #pad{display:none;}
-}
+/* 桌面端也可用浮动摇杆（鼠标按住拖动），不再隐藏 */
 
 /* ===== 右侧蛇设置抽屉 ===== */
 .skin-mask{position:fixed;inset:0;z-index:80;background:rgba(4,8,11,.6);
@@ -435,10 +432,10 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
       <button type="button" data-mode="arena">🔥 突围模式</button>
     </div>
     <ul class="rule-list">
-      <li>手机在屏幕任意处按下即出摇杆，电脑方向键/WASD</li>
+      <li>鼠标/手指按住拖动即出摇杆转向，电脑也可用方向键/WASD</li>
       <li>电脑可点 🖱️ 开启鼠标跟随，速率不变</li>
       <li>撞 AI 会失败；AI 撞你会被你吃掉 +30</li>
-      <li>按住 Shift / 鼠标左键 / 手机双击 加速，会消耗身体换速度</li>
+      <li>按住 Shift / 鼠标右键 / 手机双击 加速，会消耗身体换速度</li>
       <li>食物分 5 个稀有度，越往后越难刷出、分越高</li>
       <li>吃到同学头像，队伍就多一位</li>
     </ul>
@@ -3285,8 +3282,9 @@ document.addEventListener("keyup", function(e){
 });
 canvas.addEventListener("pointerdown", function(e){
   if(e.pointerType !== "mouse") return;
-  if(e.button === 0) setBoost(true);
-}, { passive: true });
+  if(e.button === 2){ e.preventDefault(); setBoost(true); }
+}, { passive: false });
+canvas.addEventListener("contextmenu", function(e){ e.preventDefault(); });
 window.addEventListener("pointerup", function(){ setBoost(false); });
 window.addEventListener("pointercancel", function(){ setBoost(false); });
 window.addEventListener("blur", function(){ setBoost(false); });
@@ -3341,10 +3339,10 @@ canvas.addEventListener("pointerdown", function(e){
     joy.classList.remove("show");
     knob.style.transform = "translate(-50%,-50%)";
   }
-  // 在画布区域按下才出摇杆（不抢 HUD 按钮）
+  // 在画布区域按下才出摇杆（不抢 HUD 按钮）；鼠标也支持
   canvas.addEventListener("pointerdown", function(e){
-    if(e.pointerType === "mouse") return;        // 桌面用键盘/鼠标
     if(state !== "playing" || mouseControl) return;
+    if(e.pointerType === "mouse" && e.button !== 0) return;
     if(active) return;
     active = true; joyId = e.pointerId;
     const a = place(e.clientX, e.clientY);
@@ -3369,6 +3367,13 @@ if(btnMouseEl){
   btnMouseEl.onclick = function(){
     mouseControl = !mouseControl;
     this.classList.toggle("on", mouseControl);
+    // 开启鼠标跟随时隐藏摇杆，避免两种控制方式打架
+    if(mouseControl){
+      const j = document.getElementById("joystick");
+      if(j) j.classList.remove("show");
+      const k = document.getElementById("jsKnob");
+      if(k) k.style.transform = "translate(-50%,-50%)";
+    }
     this.title = mouseControl ? "鼠标控制：开（点击关闭）" : "鼠标控制：关（点击开启）";
     turnHold = 0;
     mouseAngle = null;
@@ -4289,7 +4294,7 @@ window.addEventListener("orientationchange", function(){
 (function(){
   const h = document.getElementById("hint");
   if(window.matchMedia("(hover:none)").matches || window.innerWidth <= 820){
-    h.textContent = "在屏幕任意处按下拖动即可转向";
+    h.textContent = "按住鼠标左键拖动即可转向 · 右键加速";
   }
 })();
 /* 切到后台自动暂停，避免回来时蛇已经撞死 */
