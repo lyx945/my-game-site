@@ -110,6 +110,16 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
 #hint{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 6px);z-index:19;
   text-align:center;font-size:10px;color:rgba(143,163,173,.72);pointer-events:none;
   text-shadow:0 1px 4px rgba(0,0,0,.7);}
+.hint-pc{display:none;}
+/* 电脑端：快捷键提示固定在左下角，更醒目 */
+@media (hover:hover) and (pointer:fine){
+  #hint{left:12px;right:auto;bottom:12px;text-align:left;font-size:11px;
+    color:rgba(255,200,87,.88);max-width:340px;line-height:1.7;
+    background:rgba(8,16,20,.42);border:1px solid rgba(255,200,87,.2);
+    border-radius:9px;padding:7px 10px;}
+  #hint b{color:#fff;font-weight:800;}
+  .hint-pc{display:block;} .hint-mb{display:none;}
+}
 /* 桌面端也可用浮动摇杆（鼠标按住拖动），不再隐藏 */
 
 /* ===== 右侧蛇设置抽屉 ===== */
@@ -400,7 +410,10 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
       <div id="jsKnob"></div>
     </div>
   </div>
-  <div id="hint">← → 持续转向 · 空格暂停 · 设置面板可暂停</div>
+  <div id="hint">
+    <span class="hint-pc"><b>鼠标左键拖动</b> 转向 · <b>右键/Shift</b> 加速<br><b>WASD / 方向键</b> 转向 · <b>空格</b> 暂停 · <b>🖱️按钮</b> 鼠标跟随</span>
+    <span class="hint-mb">按住屏幕拖动转向 · 双击屏幕并按住加速</span>
+  </div>
 </div>
 
 <!-- 右侧蛇设置抽屉 -->
@@ -497,7 +510,7 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
     <div class="sub">设置会自动保存在本机</div>
     <div class="set-row">
       <label for="swSound">游戏音效</label>
-      <span class="switch"><input type="checkbox" id="swSound" checked><span class="sl"></span></span>
+      <label class="switch"><input type="checkbox" id="swSound" checked><span class="sl"></span></label>
     </div>
     <div class="set-row">
       <label>速度难度</label>
@@ -517,19 +530,19 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
     </div>
     <div class="set-row">
       <label for="swGrid">显示网格线</label>
-      <span class="switch"><input type="checkbox" id="swGrid" checked><span class="sl"></span></span>
+      <label class="switch"><input type="checkbox" id="swGrid" checked><span class="sl"></span></label>
     </div>
     <div class="set-row">
       <label for="swRank">常驻 Top10 榜单</label>
-      <span class="switch"><input type="checkbox" id="swRank" checked><span class="sl"></span></span>
+      <label class="switch"><input type="checkbox" id="swRank" checked><span class="sl"></span></label>
     </div>
     <div class="set-row">
       <label for="swLowFX">低画质模式</label>
-      <span class="switch"><input type="checkbox" id="swLowFX"><span class="sl"></span></span>
+      <label class="switch"><input type="checkbox" id="swLowFX"><span class="sl"></span></label>
     </div>
     <div class="set-row">
       <label for="swMotion">减少震动与动效</label>
-      <span class="switch"><input type="checkbox" id="swMotion"><span class="sl"></span></span>
+      <label class="switch"><input type="checkbox" id="swMotion"><span class="sl"></span></label>
     </div>
     <button class="btn btn-primary" id="btnSetClose">完成</button>
     <button class="btn btn-ghost" id="btnHomeInSet">返回主界面</button>
@@ -587,7 +600,7 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
         <b>是否播放音乐</b>
         <div class="tiny">关闭后静音，游戏音效不受影响</div>
       </div>
-      <span class="switch"><input type="checkbox" id="swMusic"><span class="sl"></span></span>
+      <label class="switch"><input type="checkbox" id="swMusic"><span class="sl"></span></label>
     </div>
     <div class="bgm-sec-title">🎵 常规曲目（7 首）</div>
     <div class="bgm-list" id="bgmList"></div>
@@ -4294,7 +4307,7 @@ window.addEventListener("orientationchange", function(){
 (function(){
   const h = document.getElementById("hint");
   if(window.matchMedia("(hover:none)").matches || window.innerWidth <= 820){
-    h.textContent = "按住鼠标左键拖动即可转向 · 右键加速";
+    
   }
 })();
 /* 切到后台自动暂停，避免回来时蛇已经撞死 */
