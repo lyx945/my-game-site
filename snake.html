@@ -1939,6 +1939,68 @@ function collectOrb(nx, ny){
   return false;
 }
 
+/* ===== 逃生路径：粗网格洪水填充 + 尾部可达性（参考经典 Snake AI） ===== */
+const ESCAPE_CELL = 96;            // 网格边长（世界坐标）
+const ESCAPE_MAX = 150;            // BFS 节点上限，保证性能
+const AI_ESCAPE_CACHE = new WeakMap();   // ai → {t, space, tailReachable}
+
+/* 把世界坐标转成网格 key */
+function ecell(x, y){
+  return (Math.floor(x / ESCAPE_CELL) << 10) | Math.floor(y / ESCAPE_CELL);
+}
+/* 从起点做洪水填充，返回可达格子数（上限 ESCAPE_MAX）与是否到达目标 */
+function aiFlood(ai, sx, sy, tx, ty){
+  const start = ecell(sx, sy), target = ecell(tx, ty);
+  const seen = new Set([start]);
+  const q = [start];
+  let head = 0, tailReach = false;
+  // 障碍：所有蛇身（含玩家）、墙、圈外、刺球
+  const blocked = new Set();
+  function markBody(nodes, skipTail){
+    const lim = nodes.length - (skipTail ? 6 : 0);
+    for(let i = 0; i < lim; i += 2){
+      const n = nodes[i];
+      blocked.add(ecell(n.x, n.y));
+    }
+  }
+  markBody(ai.nodes || [], true);
+  allOpponents().forEach(function(o){ markBody(o.nodes || [], false); });
+  // 玩家身体
+  if(state === "playing") markBody(snake, false);
+  for(let i = 0; i < spikes.length; i++) blocked.add(ecell(spikes[i].x, spikes[i].y));
+  const WORLD_CELL = Math.floor(WORLD / ESCAPE_CELL);
+  while(head < q.length && seen.size < ESCAPE_MAX){
+    const cur = q[head++];
+    if(cur === target){ tailReach = true; }
+    const cx = cur >> 10, cy = cur & 1023;
+    const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+    for(let d = 0; d < 4; d++){
+      const nx = cx + dirs[d][0], ny = cy + dirs[d][1];
+      if(nx < 1 || ny < 1 || nx >= WORLD_CELL-1 || ny >= WORLD_CELL-1) continue;
+      const key = (nx << 10) | ny;
+      if(seen.has(key) || blocked.has(key)) continue;
+      // 突围圈外视为障碍
+      if(mode === "arena" && Math.hypot(nx*ESCAPE_CELL-arenaCX, ny*ESCAPE_CELL-arenaCY) > arenaR) continue;
+      seen.add(key); q.push(key);
+    }
+  }
+  return { space: seen.size, tailReach: tailReach };
+}
+/* 评估 AI 的逃生余量：缓存 0.25s，避免每帧 BFS */
+function aiEscape(ai){
+  const now = performance.now();
+  const c = AI_ESCAPE_CACHE.get(ai);
+  if(c && now - c.t < 250) return c;
+  const nodes = ai.nodes || [];
+  const tail = nodes.length ? nodes[nodes.length-1] : { x:ai.x, y:ai.y };
+  const f = aiFlood(ai, ai.x, ai.y, tail.x, tail.y);
+  const prev = AI_ESCAPE_CACHE.get(ai);
+  const r = { t: now, space: f.space, tailReach: f.tailReach,
+              dirT: prev ? prev.dirT || 0 : 0 };
+  AI_ESCAPE_CACHE.set(ai, r);
+  return r;
+}
+
 /* ===== 困难档 AI：前瞻扫描 + 危险规避 + 截击围堵（轻量规则，不上深度学习） ===== */
 /* 沿 angle 方向前瞻采样，返回到最近危险的距离（越大越安全） */
 function aiLookAhead(ai, angle, maxDist){
@@ -2011,8 +2073,33 @@ function aiHardSteer(ai, targetAngle, dt, emergency){
     const sc = (clear < 90 ? 12 : safeScore * 4) + align * 0.8;
     if(sc > bestScore){ bestScore = sc; bestA = testA; }
   }
+  // 逃生路径检查：空间不足时，改选"逃生余量最大"的方向（参考洪水填充兜底策略）
+  // 节流：方向级 BFS 每 0.25s 最多一次，避免每帧 3AI×11方向 造成卡顿
+  const esc = aiEscape(ai);
+  const need = Math.max(24, ai.bodyFaces.length * 1.5 * (ESCAPE_CELL / BODY_GAP));
+  const nowE = performance.now();
+  const lastDir = AI_ESCAPE_CACHE.get(ai);
+  if((esc.space < need || !esc.tailReach) && (!lastDir || !lastDir.dirT || nowE - lastDir.dirT > 250)){
+    if(lastDir) lastDir.dirT = nowE;
+    let bestSpace = -1;
+    for(let i = 0; i < offsets.length; i++){
+      const cand = targetAngle + offsets[i];
+      let diff = cand - ai.heading;
+      while(diff > Math.PI) diff -= Math.PI*2;
+      while(diff < -Math.PI) diff += Math.PI*2;
+      const reachable = Math.max(-maxTurn, Math.min(maxTurn, diff));
+      const testA = ai.heading + reachable;
+      if(aiLookAhead(ai, testA, LOOK) < 90) continue;      // 仍排除立即撞
+      const px = ai.x + Math.cos(testA) * ESCAPE_CELL * 1.4;
+      const py = ai.y + Math.sin(testA) * ESCAPE_CELL * 1.4;
+      const f = aiFlood(ai, px, py, tailX(ai), tailY(ai));
+      if(f.space > bestSpace){ bestSpace = f.space; bestA = testA; }
+    }
+  }
   return bestA;
 }
+function tailX(ai){ const n = ai.nodes || []; return n.length ? n[n.length-1].x : ai.x; }
+function tailY(ai){ const n = ai.nodes || []; return n.length ? n[n.length-1].y : ai.y; }
 /* 困难档：截击玩家——瞄准其前方预测点，从侧前方逼停 */
 function aiInterceptAngle(ai, hp){
   const pd = Math.hypot(ai.x-hp.x, ai.y-hp.y);
