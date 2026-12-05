@@ -832,13 +832,51 @@ const FOOD_TIERS = [
   { lv:4, name:"史诗", color:"#ffb366", weight:3.5, score:80,  grow:5, stars:"★★★★" },
   { lv:5, name:"传说", color:"#ff7a7a", weight:0.8, score:160, grow:8, stars:"★★★★★" }
 ];
+/* 水果体系：地面食物专用，编号 101~112；同学编号仍是 1~25，互不干扰 */
+const FRUITS = [
+  { id:1,  name:"苹果",   lv:1 },
+  { id:2,  name:"香蕉",   lv:1 },
+  { id:3,  name:"橙子",   lv:1 },
+  { id:4,  name:"柠檬",   lv:2 },
+  { id:5,  name:"猕猴桃", lv:2 },
+  { id:6,  name:"桃子",   lv:2 },
+  { id:7,  name:"杨桃",   lv:3 },
+  { id:8,  name:"葡萄",   lv:3 },
+  { id:9,  name:"草莓",   lv:3 },
+  { id:10, name:"蓝莓",   lv:4 },
+  { id:11, name:"牛油果", lv:4 },
+  { id:12, name:"西瓜",   lv:5 }
+];
+const FRUIT_PATH = "assets/fruit/fruit-";
+const FRUIT_BASE = 100;              // face 编号 >100 表示水果
+function isFruit(face){ return face > FRUIT_BASE; }
+function fruitOf(face){ return FRUITS[face - FRUIT_BASE - 1]; }
+function rollFruit(){
+  // 按稀有度权重抽取（沿用 FOOD_TIERS 的权重）
+  let total = 0;
+  FOOD_TIERS.forEach(function(t){ total += t.weight; });
+  let r = Math.random() * total, ti = FOOD_TIERS.length - 1;
+  for(let i = 0; i < FOOD_TIERS.length; i++){
+    r -= FOOD_TIERS[i].weight;
+    if(r <= 0){ ti = i; break; }
+  }
+  const pool = FRUITS.filter(function(f){ return f.lv === ti + 1; });
+  const chosen = pool[Math.floor(Math.random() * pool.length)] || FRUITS[0];
+  return FRUIT_BASE + chosen.id;
+}
+
 const FACE_PER_TIER = 5;              // 每档 5 位同学
 const FACE_COUNT_KEY = "snake_face_counts";   // { face编号: 拥有过的次数 }
 function faceTier(face){
+  if(isFruit(face)){
+    const fr = fruitOf(face);
+    return FOOD_TIERS[(fr ? fr.lv : 1) - 1];
+  }
   return FOOD_TIERS[Math.min(FOOD_TIERS.length-1, Math.floor((face-1)/FACE_PER_TIER))];
 }
 function faceName(face){
   const t = faceTier(face);
+  if(isFruit(face)){ const fr = fruitOf(face); return t.stars + " " + (fr ? fr.name : "水果"); }
   return t.name + " · " + String(face).padStart(2,"0") + " 号同学";
 }
 /* 按稀有度加权抽一位同学：传说档只有约 0.5% 概率 */
@@ -990,6 +1028,16 @@ function preloadFaces(){
     };
     faces[i] = img;
   }
+  // 水果（透明底）预加载，索引 101~112
+  FRUITS.forEach(function(fr){
+    const fi = FRUIT_BASE + fr.id;
+    const img2 = new Image();
+    img2.src = FRUIT_PATH + fr.id + ".png";
+    img2.onload = function(){
+      for(const k in avatarCache) delete avatarCache[k];
+    };
+    faces[fi] = img2;
+  });
 }
 
 /* 震动反馈：只在稀有拾取/撞击时轻震，避免像手机坏了 */
@@ -1737,9 +1785,9 @@ function hitSpike(who, sx0, sy0){
     const lost = Math.min(count - 2, 12 + Math.floor(Math.random()*8));
     const src = isPlayer ? bodyFaces : who.bodyFaces;
     for(let k = 0; k < lost; k++){
-      const face = src.pop();
+      src.pop();   // 蛇身散落统一变成水果，地面食物不再出现人脸
       foods.push({ x: sp.x + (Math.random()*2-1)*90, y: sp.y + (Math.random()*2-1)*90,
-                   face:face, tier:2 });
+                   face:rollFruit(), tier:2 });
     }
     spawnParticles(sp.x, sp.y, "#c9a0ff", 26, 200);
     if(isPlayer){
@@ -2371,7 +2419,7 @@ function updateAI(dt){
             for(let g = 0; g < pieces; g++){
               const f = ai.bodyFaces[g % Math.max(1, ai.bodyFaces.length)] || ai.headFace;
               foods.push({ x:ai.x + (Math.random()*2-1)*140, y:ai.y + (Math.random()*2-1)*140,
-                face:f, tier:2 });
+                face:rollFruit(), tier:2 });
             }
           }
           addFloater(ai.x, ai.y, "+" + bonus, ai.color);
@@ -2421,6 +2469,7 @@ function updateAI(dt){
         diagInc("aiEat");
         const at = faceTier(f.face);
         for(let g = 0; g < at.grow; g++) ai.bodyFaces.push(f.face);
+        if(!isFruit(f.face)){ collectFace(f.face); addFaceCount(f.face); }
         ai.score += at.score;
         break;
       }
@@ -2456,14 +2505,11 @@ function dropAIFood(ai){
     }
     px = Math.max(60, Math.min(WORLD-60, px));
     py = Math.max(60, Math.min(WORLD-60, py));
-    // 一部分按体型提升等级，其余仍走普通加权
-    let ff;
-    if(Math.random() < 0.45 && quality > 1){
-      const base = (quality - 1) * FACE_PER_TIER + 1;
-      ff = Math.min(FACE_COUNT, base + Math.floor(Math.random() * FACE_PER_TIER));
-    }else{
-      ff = rollFace();
-    }
+    // 按死亡蛇的等级抽取更高档水果
+    let lv = 1;
+    if(Math.random() < 0.55 && quality > 1) lv = Math.min(5, quality);
+    const pool = FRUITS.filter(function(f){ return f.lv === lv; });
+    const ff = FRUIT_BASE + (pool[Math.floor(Math.random()*pool.length)] || FRUITS[0]).id;
     foods.push({ x: px, y: py, face: ff, tier: faceTier(ff).lv });
   }
 }
@@ -2522,7 +2568,7 @@ function spawnFood(reset){
       }
     }
     if(bad) continue;
-    const ff = rollFace();
+    const ff = rollFruit();   // 地面食物 = 水果（同学头像只出现在已有蛇身/AI身上）
     foods.push({ x: p.x, y: p.y, face: ff, tier: faceTier(ff).lv });
   }
 }
@@ -2653,12 +2699,12 @@ function update(dt){
     while(boostAcc >= BOOST_COST_EVERY){
       boostAcc -= BOOST_COST_EVERY;
       if(bodyFaces.length <= 1){ boosting = false; break; }   // 太短就不能再耗
-      const lost = bodyFaces.pop();
+      bodyFaces.pop();
       const tail = snake.length ? snake[snake.length - 1] : headPos();
       foods.push({
         x: tail.x + (Math.random()*2-1)*20,
         y: tail.y + (Math.random()*2-1)*20,
-        face: lost, tier: 2, boost: true
+        face: rollFruit(), tier: 2, boost: true
       });
       if(foods.length > 90) foods.splice(0, foods.length - 90);
     }
@@ -2810,8 +2856,8 @@ function update(dt){
       score += ft.score; eaten++;
       // 高等级食物一次长多节身体，越稀有越值钱
       for(let g = 0; g < ft.grow; g++) bodyFaces.push(f.face);
-      collectFace(f.face);
-      const times = addFaceCount(f.face);
+      if(!isFruit(f.face)){ collectFace(f.face); var times = addFaceCount(f.face); }
+      else{ var times = 1; }
       sfxEat();
       spawnParticles(f.x, f.y, ft.color, ft.lv >= 3 ? 18 : 8, ft.lv >= 3 ? 145 : 85);
       addFloater(f.x, f.y, "+" + ft.score, ft.color);
@@ -2824,7 +2870,8 @@ function update(dt){
         addHitStop(ft.lv >= 5 ? 4 : 2);
         addShake(ft.lv >= 5 ? 0.32 : 0.16);
         addSquash(0.35);
-        toast(ft.stars + " " + ft.name + "！+" + ft.score + " 分 · 长 " + ft.grow + " 节 · 第 " + times + " 次拥有");
+        toast(ft.stars + " " + ft.name + "！+" + ft.score + " 分 · 长 " + ft.grow + " 节" +
+              (isFruit(f.face) ? "" : " · 第 " + times + " 次拥有"));
         beep(880 + ft.lv * 110, .12, "sine", .14);
       }
       if(eaten % 5 === 0) speed = Math.min(MAX_SPEED, Math.round(speed * 1.07));
@@ -3094,6 +3141,22 @@ function getAvatarSprite(faceIdx, radius, stroke, lw, shape){
   const g = c.getContext("2d");
   const mid = size / 2;
   g.save();
+  if(isFruit(faceIdx)){
+    // 水果是透明底 PNG：直接绘制完整轮廓，不做圆形裁剪
+    const img = faces[faceIdx];
+    if(img && img.complete && img.naturalWidth > 0){
+      // 原图主体占画布比例不一，放大让水果与同学头像视觉大小一致
+      const fr = r * 1.28;
+      g.drawImage(img, mid - fr, mid - fr, fr * 2, fr * 2);
+    }else{
+      g.fillStyle = faceTier(faceIdx).color;
+      g.beginPath(); g.arc(mid, mid, r * 0.8, 0, Math.PI*2); g.fill();
+    }
+    g.restore();
+    const sf = { c:c, mid:mid, size:size, ready:!!(img && img.complete && img.naturalWidth>0) };
+    avatarCache[key] = sf;
+    return sf;
+  }
   if(shape !== "face"){
     // 卡通图形：按编号取色，画对应形状
     const hue = (faceIdx * 47) % 360;
