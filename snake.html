@@ -3145,9 +3145,7 @@ function getAvatarSprite(faceIdx, radius, stroke, lw, shape){
     // 水果是透明底 PNG：直接绘制完整轮廓，不做圆形裁剪
     const img = faces[faceIdx];
     if(img && img.complete && img.naturalWidth > 0){
-      // 原图主体占画布比例不一，放大让水果与同学头像视觉大小一致
-      const fr = r * 1.28;
-      g.drawImage(img, mid - fr, mid - fr, fr * 2, fr * 2);
+      g.drawImage(img, mid - r, mid - r, r * 2, r * 2);
     }else{
       g.fillStyle = faceTier(faceIdx).color;
       g.beginPath(); g.arc(mid, mid, r * 0.8, 0, Math.PI*2); g.fill();
