@@ -3130,7 +3130,7 @@ function hide(id){
   document.getElementById(id).classList.remove("show");
 }
 function closeAll(){
-  ["ovStart","ovOver","ovPause","ovSet","ovMusic","ovShare","ovBook","ovLB"].forEach(hide);
+  ["ovStart","ovOver","ovPause","ovSet","ovMusic","ovShare","ovBook","ovLB","ovMulti"].forEach(hide);
 }
 function toast(msg){
   const t = document.getElementById("toast");
@@ -3386,15 +3386,25 @@ canvas.addEventListener("mouseleave", function(){ if(mouseControl) mouseAngle = 
 
 document.getElementById("btnStart").onclick = startGame;
 document.getElementById("btnAgain").onclick = startGame;
-document.getElementById("btnBackStart").onclick = function(){
+/* 返回游戏开始页（选模式界面），不是网站首页 */
+function backToStart(){
+  closeSoftPause();
+  if(timedTimer){ clearInterval(timedTimer); timedTimer = null; }
+  if(mpCountdownTimer){ clearInterval(mpCountdownTimer); mpCountdownTimer = null; }
+  if(mpChannel){ try{ mpClient.removeChannel(mpChannel); }catch(e){} mpChannel = null; }
+  mpReady = false;
+  for(const id in remoteSnakes) removeRemoteSnake(id);
   closeAll(); state = "idle";
   document.getElementById("startBest").textContent = best;
+  document.getElementById("startToday").textContent = loadTodayBest();
+  refreshGhostTip();
   show("ovStart");
-};
+}
+document.getElementById("btnBackStart").onclick = backToStart;
 document.getElementById("btnResume").onclick = resumeGame;
 document.getElementById("btnRestartPause").onclick = startGame;
 const btnHomeInSet = document.getElementById("btnHomeInSet");
-if(btnHomeInSet) btnHomeInSet.onclick = function(){ location.href = "/index.html"; };
+if(btnHomeInSet) btnHomeInSet.onclick = backToStart;
 /* 联机房间 UI 绑定 */
 document.getElementById("btnMultiplayer").onclick = function(){
   show("ovMulti");
