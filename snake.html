@@ -315,7 +315,17 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
   background:rgba(255,255,255,.05);color:var(--gold);text-transform:uppercase;}
 .mp-actions{display:flex;gap:8px;justify-content:center;margin-bottom:10px;}
 .mp-actions button{flex:1;}
+.mp-rules{margin:12px 0 6px;padding:10px;border-radius:10px;background:rgba(255,255,255,.04);
+  border:1px solid var(--line);}
+.mp-rule-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:5px 0;}
+.mp-rule-row label{font-size:11.5px;color:var(--muted);white-space:nowrap;}
+.mp-rule-row .seg{flex:none;}
+.mp-rule-row .seg button{padding:5px 8px;font-size:10.5px;}
 .mp-status{font-size:12px;color:var(--muted);margin:10px 0;min-height:18px;}
+.mp-wait{font-size:12px;color:var(--gold);margin:10px 0;}
+.mp-countdown{font-size:64px;font-weight:900;color:var(--gold);text-align:center;margin:12px 0;
+  line-height:1;font-variant-numeric:tabular-nums;}
+.mp-countdown[hidden],.mp-wait[hidden]{display:none;}
 .mp-players{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:10px 0;}
 .mp-players span{padding:5px 10px;border-radius:8px;background:rgba(255,200,87,.12);
   border:1px solid rgba(255,200,87,.3);font-size:11px;font-weight:700;}
@@ -538,14 +548,34 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
       <input type="text" id="mpCode" maxlength="4" placeholder="4 位房间码" autocomplete="off"
              style="text-transform:uppercase;text-align:center;font-size:22px;letter-spacing:.25em;font-weight:900">
     </div>
+    <div class="mp-rules" id="mpRules">
+      <div class="mp-rule-row">
+        <label>复活机会</label>
+        <div class="seg" id="mpLives">
+          <button data-lives="0">不允许</button>
+          <button data-lives="1" class="on">1 次</button>
+          <button data-lives="3">3 次</button>
+          <button data-lives="5">5 次</button>
+        </div>
+      </div>
+      <div class="mp-rule-row">
+        <label>死亡掉落</label>
+        <div class="seg" id="mpDrop">
+          <button data-drop="1" class="on">爆出食物</button>
+          <button data-drop="0">长度保持</button>
+        </div>
+      </div>
+    </div>
     <div class="mp-actions">
       <button class="btn btn-primary" id="mpCreate">创建房间</button>
       <button class="btn btn-ghost" id="mpJoin">加入房间</button>
     </div>
     <div class="mp-status" id="mpStatus">尚未连接</div>
     <div class="mp-players" id="mpPlayers" hidden></div>
-    <button class="btn btn-ghost" id="mpStart" hidden>进入战场</button>
-    <div class="mp-tip">房间码相同即可看到彼此 · 最多 8 人 · 延迟会影响手感</div>
+    <button class="btn btn-primary" id="mpStart" hidden>开始对局（房主）</button>
+    <div class="mp-wait" id="mpWait" hidden>等待房主开始对局…</div>
+    <div class="mp-countdown" id="mpCountdown" hidden></div>
+    <div class="mp-tip">房主设置规则并控制开始 · 3 秒倒计时后同时随机出生 · 最多 8 人</div>
     <button class="btn btn-ghost" id="mpClose">关闭</button>
   </div>
 </div>
@@ -736,6 +766,9 @@ let mpClient = null, mpChannel = null, mpRoom = "";
 let mpId = "P" + Math.floor(Math.random()*1e9).toString(36);
 let mpName = "", mpPlayers = {}, mpReady = false;
 let mpLastSend = 0, mpLatency = 0;
+let mpHost = "", mpRules = { lives:1, drop:1 };   // 房主与房间规则
+let mpSeed = 0, mpCountdownUntil = 0, mpCountdownTimer = null;
+let mpLivesLeft = 1, mpSpawnX = 0, mpSpawnY = 0;
 const remoteSnakes = {};   // id → 与 aiSnakes 同结构的远端蛇
 const mpDead = {};         // 已死亡玩家 id → 死亡时间
 let lbTop = [];                    // 常驻榜单：云端前10（本地缓存）
@@ -1244,21 +1277,27 @@ function trimTrail(tr, curD, keep){
   }
 }
 
-/* 联机出生点：按玩家 ID 排序分配圆环槽位，保证同房间每人位置不同且两端算得一致 */
+/* 联机出生点：房主随机种子 + 玩家ID哈希 → 两端算得一致但位置随机分散 */
 function mpSpawnPoint(){
-  if(!mpReady || !mpId) return { x: WORLD/2, y: WORLD/2 };
-  const ids = Object.keys(mpPlayers).sort();      // 两端都按 ID 排序，顺序一致
+  // 倒计时期间用已收到的种子算，保证所有人在同一局里用同一套坐标
+  if(!mpReady || !mpSeed) return { x: WORLD/2, y: WORLD/2 };
+  const ids = Object.keys(mpPlayers).sort();
   let slot = ids.indexOf(mpId);
-  if(slot < 0) slot = 0;
-  const total = Math.max(2, ids.length);
-  // 8 个槽位均匀分布在半径 850 的圆上；超出 8 人时复用槽位但角度错开
-  const ang = (slot / total) * Math.PI * 2 + Math.PI / 8;
-  const radius = 850;
+  if(slot < 0) slot = Math.abs(mpId.length) % Math.max(1, ids.length || 1);
+  const total = Math.max(2, ids.length || 2);
+  // 房主随机种子决定整体旋转角 → 每局位置不同；槽位均匀分布 → 保证不互相看到
+  const baseAng = (mpSeed % 100000) / 100000 * Math.PI * 2;
+  const ang = baseAng + (slot / total) * Math.PI * 2;
+  const radius = 900 + ((mpSeed >>> 10) % 5) * 45;   // 900~1080，整局一致
   let x = WORLD/2 + Math.cos(ang) * radius;
   let y = WORLD/2 + Math.sin(ang) * radius;
   x = Math.max(180, Math.min(WORLD-180, x));
   y = Math.max(180, Math.min(WORLD-180, y));
   return { x:x, y:y };
+}
+/* 简易确定性随机（房主生成种子，所有人按同样算法验证） */
+function mpMakeSeed(){
+  return (Math.floor(Math.random()*2147483647) ^ Date.now()) >>> 0;
 }
 
 function resetGame(){
@@ -1737,11 +1776,13 @@ function updateAI(dt){
           // 击败联机玩家：爆出它身体的大串食物 + 更多分
           const bonus = 80 + Math.floor(ai.bodyFaces.length * 2);
           score += bonus;
-          const pieces = Math.min(40, 14 + ai.bodyFaces.length);
-          for(let g = 0; g < pieces; g++){
-            const f = ai.bodyFaces[g % Math.max(1, ai.bodyFaces.length)] || ai.headFace;
-            foods.push({ x:ai.x + (Math.random()*2-1)*140, y:ai.y + (Math.random()*2-1)*140,
-              face:f, tier:2 });
+          if(mpRules.drop){                       // 死亡掉落规则
+            const pieces = Math.min(40, 14 + ai.bodyFaces.length);
+            for(let g = 0; g < pieces; g++){
+              const f = ai.bodyFaces[g % Math.max(1, ai.bodyFaces.length)] || ai.headFace;
+              foods.push({ x:ai.x + (Math.random()*2-1)*140, y:ai.y + (Math.random()*2-1)*140,
+                face:f, tier:2 });
+            }
           }
           addFloater(ai.x, ai.y, "+" + bonus, ai.color);
           toast("⚔️ 击败玩家 " + ai.name + "！+" + bonus + " 分");
@@ -2293,6 +2334,35 @@ function applyCrashShot(){
 
 function gameOver(win){
   if(state === "playing") mpReportDeath("", win ? "win" : "crash");
+  // 联机复活：还有命数就原地重生，不弹结算
+  if(mpReady && mpRules.lives > 0 && mpLivesLeft > 0 && !win){
+    state = "over";                 // 冻结画面，2 秒后由 setTimeout 复活
+    mpLivesLeft--;
+    const savedFaces = bodyFaces.slice();          // 死亡不掉落：保留完整身体
+    const sp = mpSpawnPoint();
+    toast("💀 被击败 · 剩余 " + mpLivesLeft + " 次复活 · 2 秒后重生");
+    sfxDead();
+    buzz([80, 50, 80]);
+    setTimeout(function(){
+      if(state === "over" && mpReady){
+        // 复位到出生点，身体保持
+        const h = headPos();
+        h.x = sp.x; h.y = sp.y;
+        path = []; pathLen = 0;
+        for(let i = 0; i < 24; i++) path.push({ x:sp.x, y:sp.y, d:0 });
+        bodyFaces = mpRules.drop ? [] : savedFaces;  // 掉落规则：0=长度保持
+        rebuildSnake();
+        cam.x = sp.x; cam.y = sp.y;
+        heading = -Math.PI/2; targetAngle = heading;
+        state = "playing";
+        accumulator = 0;
+        mpSpawnX = sp.x; mpSpawnY = sp.y;
+        mpSend("spawn", { x:Math.round(sp.x), y:Math.round(sp.y), a:heading, face:heroFace,
+                          len:bodyFaces.length });
+      }
+    }, 2000);
+    return;
+  }
   state = "over";
   buzz([100, 60, 160]);
   addHitStop(6); addShake(0.85);
@@ -2315,7 +2385,8 @@ function gameOver(win){
   document.getElementById("overTitle").textContent = win ? "🎉 全班到齐！" : "游戏结束";
   document.getElementById("overSub").textContent = win
     ? "你把整个班都装进了队伍里"
-    : (newRecord ? "🏆 新纪录！" : "再来一局，试试更远");
+    : (mpReady ? "联机对局结束 · 剩余 " + mpLivesLeft + " 次复活"
+               : (newRecord ? "🏆 新纪录！" : "再来一局，试试更远"));
   document.getElementById("overScore").textContent = score;
   document.getElementById("overLen").textContent = snake.length;
   document.getElementById("overBest").textContent = best;
@@ -3330,6 +3401,21 @@ document.getElementById("btnMultiplayer").onclick = function(){
   if(!document.getElementById("mpCode").value)
     document.getElementById("mpCode").value = mpRandomCode();
 };
+document.querySelectorAll("#mpLives button").forEach(function(b){
+  b.onclick = function(){
+    if(mpReady && mpId !== mpHost) return;
+    document.querySelectorAll("#mpLives button").forEach(function(x){ x.classList.remove("on"); });
+    b.classList.add("on");
+  };
+});
+document.querySelectorAll("#mpDrop button").forEach(function(b){
+  b.onclick = function(){
+    if(mpReady && mpId !== mpHost) return;
+    document.querySelectorAll("#mpDrop button").forEach(function(x){ x.classList.remove("on"); });
+    b.classList.add("on");
+  };
+});
+
 document.getElementById("mpClose").onclick = function(){ hide("ovMulti"); };
 document.getElementById("mpCreate").onclick = function(){
   const c = document.getElementById("mpCode").value || mpRandomCode();
@@ -3340,15 +3426,11 @@ document.getElementById("mpJoin").onclick = function(){
   mpConnect(document.getElementById("mpCode").value, false);
 };
 document.getElementById("mpStart").onclick = function(){
-  if(!mpReady){ mpStatus("请先连接房间"); return; }
-  mode = "classic";
-  document.querySelectorAll("#modeSeg button").forEach(function(b){
-    b.classList.toggle("on", b.dataset.mode === "classic");
-  });
-  hide("ovMulti");
-  startGame();
-  mpSend("hello", { name: mpName });
-  toast("🌐 已进入房间 " + mpRoom + " · 看看谁在场");
+  if(!mpReady || mpId !== mpHost){ mpStatus("只有房主能开始对局"); return; }
+  const seed = mpMakeSeed();
+  mpSeed = seed;
+  mpSend("start", { seed: seed, rules: mpRules, host: mpHost });
+  mpStartCountdown();
 };
 window.addEventListener("beforeunload", function(){ mpDisconnect(); });
 document.addEventListener("visibilitychange", function(){
@@ -3437,10 +3519,13 @@ function mpRenderPlayers(){
   box.hidden = false;
   box.innerHTML = ids.map(function(id){
     const p = mpPlayers[id];
-    return '<span>' + (id === mpId ? '★ ' : '') + esc(p.name || "同学") + '</span>';
+    return '<span>' + (id === mpHost ? '♛ ' : '') + esc(p.name || "同学") +
+           (id === mpId ? '（你）' : '') + '</span>';
   }).join("");
   const btn = document.getElementById("mpStart");
-  if(btn) btn.hidden = !mpReady;
+  const wait = document.getElementById("mpWait");
+  if(btn) btn.hidden = !mpReady || mpId !== mpHost;
+  if(wait) wait.hidden = !mpReady || mpId === mpHost;
 }
 const MP_SDK_FALLBACK = [
   "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm",
@@ -3480,6 +3565,16 @@ async function mpConnect(code, isCreate){
   mpRoom = code;
   mpPlayers = {};
   mpReady = false;
+  if(isCreate){
+    mpHost = mpId;
+    mpRules = {
+      lives: parseInt(document.querySelector('#mpLives button.on').dataset.lives, 10),
+      drop: parseInt(document.querySelector('#mpDrop button.on').dataset.drop, 10)
+    };
+  }else{
+    mpHost = "";   // 等房主在 here 里告知
+  }
+  mpLivesLeft = mpRules.lives;
   const nm = (document.getElementById("lbName").value || "").trim() ||
              (localStorage.getItem(LB_NAME_KEY) || "") || ("同学" + mpId.slice(-3));
   mpName = nm.slice(0, 10);
@@ -3489,14 +3584,18 @@ async function mpConnect(code, isCreate){
     const d = p.payload;
     if(!d || !d.id || d.id === mpId) return;
     mpPlayers[d.id] = { name: d.name || "同学", last: performance.now() };
+    if(d.host){ mpHost = d.host; }
+    if(d.rules){ mpRules = d.rules; mpLivesLeft = mpRules.lives; }
     // 收到别人 hello 时回一个，保证后来者也能看到我
-    mpSend("here", { name: mpName });
+    mpSend("here", { name: mpName, host: mpHost || null, rules: mpHost === mpId ? mpRules : null });
     mpRenderPlayers();
   });
   mpChannel.on("broadcast", { event: "here" }, function(p){
     const d = p.payload;
     if(!d || !d.id || d.id === mpId) return;
     mpPlayers[d.id] = { name: d.name || "同学", last: performance.now() };
+    if(d.host){ mpHost = d.host; }
+    if(d.rules){ mpRules = d.rules; mpLivesLeft = mpRules.lives; }
     mpRenderPlayers();
   });
   mpChannel.on("broadcast", { event: "state" }, function(p){
@@ -3517,6 +3616,14 @@ async function mpConnect(code, isCreate){
     mpPlayers[d.id] = { name: d.name || r.name, last: performance.now() };
     mpRenderPlayers();
   });
+  mpChannel.on("broadcast", { event: "start" }, function(p){
+    const d = p.payload;
+    if(!d || !d.seed) return;
+    mpSeed = d.seed >>> 0;
+    if(d.rules){ mpRules = d.rules; }
+    if(d.host){ mpHost = d.host; }
+    mpStartCountdown();
+  });
   mpChannel.on("broadcast", { event: "dead" }, function(p){ mpOnDeath(p.payload); });
   mpChannel.on("broadcast", { event: "leave" }, function(p){
     const d = p.payload;
@@ -3533,7 +3640,7 @@ async function mpConnect(code, isCreate){
       mpReady = true;
       mpStatus("已连接房间 " + code + " · 等待玩家…");
       mpPlayers[mpId] = { name: mpName, last: performance.now() };
-      mpSend("hello", { name: mpName });
+      mpSend("hello", { name: mpName, host: mpHost || null, rules: mpHost === mpId ? mpRules : null });
       mpRenderPlayers();
       resolve();
     };
@@ -3622,7 +3729,7 @@ function allOpponents(){
 }
 
 setInterval(function(){
-  if(mpReady) mpSend("here", { name: mpName });
+  if(mpReady) mpSend("here", { name: mpName, host: mpHost || null, rules: mpHost === mpId ? mpRules : null });
   // 清理超过 12 秒没心跳的玩家
   const now = performance.now();
   for(const id in mpPlayers){
@@ -3660,6 +3767,30 @@ function mpIsDead(id){
   const t = mpDead[id];
   return !!t && (performance.now() - t < 8000);
 }
+/* 3 秒同步倒计时：房主点开始后所有人同一时刻进入战场 */
+function mpStartCountdown(){
+  if(mpCountdownTimer){ clearInterval(mpCountdownTimer); mpCountdownTimer = null; }
+  hide("ovMulti");
+  state = "idle";
+  const box = document.getElementById("mpCountdown");
+  mpCountdownUntil = Date.now() + 3000;
+  if(box) box.hidden = false;
+  const tick = function(){
+    const left = Math.ceil((mpCountdownUntil - Date.now()) / 1000);
+    if(box) box.textContent = left > 0 ? String(left) : "GO!";
+    if(Date.now() >= mpCountdownUntil){
+      clearInterval(mpCountdownTimer); mpCountdownTimer = null;
+      if(box) box.hidden = true;
+      mpLivesLeft = mpRules.lives;
+      mode = "classic";
+      startGame();
+      return;
+    }
+  };
+  tick();
+  mpCountdownTimer = setInterval(tick, 100);
+}
+
 function mpBroadcastState(){
   if(!mpReady || state !== "playing") return;
   const now = performance.now();
