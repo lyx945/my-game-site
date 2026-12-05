@@ -1244,8 +1244,26 @@ function trimTrail(tr, curD, keep){
   }
 }
 
+/* 联机出生点：按玩家 ID 排序分配圆环槽位，保证同房间每人位置不同且两端算得一致 */
+function mpSpawnPoint(){
+  if(!mpReady || !mpId) return { x: WORLD/2, y: WORLD/2 };
+  const ids = Object.keys(mpPlayers).sort();      // 两端都按 ID 排序，顺序一致
+  let slot = ids.indexOf(mpId);
+  if(slot < 0) slot = 0;
+  const total = Math.max(2, ids.length);
+  // 8 个槽位均匀分布在半径 850 的圆上；超出 8 人时复用槽位但角度错开
+  const ang = (slot / total) * Math.PI * 2 + Math.PI / 8;
+  const radius = 850;
+  let x = WORLD/2 + Math.cos(ang) * radius;
+  let y = WORLD/2 + Math.sin(ang) * radius;
+  x = Math.max(180, Math.min(WORLD-180, x));
+  y = Math.max(180, Math.min(WORLD-180, y));
+  return { x:x, y:y };
+}
+
 function resetGame(){
-  const cx = WORLD / 2, cy = WORLD / 2;
+  const sp = mpSpawnPoint();
+  const cx = sp.x, cy = sp.y;
   heading = -Math.PI / 2;            // 初始朝上
   targetAngle = heading;
   turnHold = 0;
@@ -3069,6 +3087,17 @@ function startGame(){
   best = readBest();
   state = "playing";
   lastFrame = 0;
+  if(mpReady){
+    const sp = mpSpawnPoint();
+    // 用出生点覆盖蛇头（mpSpawnPoint 已算好，resetGame 也用它）
+    const h = headPos();
+    h.x = sp.x; h.y = sp.y;
+    for(let i = 0; i < path.length; i++){ path[i].x = sp.x; path[i].y = sp.y; path[i].d = 0; }
+    pathLen = 0;
+    cam.x = sp.x; cam.y = sp.y;
+    rebuildSnake();
+    mpSend("spawn", { x: Math.round(sp.x), y: Math.round(sp.y), a: heading, face: heroFace });
+  }
 
   const ts = document.querySelector(".time-stat");
   const td = document.querySelector(".today-stat");
@@ -3481,6 +3510,19 @@ async function mpConnect(code, isCreate){
     const d = p.payload;
     if(!d || !d.id || d.id === mpId) return;
     mpOnRemoteState(d);
+  });
+  mpChannel.on("broadcast", { event: "spawn" }, function(p){
+    const d = p.payload;
+    if(!d || !d.id || d.id === mpId) return;
+    const r = getRemoteSnake(d.id, { name:d.name, face:d.face || 1, x:d.x, y:d.y, a:d.a || 0 });
+    // 强制重置远端蛇到对方真实出生点，避免用旧位置误判碰撞
+    r.x = d.x; r.y = d.y;
+    r.path = []; r.pathLen = 0;
+    for(let i = 0; i < 16; i++) r.path.push({ x:d.x, y:d.y, d:0 });
+    r.bodyFaces = []; r.nodes = [];
+    rebuildAINodes(r);
+    mpPlayers[d.id] = { name: d.name || r.name, last: performance.now() };
+    mpRenderPlayers();
   });
   mpChannel.on("broadcast", { event: "dead" }, function(p){ mpOnDeath(p.payload); });
   mpChannel.on("broadcast", { event: "leave" }, function(p){
