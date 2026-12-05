@@ -316,6 +316,18 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
   color:#ffd9d2;letter-spacing:.02em;text-align:left;
   background:linear-gradient(180deg,transparent,rgba(8,14,18,.92));}
 
+/* 观战 */
+#spectateUI{position:fixed;left:0;right:0;top:8px;z-index:30;display:flex;justify-content:center;
+  pointer-events:none;}
+#spectateUI[hidden]{display:none;}
+.sp-bar{display:flex;align-items:center;gap:10px;padding:6px 12px;border-radius:10px;
+  background:rgba(8,16,20,.72);border:1px solid rgba(255,200,87,.35);
+  font-size:11px;color:#ffc857;pointer-events:auto;}
+.sp-bar b{color:#fff;}
+.sp-tip{color:rgba(143,163,173,.8);}
+.sp-bar button{border:1px solid rgba(255,200,87,.5);background:transparent;color:#ffc857;
+  border-radius:6px;padding:3px 8px;font-size:10px;cursor:pointer;}
+
 /* 联机房间 */
 .mp-code-row{margin:14px 0 10px;}
 .mp-code-row input{width:190px;padding:10px;border-radius:12px;border:1px solid var(--line);
@@ -410,7 +422,12 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
       <div id="jsKnob"></div>
     </div>
   </div>
-  <div id="hint">
+  <div id="spectateUI" hidden>
+  <div class="sp-bar"><span id="spName">观战中</span>
+    <span class="sp-tip">点击屏幕切换 · Esc 退出</span>
+    <button id="spExit">退出观战</button></div>
+</div>
+<div id="hint">
     <span class="hint-pc"><b>鼠标左键拖动</b> 转向 · <b>右键/Shift</b> 加速<br><b>WASD / 方向键</b> 转向 · <b>空格</b> 暂停 · <b>🖱️按钮</b> 鼠标跟随</span>
     <span class="hint-mb">按住屏幕拖动转向 · 双击屏幕并按住加速</span>
   </div>
@@ -488,6 +505,7 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
     <button class="btn btn-primary" id="btnAgain">再来一局</button>
     <button class="btn btn-ghost" id="btnShare">📤 分享战绩</button>
     <button class="btn btn-ghost" id="btnLBOver">🏆 排行榜</button>
+    <button class="btn btn-ghost" id="btnSpectate" hidden>👀 观战</button>
     <button class="btn btn-ghost" id="btnBackStart">返回开始页</button>
     <div class="brand-line">LYX <b>STUDIO</b></div>
   </div>
@@ -789,7 +807,8 @@ let renderAlpha = 1;
 const inputQueue = [];           // 输入缓冲：帧完美响应
 let prevRender = { x: WORLD/2, y: WORLD/2, camX: WORLD/2, camY: WORLD/2, ai: [], body: [] };
 let score = 0, eaten = 0, best = 0;
-let state = "idle";       // idle | playing | paused | softpaused | over
+let state = "idle";       // idle | playing | paused | softpaused | over | spectating
+let spectateTarget = null, spectateIdx = 0;
 let newRecord = false;
 
 let settings = { sound: true, diff: "normal", grid: true, aiLevel: "normal", lowFX: false, showRank: true, reduceMotion: false };
@@ -1285,6 +1304,54 @@ function trimTrail(tr, curD, keep){
       if(trailPool.length < 4000) trailPool.push(removed[i]);
     }
   }
+}
+
+/* 安全出生点：在候选中挑离所有对手（含身体）最远的点，避免出生即被撞 */
+function mpSafeSpawn(){
+  const base = mpSpawnPoint();
+  const SAFE = 420;                    // 安全距离
+  // 收集所有对手的头部和身体采样点
+  const dangers = [];
+  allOpponents().forEach(function(a){
+    if(!a || mpIsDead(a.id)) return;
+    dangers.push({ x:a.x, y:a.y });
+    const ns = a.nodes || [];
+    for(let i = 0; i < ns.length; i += 8){
+      dangers.push({ x:ns[i].x, y:ns[i].y });
+    }
+  });
+  function nearest(x, y){
+    let best = Infinity;
+    for(let i = 0; i < dangers.length; i++){
+      const d = Math.hypot(dangers[i].x - x, dangers[i].y - y);
+      if(d < best) best = d;
+    }
+    return best;
+  }
+  // 候选：基础点 + 周围一圈 + 全图随机点
+  const cands = [base];
+  for(let k = 0; k < 16; k++){
+    const a = k / 16 * Math.PI * 2;
+    for(const r of [260, 520, 820]){
+      cands.push({
+        x: Math.max(180, Math.min(WORLD-180, base.x + Math.cos(a)*r)),
+        y: Math.max(180, Math.min(WORLD-180, base.y + Math.sin(a)*r))
+      });
+    }
+  }
+  for(let k = 0; k < 24; k++){
+    cands.push({
+      x: 180 + Math.random()*(WORLD-360),
+      y: 180 + Math.random()*(WORLD-360)
+    });
+  }
+  let bestPt = base, bestD = -1;
+  for(let i = 0; i < cands.length; i++){
+    const d = nearest(cands[i].x, cands[i].y);
+    if(d > bestD){ bestD = d; bestPt = cands[i]; }
+    if(d >= SAFE) break;                // 足够安全就直接用
+  }
+  return bestPt;
 }
 
 /* 联机出生点：房主随机种子 + 玩家ID哈希 → 两端算得一致但位置随机分散 */
@@ -2349,7 +2416,7 @@ function gameOver(win){
     state = "over";                 // 冻结画面，2 秒后由 setTimeout 复活
     mpLivesLeft--;
     const savedFaces = bodyFaces.slice();          // 死亡不掉落：保留完整身体
-    const sp = mpSpawnPoint();
+    const sp = mpSafeSpawn();
     toast("💀 被击败 · 剩余 " + mpLivesLeft + " 次复活 · 2 秒后重生");
     sfxDead();
     buzz([80, 50, 80]);
@@ -2416,6 +2483,8 @@ function gameOver(win){
   const lbAddBtn = document.getElementById("btnLBAdd");
   if(lbAddBtn){ lbAddBtn.disabled = false; lbAddBtn.textContent = "上传成绩"; }
   applyCrashShot();
+  const spBtn = document.getElementById("btnSpectate");
+  if(spBtn) spBtn.hidden = spectateTargets().length === 0;
   show("ovOver");
 }
 
@@ -3102,7 +3171,20 @@ function loop(t){
   const elapsed = Math.min(0.25, (t - lastFrame) / 1000);
   lastFrame = t;
 
-  if(state === "playing"){
+  if(state === "spectating"){
+    accumulator += elapsed;
+    let steps = 0;
+    const snap = headPos();
+    prevRender.x = snap.x; prevRender.y = snap.y;
+    prevRender.camX = cam.x; prevRender.camY = cam.y;
+    while(accumulator >= FIXED_DT && steps < MAX_SUBSTEPS){
+      updateSpectate(FIXED_DT);
+      accumulator -= FIXED_DT; steps++;
+      if(state !== "spectating") break;
+    }
+    if(steps >= MAX_SUBSTEPS) accumulator = 0;
+    renderAlpha = Math.max(0, Math.min(1, accumulator / FIXED_DT));
+  }else if(state === "playing"){
     accumulator += elapsed;
     let steps = 0;
     while(accumulator >= FIXED_DT && steps < MAX_SUBSTEPS){
@@ -3162,8 +3244,8 @@ function startGame(){
   state = "playing";
   lastFrame = 0;
   if(mpReady){
-    const sp = mpSpawnPoint();
-    // 用出生点覆盖蛇头（mpSpawnPoint 已算好，resetGame 也用它）
+    const sp = mpSafeSpawn();
+    // 用安全出生点覆盖蛇头，避开所有已有对手
     const h = headPos();
     h.x = sp.x; h.y = sp.y;
     for(let i = 0; i < path.length; i++){ path[i].x = sp.x; path[i].y = sp.y; path[i].d = 0; }
@@ -3780,6 +3862,9 @@ function mpOnDeath(d){
     if(state === "playing") gameOver();
     return;
   }
+  if(state === "spectating" && spectateTarget && spectateTarget.id === d.victim){
+    setTimeout(switchSpectate, 300);
+  }
   const r = remoteSnakes[d.victim];
   if(r){
     spawnParticles(r.x, r.y, "#ff8a65", 30, 240);
@@ -4265,6 +4350,71 @@ document.getElementById("btnBook").onclick = function(){
   renderBook(); show("ovBook");
 };
 document.getElementById("btnBookClose").onclick = function(){ hide("ovBook"); };
+/* ===== 观战：死亡后跟随存活玩家/AI，世界继续运行 ===== */
+function spectateTargets(){
+  return allOpponents().filter(function(a){ return a && !mpIsDead(a.id); });
+}
+function startSpectate(){
+  const ts = spectateTargets();
+  if(!ts.length){ toast("没有可观战的对手"); return; }
+  hide("ovOver"); hide("ovStart");
+  spectateIdx = 0;
+  spectateTarget = ts[0];
+  state = "spectating";
+  accumulator = 0; lastFrame = 0;
+  document.getElementById("spectateUI").hidden = false;
+  updateSpectateUI();
+  toast("👀 正在观战 · 点击屏幕切换目标");
+}
+function switchSpectate(){
+  const ts = spectateTargets();
+  if(!ts.length){ exitSpectate(); return; }
+  spectateIdx = (spectateIdx + 1) % ts.length;
+  spectateTarget = ts[spectateIdx];
+  updateSpectateUI();
+}
+function updateSpectateUI(){
+  const el = document.getElementById("spName");
+  if(el && spectateTarget){
+    el.innerHTML = "👀 观战 <b>" + esc(spectateTarget.name || "玩家") + "</b> · " +
+                   (spectateTarget.score || 0) + " 分";
+  }
+}
+function exitSpectate(){
+  state = "over";
+  spectateTarget = null;
+  document.getElementById("spectateUI").hidden = true;
+  show("ovOver");
+}
+function updateSpectate(dt){
+  // 世界继续跑：AI、远端蛇、粒子、食物、圈
+  updateAI(dt);
+  updateRemoteSnakes(dt);
+  updateKillFeed(dt);
+  updateParticles(dt);
+  updateAirdrop(dt);
+  updateFloatingOrb(dt);
+  if(mode === "arena"){
+    arenaT += dt;
+    const stage = Math.floor(arenaT / ARENA_EVERY);
+    if(stage > arenaStage){
+      arenaStage = stage;
+      arenaR = nextZone ? nextZone.r : arenaR;
+      arenaCX = nextZone ? nextZone.cx : arenaCX;
+      arenaCY = nextZone ? nextZone.cy : arenaCY;
+      nextZone = arenaR > ARENA_MIN ? makeNextZone() : null;
+    }
+  }
+  // 镜头跟随目标（指数平滑）
+  if(spectateTarget && !mpIsDead(spectateTarget.id)){
+    const t = 1 - Math.exp(-6 * dt);
+    cam.x += (spectateTarget.x - cam.x) * t;
+    cam.y += (spectateTarget.y - cam.y) * t;
+  }else{
+    switchSpectate();
+  }
+}
+
 function openLB(){
   lbMode = mode;
   syncLBTabs();
@@ -4274,6 +4424,16 @@ function openLB(){
   show("ovLB");
 }
 document.getElementById("btnLB").onclick = openLB;
+document.getElementById("btnSpectate").onclick = startSpectate;
+document.getElementById("spExit").onclick = exitSpectate;
+canvas.addEventListener("pointerdown", function(e){
+  if(state !== "spectating") return;
+  e.preventDefault();
+  switchSpectate();
+}, { passive: false });
+document.addEventListener("keydown", function(e){
+  if(state === "spectating" && e.key === "Escape"){ e.preventDefault(); exitSpectate(); }
+});
 const btnLBOver = document.getElementById("btnLBOver");
 if(btnLBOver) btnLBOver.onclick = openLB;
 document.getElementById("btnLBClose").onclick = function(){
