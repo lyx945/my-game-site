@@ -655,6 +655,8 @@ const SET_KEY  = "snake_settings";
 /* AI 难度：转向速度、感知半径、是否抢食/围堵 */
 /* 突围模式：安全区随时间收缩 */
 const ARENA_START = 1500, ARENA_MIN = 420, ARENA_STEP = 120, ARENA_EVERY = 10;  // 每10秒缩120
+const ARENA_DAMAGE = [18, 24, 32, 42, 55];   // 圈外伤害随阶段递增
+const SPIKE_COUNT = 8, SPIKE_TRIGGER = 30;  // 刺球数量 / 触发所需节数
 const AI_LEVELS = {
   easy:   { turn: 2.0, sense: 900,  aggro: 0,    speed: 0.85, label: "简单" },
   normal: { turn: 2.9, sense: 1600, aggro: 0.35, speed: 0.98, label: "普通" },
@@ -693,6 +695,8 @@ let lastFrame = 0;
 const BOOST_MULT = 1.75, BOOST_COST_EVERY = 0.30;   // 加速倍率 / 每0.3秒掉一节
 let boosting = false, boostAcc = 0;
 let floatingOrb = null, orbT = 0;   // 会逃跑的高价值浮动球
+let airdrop = null, airdropT = 0;   // 空投 {x,y,landed,face,t}
+let spikes = [];                   // 刺球 [{x,y,r,hitUntil}]
 let lbTop = [];                    // 常驻榜单：云端前10（本地缓存）
 const FIXED_DT = 1 / 60;
 const MAX_SUBSTEPS = 4;          // 防死亡螺旋：单帧最多补 4 步
@@ -725,8 +729,14 @@ let hitStopUntil = 0;              // 顿帧截止（只冻结实体，不冻结
 let shakeTrauma = 0;               // 屏幕震动强度，平方衰减
 let shakeX = 0, shakeY = 0;
 let squash = 0;                    // 蛇头挤压值，回弹衰减
-let arenaR = ARENA_START;          // 当前安全区半径
+const killFeed = [];               // 击杀播报 {text,color,t}
+let killStreak = 0, streakUntil = 0;   // 连杀计数与窗口
+let lastMyRank = 99, rankFlash = null; // 名次变化提示
+let arenaR = ARENA_START;          // 当前伤害圈半径（红圈）
+let arenaCX = WORLD/2, arenaCY = WORLD/2;   // 当前圈心
+let nextZone = null;               // 预告圈（白圈）：{cx,cy,r}
 let arenaT = 0;                    // 突围模式已过秒数
+let arenaStage = 0;                // 当前阶段
 let arenaHP = 100;                 // 圈外扣血
 let ghostRec = [];                 // 本局轨迹 [{t,x,y}]
 let ghostTimer = 0;
@@ -1201,20 +1211,25 @@ function resetGame(){
   speed = BASE_SPEED[settings.diff] || BASE_SPEED.normal;
   powerup = null; powerupLife = 0; wallPass = 0; shieldUntil = 0;
   sprintUntil = 0; magnetUntil = 0; sprintBaseSpeed = 0; burst = null;
-  arenaR = ARENA_START; arenaT = 0; arenaHP = 100;
+  arenaR = ARENA_START; arenaCX = WORLD/2; arenaCY = WORLD/2;
+  arenaT = 0; arenaStage = 0; arenaHP = 100; nextZone = null;
   ghost = loadGhost(); ghostClock = 0;
   ghostRec = []; ghostTimer = 0;
   boosting = false; boostAcc = 0; accumulator = 0; inputQueue.length = 0;
   while(particles.length) particlePool.push(particles.pop());
   floaters.length = 0; scoreShown = score;
+  killFeed.length = 0; killStreak = 0; streakUntil = 0; streakBanner = null;
+  lastMyRank = 99; rankFlash = null;
   hitStopUntil = 0; shakeTrauma = 0; shakeX = 0; shakeY = 0; squash = 0;
   crashShot = ""; crashLabel = "";
   const csBox0 = document.getElementById("crashShotBox");
   if(csBox0) csBox0.hidden = true;    // 重开时收起上一局的失败截图
   floatingOrb = null; orbT = 0;
+  airdrop = null; airdropT = 0;
   timeLeft = 60;
   rebuildSnake();
   spawnAI();
+  spawnSpikes();
   spawnFood(true);
   syncHUD();
 }
@@ -1304,6 +1319,52 @@ function spawnAI(){
     });
   }
 }
+/* 刺球：大蛇撞上会掉一截身体并爆食物，小蛇可安全穿过（引诱反杀） */
+function spawnSpikes(){
+  spikes = [];
+  for(let i = 0; i < SPIKE_COUNT; i++){
+    let x, y, tries = 0;
+    do{
+      x = WORLD * (0.15 + Math.random() * 0.7);
+      y = WORLD * (0.15 + Math.random() * 0.7);
+      tries++;
+    }while(Math.hypot(x - WORLD/2, y - WORLD/2) < 400 && tries < 30);
+    spikes.push({ x:x, y:y, r:34, hitUntil:0, phase:Math.random()*6.28 });
+  }
+}
+function hitSpike(who, sx0, sy0){
+  // 返回是否真的触发（太短/冷却中不触发）
+  const now = performance.now();
+  for(let i = 0; i < spikes.length; i++){
+    const sp = spikes[i];
+    if(now < sp.hitUntil) continue;
+    if(Math.hypot(sx0 - sp.x, sy0 - sp.y) > sp.r + HEAD_R) continue;
+    const isPlayer = (who === "player");
+    const count = isPlayer ? bodyFaces.length : (who.bodyFaces ? who.bodyFaces.length : 0);
+    if(count < SPIKE_TRIGGER) continue;         // 小蛇安全穿过
+    sp.hitUntil = now + 2500;
+    // 掉一段身体
+    const lost = Math.min(count - 2, 12 + Math.floor(Math.random()*8));
+    const src = isPlayer ? bodyFaces : who.bodyFaces;
+    for(let k = 0; k < lost; k++){
+      const face = src.pop();
+      foods.push({ x: sp.x + (Math.random()*2-1)*90, y: sp.y + (Math.random()*2-1)*90,
+                   face:face, tier:2 });
+    }
+    spawnParticles(sp.x, sp.y, "#c9a0ff", 26, 200);
+    if(isPlayer){
+      toast("🌵 撞上刺球！掉了 " + lost + " 节，快抢回食物");
+      addHitStop(5); addShake(0.6); buzz([60,40,90]);
+      pushKill("你 被刺球爆了 " + lost + " 节", "#c9a0ff", false);
+    }else{
+      pushKill(who.name + " 撞刺球爆了", "#c9a0ff", false);
+    }
+    if(foods.length > 70) capFoods();
+    return true;
+  }
+  return false;
+}
+
 function rebuildAINodes(ai){
   const p = ai.path;
   const grown = ai.bodyFaces.length;
@@ -1330,6 +1391,115 @@ function rebuildAINodes(ai){
     nd.y = p1.y + (p2.y-p1.y)*k;
   }
 }
+/* 大逃杀双圈：在当前圈内随机选下一圈中心，避免固定缩向地图中心 */
+function makeNextZone(){
+  const nr = Math.max(ARENA_MIN, arenaR - ARENA_STEP);
+  // 圈心随机偏移，但保证新圈完全落在当前圈内
+  const room = Math.max(0, arenaR - nr);
+  const ang = Math.random() * Math.PI * 2;
+  const off = Math.sqrt(Math.random()) * room * 0.85;
+  let cx = arenaCX + Math.cos(ang) * off;
+  let cy = arenaCY + Math.sin(ang) * off;
+  cx = Math.max(nr + 40, Math.min(WORLD - nr - 40, cx));
+  cy = Math.max(nr + 40, Math.min(WORLD - nr - 40, cy));
+  return { cx:cx, cy:cy, r:nr };
+}
+
+/* 空投：定时空降传说级食物，带降落伞动画，制造争抢焦点 */
+function updateAirdrop(dt){
+  airdropT += dt;
+  if(!airdrop && airdropT > 28 && Math.random() < dt * 0.7){
+    const h = headPos();
+    const ang = Math.random() * Math.PI * 2;
+    const dist = 420 + Math.random() * 260;
+    let x = h.x + Math.cos(ang) * dist;
+    let y = h.y + Math.sin(ang) * dist;
+    x = Math.max(120, Math.min(WORLD - 120, x));
+    y = Math.max(120, Math.min(WORLD - 120, y));
+    if(mode === "arena" && Math.hypot(x - arenaCX, y - arenaCY) > arenaR - 100){
+      x = arenaCX + (Math.random()*2-1) * (arenaR - 200);
+      y = arenaCY + (Math.random()*2-1) * (arenaR - 200);
+    }
+    airdrop = { x:x, y:y, t:0, landed:false, face:21 + Math.floor(Math.random()*5) };
+    toast("🪂 空投！传说级同学正在降落");
+    beep(660, .18, "sine", .12);
+  }
+  if(!airdrop) return;
+  airdrop.t += dt;
+  if(!airdrop.landed && airdrop.t > 1.8){ airdrop.landed = true; }
+}
+function collectAirdrop(nx, ny){
+  if(!airdrop || !airdrop.landed) return false;
+  if(Math.hypot(airdrop.x - nx, airdrop.y - ny) < HEAD_R + BODY_R + 16){
+    score += 500; eaten++;
+    for(let g = 0; g < 15; g++) bodyFaces.push(airdrop.face);
+    collectFace(airdrop.face); addFaceCount(airdrop.face);
+    spawnParticles(airdrop.x, airdrop.y, "#ffe178", 30, 230);
+    addFloater(airdrop.x, airdrop.y, "+500", "#ffe178");
+    toast("🪂 抢到空投！+500 分 · 长 15 节");
+    sfxRecord(); buzz([40,30,40,30,80]);
+    addHitStop(5); addShake(0.5);
+    airdrop = null; airdropT = 0;
+    syncHUD();
+    return true;
+  }
+  return false;
+}
+
+/* 击杀播报 + 连杀徽章（FPS 类成熟反馈，接上已有 juice） */
+const STREAK_TIERS = [
+  { n:2, label:"DOUBLE KILL", color:"#8fd6a0" },
+  { n:3, label:"TRIPLE KILL", color:"#7ec8ff" },
+  { n:5, label:"RAMPAGE",     color:"#c9a0ff" },
+  { n:8, label:"UNSTOPPABLE", color:"#ffb366" }
+];
+function pushKill(text, color, isMe){
+  killFeed.push({ text:text, color:color || "#9fb3ab", t:0, me:!!isMe });
+  if(killFeed.length > 5) killFeed.shift();
+  if(isMe){
+    killStreak++;
+    streakUntil = performance.now() + 6000;
+    for(let i = STREAK_TIERS.length - 1; i >= 0; i--){
+      if(killStreak === STREAK_TIERS[i].n){
+        showStreakBanner(STREAK_TIERS[i]);
+        break;
+      }
+    }
+  }
+}
+let streakBanner = null;
+function showStreakBanner(tier){
+  streakBanner = { label:tier.label, color:tier.color, t:0 };
+  sfxRecord();
+  buzz([30, 25, 30, 25, 45]);
+  addShake(0.35);
+}
+function updateKillFeed(dt){
+  for(let i = killFeed.length - 1; i >= 0; i--){
+    killFeed[i].t += dt;
+    if(killFeed[i].t > 4.5) killFeed.splice(i, 1);
+  }
+  if(streakBanner){
+    streakBanner.t += dt;
+    if(streakBanner.t > 1.6) streakBanner = null;
+  }
+  if(performance.now() > streakUntil && killStreak > 0) killStreak = 0;
+  // 名次变化：上升时给个提示（Fortnite 式）
+  if(state === "playing"){
+    const rows = liveRankRows();
+    let myRank = 99;
+    for(let i = 0; i < rows.length; i++) if(rows[i].me){ myRank = i + 1; break; }
+    if(lastMyRank < 99 && myRank < lastMyRank){
+      rankFlash = { from:lastMyRank, to:myRank, t:0 };
+    }
+    lastMyRank = myRank;
+  }
+  if(rankFlash){
+    rankFlash.t += dt;
+    if(rankFlash.t > 1.5) rankFlash = null;
+  }
+}
+
 /* 官方 floating orb：会游走、玩家靠近就逃、价值远高于普通食物 */
 function updateFloatingOrb(dt){
   orbT += dt;
@@ -1418,8 +1588,10 @@ function updateAI(dt){
     const margin = 260;
     const dc = Math.hypot(ai.x - WORLD/2, ai.y - WORLD/2);
     if(ai.x < margin || ai.x > WORLD - margin || ai.y < margin || ai.y > WORLD - margin ||
-       (mode === "arena" && dc > arenaR - 90)){
-      want = Math.atan2(WORLD/2 - ai.y, WORLD/2 - ai.x);
+       (mode === "arena" && Math.hypot(ai.x - arenaCX, ai.y - arenaCY) > arenaR - 90)){
+      const goalX = (mode === "arena") ? arenaCX : WORLD/2;
+      const goalY = (mode === "arena") ? arenaCY : WORLD/2;
+      want = Math.atan2(goalY - ai.y, goalX - ai.x);
     }
     // 3) 偶尔 wander，避免几条蛇轨迹重合
     ai.wander += dt * 0.7;
@@ -1438,6 +1610,17 @@ function updateAI(dt){
       }
     });
 
+    // AI 避让刺球（长蛇尤其怕）
+    if(ai.bodyFaces.length >= SPIKE_TRIGGER){
+      spikes.forEach(function(sp){
+        const d = Math.hypot(sp.x - ai.x, sp.y - ai.y);
+        if(d > 0 && d < 220){
+          const away = Math.atan2(ai.y - sp.y, ai.x - sp.x);
+          want += Math.sin(away - want) * 0.55 * (1 - d/220);
+        }
+      });
+    }
+
     // 平滑转向
     let diff = want - ai.heading;
     while(diff > Math.PI) diff -= Math.PI*2;
@@ -1451,7 +1634,9 @@ function updateAI(dt){
     if(nx < 30 || nx > WORLD-30 || ny < 30 || ny > WORLD-30){
       ai.x = Math.max(32, Math.min(WORLD-32, nx));
       ai.y = Math.max(32, Math.min(WORLD-32, ny));
-      ai.heading = Math.atan2(WORLD/2 - ai.y, WORLD/2 - ai.x) + (Math.random()-0.5);
+      const gx = (mode === "arena") ? arenaCX : WORLD/2;
+      const gy = (mode === "arena") ? arenaCY : WORLD/2;
+      ai.heading = Math.atan2(gy - ai.y, gx - ai.x) + (Math.random()-0.5);
       return;
     }
     const oldHead = ai.path[ai.path.length-1];
@@ -1477,6 +1662,7 @@ function updateAI(dt){
         addFaceCount(eatenFace);
         dropAIFood(ai);
         sfxEat();
+        pushKill("你 吃掉 " + ai.name, ai.color, true);
         spawnParticles(ai.x, ai.y, ai.color, 22, 180);
         addFloater(ai.x, ai.y, "+50", ai.color);
         buzz([45, 30, 70]);
@@ -1496,6 +1682,9 @@ function updateAI(dt){
         return;
       }
     }
+
+    // 刺球：长蛇 AI 也会被爆身体
+    hitSpike(ai, ai.x, ai.y);
 
     // 5) 吃食物（竞争）
     for(let i = foods.length - 1; i >= 0; i--){
@@ -1580,10 +1769,10 @@ function spawnFood(reset){
       p = randWorldPoint(80);
     }
     // 突围模式：食物不能刷到安全区外
-    if(mode === "arena" && Math.hypot(p.x - WORLD/2, p.y - WORLD/2) > arenaR - 60){
+    if(mode === "arena" && Math.hypot(p.x - arenaCX, p.y - arenaCY) > arenaR - 60){
       const ang = Math.random() * Math.PI * 2;
       const rr = Math.sqrt(Math.random()) * (arenaR - 100);
-      p = { x: WORLD/2 + Math.cos(ang)*rr, y: WORLD/2 + Math.sin(ang)*rr };
+      p = { x: arenaCX + Math.cos(ang)*rr, y: arenaCY + Math.sin(ang)*rr };
     }
     // 别刷在蛇身上、也别刷在别的食物上
     let bad = false;
@@ -1735,6 +1924,7 @@ function update(dt){
     boostAcc = 0;
   }
 
+  updateKillFeed(dt);
   updateParticles(dt);
   // 屏幕震动：trauma 平方映射 + 指数衰减，避免机械感
   if(shakeTrauma > 0){
@@ -1745,31 +1935,38 @@ function update(dt){
   }else{ shakeX = 0; shakeY = 0; }
   // 蛇头挤压回弹
   if(squash !== 0) squash *= Math.exp(-dt * 9);
+  updateAirdrop(dt);
   updateFloatingOrb(dt);
 
-  // 突围模式：安全区收缩 + 圈外持续掉血
+  // 突围模式：双圈（红圈伤害 / 白圈预告）+ 随机圈心 + 伤害递增
   if(mode === "arena"){
     arenaT += dt;
     const stage = Math.floor(arenaT / ARENA_EVERY);
-    const newR = Math.max(ARENA_MIN, ARENA_START - stage * ARENA_STEP);
-    if(newR < arenaR){
-      arenaR = newR;
-      toast("🔥 安全区缩小至 " + Math.round(arenaR) + " · 快进圈！");
+    // 第一阶段的白圈在开局就生成
+    if(!nextZone) nextZone = makeNextZone();
+    if(stage > arenaStage){
+      arenaStage = stage;
+      // 预告圈变成当前伤害圈
+      arenaR = nextZone.r;
+      arenaCX = nextZone.cx; arenaCY = nextZone.cy;
+      nextZone = arenaR > ARENA_MIN ? makeNextZone() : null;
+      toast("🔥 安全区收缩！" + (nextZone ? "下一圈已预告 · 快转移" : "最终决战圈！"));
       beep(320, .18, "sawtooth", .1);
+      addShake(0.25);
     }
     const hp0 = headPos();
-    const distC = Math.hypot(hp0.x - WORLD/2, hp0.y - WORLD/2);
+    const distC = Math.hypot(hp0.x - arenaCX, hp0.y - arenaCY);
     if(distC > arenaR){
-      arenaHP -= dt * 18;
+      const dmg = ARENA_DAMAGE[Math.min(ARENA_DAMAGE.length - 1, arenaStage)];
+      arenaHP -= dt * dmg;
       if(arenaHP <= 0){
         arenaHP = 0;
         captureCrash(hp0.x, hp0.y, "血量耗尽 · 倒在安全区外");
         return gameOver();
       }
-      // 圈外减速
       speed = Math.max(MIN_SPEED, BASE_SPEED[settings.diff] - 35);
     }else if(nowMs >= sprintUntil){
-      arenaHP = Math.min(100, arenaHP + dt * 8);   // 圈内缓慢回血
+      arenaHP = Math.min(100, arenaHP + dt * 8);
     }
   }
 
@@ -1828,6 +2025,7 @@ function update(dt){
   trimTrail(path, pathLen, keepLen);
 
   rebuildSnake();
+  hitSpike("player", nx, ny);
 
   // 玩家头撞到任意 AI（头或身体）→ 护盾期间免疫，否则失败
   if(state === "playing" && !shielded){
@@ -1849,6 +2047,7 @@ function update(dt){
   // 碰到自己的身体不会死亡（按用户需求移除自撞判定）
 
   collectOrb(nx, ny);
+  collectAirdrop(nx, ny);
 
   // ---- 吃食物 ----
   for(let i = foods.length - 1; i >= 0; i--){
@@ -2189,19 +2388,32 @@ function render(t){
   if(wt > 0) ctx.fillRect(0, 0, W, Math.max(0, wt));
   if(wb < H) ctx.fillRect(0, Math.max(0, wb), W, H - Math.max(0, wb));
 
-  // 突围模式：安全区圆圈 + 圈外红色覆盖
+  // 突围模式：白圈预告 + 红圈伤害 + 圈外红雾
   if(mode === "arena"){
-    const ccx = sx(WORLD/2), ccy = sy(WORLD/2), rr = arenaR * Z;
+    const ccx = sx(arenaCX), ccy = sy(arenaCY), rr = arenaR * Z;
     ctx.save();
-    // 圈外遮红
     ctx.beginPath();
     ctx.rect(0, 0, W, H);
     ctx.arc(ccx, ccy, rr, 0, Math.PI * 2, true);
-    ctx.fillStyle = "rgba(220,60,50,.13)"; ctx.fill("evenodd");
-    // 圈线
+    ctx.fillStyle = "rgba(220,60,50," + (0.1 + arenaStage * 0.025).toFixed(2) + ")";
+    ctx.fill("evenodd");
+    // 红圈（当前伤害边界）
     ctx.beginPath(); ctx.arc(ccx, ccy, rr, 0, Math.PI * 2);
-    ctx.strokeStyle = "rgba(255,120,90,.85)"; ctx.lineWidth = 3;
+    ctx.strokeStyle = "rgba(255,110,85,.9)"; ctx.lineWidth = 3;
     ctx.setLineDash([12, 8]); ctx.stroke(); ctx.setLineDash([]);
+    // 白圈（下一阶段预告，PUBG 式）
+    if(nextZone){
+      const wx = sx(nextZone.cx), wy = sy(nextZone.cy), wr = nextZone.r * Z;
+      ctx.beginPath(); ctx.arc(wx, wy, wr, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(235,245,240,.8)"; ctx.lineWidth = 2.5;
+      ctx.setLineDash([4, 6]); ctx.stroke(); ctx.setLineDash([]);
+      if(wx > -wr && wx < W+wr && wy > -wr && wy < H+wr){
+        ctx.fillStyle = "rgba(235,245,240,.75)";
+        ctx.font = "10px system-ui,sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "top";
+        ctx.fillText("下一圈", wx, wy - wr - 12);
+      }
+    }
     ctx.restore();
   }
 
@@ -2259,6 +2471,68 @@ function render(t){
       ctx.fillText(ft.stars, fx, fy + r + 2);
     }
   });
+
+  // 刺球：紫色带刺障碍，大蛇的战术地形
+  for(let i = 0; i < spikes.length; i++){
+    const sp = spikes[i];
+    const px = sx(sp.x), py = sy(sp.y);
+    if(px < -60 || px > W + 60 || py < -60 || py > H + 60) continue;
+    const cool = performance.now() < sp.hitUntil;
+    const rr = sp.r * Z;
+    const pulse = 1 + Math.sin(t/260 + sp.phase) * 0.06;
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.beginPath();
+    for(let k = 0; k < 12; k++){
+      const a = k / 12 * Math.PI * 2;
+      const rad = (k % 2 ? rr * 0.72 : rr) * pulse;
+      const xx = Math.cos(a) * rad, yy = Math.sin(a) * rad;
+      if(k === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
+    }
+    ctx.closePath();
+    ctx.fillStyle = cool ? "rgba(120,90,140,.25)" : "rgba(160,110,210,.55)";
+    ctx.fill();
+    ctx.strokeStyle = cool ? "rgba(180,150,200,.3)" : "rgba(200,150,255,.85)";
+    ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = cool ? "rgba(200,180,220,.3)" : "rgba(240,210,255,.9)";
+    ctx.font = "bold " + Math.round(12*Z) + "px system-ui,sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("✦", 0, 0);
+    ctx.restore();
+  }
+
+  // 空投：降落伞下降 + 落地光柱
+  if(airdrop){
+    const ax = sx(airdrop.x), ay = sy(airdrop.y);
+    if(ax > -60 && ax < W+60 && ay > -80 && ay < H+60){
+      const dropY = airdrop.landed ? 0 : (1 - Math.min(1, airdrop.t / 1.8)) * 160 * Z;
+      const py = ay - dropY;
+      // 光柱
+      const beam = ctx.createLinearGradient(ax, py - 120*Z, ax, py + 40*Z);
+      beam.addColorStop(0, "rgba(255,225,120,0)");
+      beam.addColorStop(1, "rgba(255,225,120,.28)");
+      ctx.fillStyle = beam;
+      ctx.fillRect(ax - 16*Z, py - 120*Z, 32*Z, 160*Z);
+      // 降落伞
+      if(!airdrop.landed){
+        ctx.beginPath();
+        ctx.arc(ax, py - 26*Z, 20*Z, Math.PI, 0);
+        ctx.fillStyle = "rgba(255,225,120,.85)"; ctx.fill();
+        ctx.strokeStyle = "rgba(255,255,255,.6)"; ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(ax - 20*Z, py - 26*Z); ctx.lineTo(ax - 8*Z, py - 6*Z);
+        ctx.moveTo(ax + 20*Z, py - 26*Z); ctx.lineTo(ax + 8*Z, py - 6*Z);
+        ctx.stroke();
+      }
+      const r = 20 * Z * (1 + Math.sin(t/200)*0.08);
+      drawGlow(ax, py, r*2.2, "rgba(255,225,120,.5)");
+      drawAvatar(ax, py, r, airdrop.face, { stroke:"#ffe178", lw:2.8 });
+      ctx.fillStyle = "#ffe178";
+      ctx.font = "bold " + Math.round(10*Z) + "px system-ui,sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      ctx.fillText("空投 +500", ax, py + r + 4);
+    }
+  }
 
   // 浮动星：会逃跑的高价值球，金色脉动大星
   if(floatingOrb){
@@ -2540,10 +2814,11 @@ function render(t){
     for(let i = 0; i < Math.min(rows.length, maxRows); i++){
       const r = rows[i];
       ctx.fillStyle = r.me ? "#ffc857" : (r.ai ? (r.color || "#9fb3ab") : "rgba(220,234,230,.8)");
-      ctx.font = (r.me ? "bold " : "") + "10px system-ui,sans-serif";
+      ctx.font = ((r.me || i === 0) ? "bold " : "") + "10px system-ui,sans-serif";
       ctx.textAlign = "left";
       const nm = String(r.name).slice(0, 8);
-      ctx.fillText((i+1) + ". " + nm, bx + 8, by + 18 + i*lineH);
+      const crown = (i === 0) ? "♛ " : "";
+      ctx.fillText(crown + (i+1) + ". " + nm, bx + 8, by + 18 + i*lineH);
       ctx.textAlign = "right";
       ctx.fillText(String(r.score), bx + boxW - 8, by + 18 + i*lineH);
     }
@@ -2559,12 +2834,58 @@ function render(t){
     ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
   }
 
+  // 击杀播报（右上，榜单下方滚动）
+  if(state === "playing" && killFeed.length){
+    const bw = 156, bx = W - bw - 10;
+    const by0 = settings.showRank !== false ? 62 + 18 + Math.min(10, liveRankRows().length) * 14 + 8 : 66;
+    for(let i = 0; i < killFeed.length; i++){
+      const k = killFeed[i];
+      const fade = Math.max(0, Math.min(1, (4.5 - k.t) * 2));
+      const yy = by0 + i * 17;
+      ctx.globalAlpha = fade;
+      ctx.fillStyle = k.me ? "rgba(255,200,87,.16)" : "rgba(8,16,20,.48)";
+      roundRect(bx, yy, bw, 15, 4); ctx.fill();
+      ctx.fillStyle = k.color;
+      ctx.font = (k.me ? "bold " : "") + "9.5px system-ui,sans-serif";
+      ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      ctx.fillText(k.text.slice(0, 18), bx + 6, yy + 8);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // 排名上升提示
+  if(rankFlash && state === "playing"){
+    const k = rankFlash.t / 1.5;
+    ctx.globalAlpha = Math.max(0, Math.min(1, (1 - k) * 2));
+    ctx.fillStyle = "#8fd6a0";
+    ctx.font = "bold 13px system-ui,sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("↑ 排名上升 " + rankFlash.from + " → " + rankFlash.to, W/2, H*0.24);
+    ctx.globalAlpha = 1;
+  }
+
+  // 连杀横幅（屏幕中央，短暂）
+  if(streakBanner){
+    const k = streakBanner.t / 1.6;
+    const alpha = k < 0.15 ? k / 0.15 : (1 - k) / 0.85;
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    ctx.fillStyle = streakBanner.color;
+    ctx.font = "900 " + Math.round(Math.min(38, W * 0.075)) + "px system-ui,sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(streakBanner.label, W/2, H * 0.33);
+    ctx.font = "12px system-ui,sans-serif";
+    ctx.fillStyle = "rgba(255,255,255,.8)";
+    ctx.fillText("连吃 " + killStreak + " 条", W/2, H * 0.33 + 28);
+    ctx.globalAlpha = 1;
+  }
+
   // 蛇王徽章：身体足够长时给个成就反馈
   if(state === "playing" && snake.length >= 120){
     ctx.fillStyle = "rgba(255,200,87,.9)";
     ctx.font = "11px system-ui,sans-serif";
     ctx.textAlign = "right"; ctx.textBaseline = "top";
-    ctx.fillText("👑 蛇王 · " + snake.length + " 节", W - 14, 58);
+    const isTop = liveRankRows().length && liveRankRows()[0].me;
+    ctx.fillText((isTop ? "♛ 蛇王 · " : "🐍 长蛇 · ") + snake.length + " 节", W - 14, 58);
   }
 
   // 突围模式：血量条 + 下次收缩倒计时
@@ -2580,7 +2901,8 @@ function render(t){
     ctx.font = "10px system-ui,sans-serif";
     ctx.textAlign = "center"; ctx.textBaseline = "top";
     const left = ARENA_EVERY - (arenaT % ARENA_EVERY);
-    ctx.fillText("安全区 " + Math.round(arenaR) + " · " + Math.ceil(left) + "s 后缩小", W/2, by + 12);
+    ctx.fillText("安全区 " + Math.round(arenaR) + " · " + Math.ceil(left) + "s 后缩小 · 圈外伤害 " +
+      ARENA_DAMAGE[Math.min(ARENA_DAMAGE.length-1, arenaStage)], W/2, by + 12);
   }
 
   // 生效中的道具状态（顶部中间）
@@ -2669,7 +2991,8 @@ function startGame(){
   const ts = document.querySelector(".time-stat");
   const td = document.querySelector(".today-stat");
   if(mode === "arena"){
-    arenaR = ARENA_START; arenaT = 0; arenaHP = 100;
+    arenaR = ARENA_START; arenaCX = WORLD/2; arenaCY = WORLD/2;
+    arenaT = 0; arenaStage = 0; arenaHP = 100; nextZone = makeNextZone();
     if(ts){ ts.hidden = true; }
     if(td) td.style.display = "";
   }
