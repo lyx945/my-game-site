@@ -878,6 +878,11 @@ function lengthZoom(){
   if(n <= 20) return 1;
   return Math.max(0.55, 1 - Math.log2(n / 20) * 0.075);
 }
+/* 蛇越长大越粗：半径按节数渐近增长，20节起 1x → 400节约 2.2x（有上限） */
+function bodyScale(n){
+  if(!n || n <= 20) return 1;
+  return Math.min(2.2, 1 + Math.log2(n / 20) * 0.20);
+}
 
 let snake = [];           // [{x,y,face}] —— 沿路径等距采样的身体节点
 let path = [];            // [{x,y,d}] —— 蛇头走过的世界坐标轨迹，d 为累计里程
@@ -1811,7 +1816,7 @@ function updateAirdrop(dt){
 }
 function collectAirdrop(nx, ny){
   if(!airdrop || !airdrop.landed) return false;
-  if(Math.hypot(airdrop.x - nx, airdrop.y - ny) < HEAD_R + BODY_R + 16){
+  if(Math.hypot(airdrop.x - nx, airdrop.y - ny) < (HEAD_R + BODY_R)*bodyScale(bodyFaces.length) + 16){
     score += 500; eaten++;
     for(let g = 0; g < 15; g++) bodyFaces.push(airdrop.face);
     collectFace(airdrop.face); addFaceCount(airdrop.face);
@@ -1917,7 +1922,7 @@ function updateFloatingOrb(dt){
 }
 function collectOrb(nx, ny){
   if(!floatingOrb) return false;
-  if(Math.hypot(floatingOrb.x - nx, floatingOrb.y - ny) < HEAD_R + BODY_R + 12){
+  if(Math.hypot(floatingOrb.x - nx, floatingOrb.y - ny) < (HEAD_R + BODY_R)*bodyScale(bodyFaces.length) + 12){
     score += 300; eaten++;
     for(let g = 0; g < 12; g++) bodyFaces.push(floatingOrb.face);
     collectFace(floatingOrb.face); addFaceCount(floatingOrb.face);
@@ -2090,7 +2095,8 @@ function updateAI(dt){
     // 5) 吃食物（竞争）
     for(let i = foods.length - 1; i >= 0; i--){
       const f = foods[i];
-      if(Math.hypot(f.x - nx, f.y - ny) < HEAD_R + BODY_R + 4){
+      const aRad = (HEAD_R + BODY_R) * bodyScale(ai.bodyFaces.length);
+      if(Math.hypot(f.x - ai.x, f.y - ai.y) < aRad + 4){
         foods.splice(i,1);
         const at = faceTier(f.face);
         for(let g = 0; g < at.grow; g++) ai.bodyFaces.push(f.face);
@@ -2436,13 +2442,15 @@ function update(dt){
     for(let k = 0; k < opponents.length; k++){
       const ai = opponents[k];
       if(mpIsDead(ai.id)) continue;
-      if(Math.hypot(nx - ai.x, ny - ai.y) < HEAD_R + BODY_R - 2){
+      const mineR = (HEAD_R + BODY_R) * bodyScale(bodyFaces.length);
+        const hisR = (HEAD_R + BODY_R) * bodyScale(ai.bodyFaces.length);
+        if(Math.hypot(nx - ai.x, ny - ai.y) < (mineR + hisR) * 0.5 - 2){
         captureCrash(ai.x, ai.y, "撞上了 " + ai.name + " 的头");
         if(ai.remote) mpReportDeath(ai.id, "head");
         return gameOver();
       }
       for(let q = 1; q < ai.nodes.length; q++){
-        if(Math.hypot(nx - ai.nodes[q].x, ny - ai.nodes[q].y) < HEAD_R + BODY_R - 3){
+        if(Math.hypot(nx - ai.nodes[q].x, ny - ai.nodes[q].y) < mineR*0.45 + hisR*0.55 - 3){
           captureCrash(ai.nodes[q].x, ai.nodes[q].y, "撞上了 " + ai.name + " 的身体");
           if(ai.remote) mpReportDeath(ai.id, "body");
           return gameOver();
@@ -2459,7 +2467,8 @@ function update(dt){
   // ---- 吃食物 ----
   for(let i = foods.length - 1; i >= 0; i--){
     const f = foods[i];
-    if(Math.hypot(f.x - nx, f.y - ny) < HEAD_R + BODY_R + 4){
+    const pRad = (HEAD_R + BODY_R) * bodyScale(bodyFaces.length);
+    if(Math.hypot(f.x - nx, f.y - ny) < pRad + 4){
       foods.splice(i, 1);
       const ft = faceTier(f.face);
       score += ft.score; eaten++;
@@ -3115,7 +3124,7 @@ function render(t){
       ctx.beginPath();
       ctx.moveTo(sx(ai.nodes[0].x), sy(ai.nodes[0].y));
       for(let i=1;i<ai.nodes.length;i++) ctx.lineTo(sx(ai.nodes[i].x), sy(ai.nodes[i].y));
-      ctx.lineWidth = BODY_R*1.5*Z; ctx.lineCap="round"; ctx.lineJoin="round";
+      ctx.lineWidth = BODY_R*1.5*Z*bodyScale(ai.bodyFaces.length); ctx.lineCap="round"; ctx.lineJoin="round";
       ctx.strokeStyle = ai.color + (isRemote ? "55" : "33"); ctx.stroke();
     }
     for(let i=ai.nodes.length-1;i>=1;i--){
@@ -3123,13 +3132,13 @@ function render(t){
       const cx=sx(b.x), cy=sy(b.y);
       if(cx<-40||cx>W+40||cy<-40||cy>H+40) continue;
       ctx.globalAlpha = isRemote ? .9 : .72;
-      drawAvatar(cx,cy,BODY_R*.92*Z,b.face,{stroke:ai.color,lw:isRemote?1.8:1.5});
+      drawAvatar(cx,cy,BODY_R*.92*Z*bodyScale(ai.bodyFaces.length),b.face,{stroke:ai.color,lw:isRemote?1.8:1.5});
       ctx.globalAlpha=1;
     }
     const hx=sx(ai.x), hy=sy(ai.y);
     if(hx>-40&&hx<W+40&&hy>-40&&hy<H+40){
       ctx.globalAlpha = isRemote ? 1 : .85;
-      drawAvatar(hx,hy,HEAD_R*Z,ai.nodes[0]?ai.nodes[0].face:1,{stroke:ai.color,lw:2.6});
+      drawAvatar(hx,hy,HEAD_R*Z*bodyScale(ai.bodyFaces.length),ai.nodes[0]?ai.nodes[0].face:1,{stroke:ai.color,lw:2.6});
       ctx.globalAlpha=1;
       // 联机玩家带底色标签，避免名字看不清
       if(isRemote){
@@ -3155,7 +3164,7 @@ function render(t){
       else ctx.lineTo(px, py);
     }
     if(started){
-      ctx.lineWidth = BODY_R * 1.7 * Z;
+      ctx.lineWidth = BODY_R * 1.7 * Z * bodyScale(snake.length);
       ctx.lineCap = "round"; ctx.lineJoin = "round";
       ctx.strokeStyle = "rgba(255,200,87,.055)";
       ctx.stroke();
@@ -3176,7 +3185,9 @@ function render(t){
     const cx = sx(wx), cy = sy(wy);
     if(cx < -margin || cx > W + margin || cy < -margin || cy > H + margin) continue;
     const tr = i / Math.max(1, snake.length - 1);
-    const r = BODY_R * Z * (1 - tr * 0.12);
+    // 长蛇整体变粗，尾部略细保持锥形
+    const bs = bodyScale(snake.length);
+    const r = BODY_R * Z * bs * (1 - tr * 0.12);
     if(drawShadow){
       ctx.beginPath();
       ctx.arc(cx + 2.5*Z, cy + 3.5*Z, r, 0, Math.PI*2);
@@ -3227,7 +3238,7 @@ function render(t){
   // 蛇头
   if(snake.length){
     const cx = sx(headDrawX), cy = sy(headDrawY);
-    const hr = (HEAD_R + 1) * Z;
+    const hr = (HEAD_R + 1) * Z * bodyScale(snake.length);
     drawGlow(cx, cy, hr * 1.9, "rgba(255,200,87,.34)");
 
     const shielded = performance.now() < shieldUntil;
