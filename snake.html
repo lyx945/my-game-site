@@ -92,11 +92,12 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
   border-radius:0;touch-action:none;background:#0f1b21;}
 
 /* ===== 虚拟方向键 ===== */
-#pad{position:fixed;left:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);z-index:20;
-  display:flex;align-items:center;justify-content:center;}
-#joystick{position:relative;width:132px;height:132px;border-radius:50%;touch-action:none;
-  background:radial-gradient(circle,rgba(255,200,87,.06),rgba(255,255,255,.03) 70%);
-  border:1px solid rgba(255,200,87,.28);box-shadow:0 6px 24px rgba(0,0,0,.35), inset 0 0 24px rgba(0,0,0,.3);}
+#pad{position:fixed;inset:0;z-index:20;pointer-events:none;}   /* 浮动摇杆覆盖层，不挡其他点击 */
+#joystick{position:absolute;width:132px;height:132px;border-radius:50%;touch-action:none;
+  pointer-events:none;opacity:0;transition:opacity .14s ease-out;
+  background:radial-gradient(circle,rgba(255,200,87,.09),rgba(255,255,255,.03) 70%);
+  border:1px solid rgba(255,200,87,.32);box-shadow:0 6px 24px rgba(0,0,0,.35), inset 0 0 24px rgba(0,0,0,.3);}
+#joystick.show{opacity:1;}
 .js-ring{position:absolute;inset:14px;border-radius:50%;border:1px dashed rgba(255,255,255,.12);}
 .js-cross{position:absolute;inset:0;}
 .js-cross:before,.js-cross:after{content:"";position:absolute;background:rgba(255,255,255,.07);}
@@ -412,7 +413,7 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
       <button type="button" data-mode="arena">🔥 突围模式</button>
     </div>
     <ul class="rule-list">
-      <li>手机拖圆形摇杆转向，电脑方向键/WASD</li>
+      <li>手机在屏幕任意处按下即出摇杆，电脑方向键/WASD</li>
       <li>电脑可点 🖱️ 开启鼠标跟随，速率不变</li>
       <li>撞 AI 会失败；AI 撞你会被你吃掉 +30</li>
       <li>按住 Shift / 鼠标左键 / 手机双击 加速，会消耗身体换速度</li>
@@ -505,6 +506,10 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
     <div class="set-row">
       <label for="swLowFX">低画质模式</label>
       <span class="switch"><input type="checkbox" id="swLowFX"><span class="sl"></span></span>
+    </div>
+    <div class="set-row">
+      <label for="swMotion">减少震动与动效</label>
+      <span class="switch"><input type="checkbox" id="swMotion"><span class="sl"></span></span>
     </div>
     <button class="btn btn-primary" id="btnSetClose">完成</button>
     <button class="btn btn-ghost" id="btnHomeInSet">返回主界面</button>
@@ -699,7 +704,7 @@ let score = 0, eaten = 0, best = 0;
 let state = "idle";       // idle | playing | paused | softpaused | over
 let newRecord = false;
 
-let settings = { sound: true, diff: "normal", grid: true, aiLevel: "normal", lowFX: false, showRank: true };
+let settings = { sound: true, diff: "normal", grid: true, aiLevel: "normal", lowFX: false, showRank: true, reduceMotion: false };
 
 /* 玩法状态 */
 let mode = "classic";              // classic | timed | arena
@@ -712,6 +717,14 @@ let sprintUntil = 0;               // 冲刺截止
 let magnetUntil = 0;               // 磁铁截止
 let sprintBaseSpeed = 0;           // 冲刺前的基础速度
 let burst = null;                  // 炸弹爆炸特效 {x,y,t,r}
+const particles = [];              // 活跃粒子（对象池复用）
+const particlePool = [];
+const floaters = [];               // 浮动数字 {x,y,t,text,color}
+let scoreShown = 0;                // HUD 分数滚动显示值
+let hitStopUntil = 0;              // 顿帧截止（只冻结实体，不冻结音频/输入）
+let shakeTrauma = 0;               // 屏幕震动强度，平方衰减
+let shakeX = 0, shakeY = 0;
+let squash = 0;                    // 蛇头挤压值，回弹衰减
 let arenaR = ARENA_START;          // 当前安全区半径
 let arenaT = 0;                    // 突围模式已过秒数
 let arenaHP = 100;                 // 圈外扣血
@@ -748,11 +761,46 @@ function preloadFaces(){
   }
 }
 
+/* 震动反馈：只在稀有拾取/撞击时轻震，避免像手机坏了 */
+function buzz(pattern){
+  if(settings.reduceMotion) return;
+  if(!navigator.vibrate) return;
+  try{ navigator.vibrate(pattern); }catch(e){}
+}
+document.getElementById("swMotion").onchange = function(){
+  settings.reduceMotion = this.checked;
+  saveSettings();
+  if(this.checked){
+    buzz(0);
+    shakeTrauma = 0; shakeX = 0; shakeY = 0; squash = 0;
+    hitStopUntil = 0;
+    while(particles.length) particlePool.push(particles.pop());
+    floaters.length = 0;
+  }
+  toast(this.checked ? "已减少震动与动效" : "已恢复完整反馈");
+};
+
+/* 撞击反馈：顿帧只冻结实体推进，音频/输入/镜头照常 */
+function addHitStop(frames){
+  if(settings.reduceMotion) return;
+  hitStopUntil = Math.max(hitStopUntil, performance.now() + Math.min(8, frames) * 16.7);
+}
+function addShake(amount){
+  if(settings.reduceMotion) return;
+  shakeTrauma = Math.min(1, shakeTrauma + amount);
+}
+function addSquash(v){
+  if(settings.reduceMotion) return;
+  squash = Math.max(-1, Math.min(1, squash + v));
+}
+
 /* ================== 音效（Web Audio 现场合成） ================== */
 let AC = null;
-function beep(freq, dur, type, vol){
+function beep(freq, dur, type, vol, fixed){
   if(!settings.sound) return;
   dur = dur || .07; type = type || "sine"; vol = (vol === undefined) ? .13 : vol;
+  // 重复音效 ±10% 随机变调，避免听腻
+  if(!fixed) freq *= 0.9 + Math.random() * 0.2;
   try{
     AC = AC || new (window.AudioContext || window.webkitAudioContext)();
     if(AC.state === "suspended") AC.resume();
@@ -783,6 +831,49 @@ function sfxRecord(){
   [600, 800, 1000].forEach(function(f, i){
     setTimeout(function(){ beep(f, .12, "sine", .12); }, i * 110);
   });
+}
+
+/* ===== 粒子与浮动数字（对象池，避免每帧 new） ===== */
+function spawnParticles(x, y, color, count, speed){
+  if(settings.reduceMotion) return;
+  const n = Math.min(30, count || 8);
+  for(let i = 0; i < n; i++){
+    const p = particlePool.pop() || { x:0, y:0, vx:0, vy:0, life:0, max:0, color:"", size:0 };
+    const a = Math.random() * Math.PI * 2;
+    const sp = (speed || 90) * (0.45 + Math.random() * 0.9);
+    p.x = x; p.y = y;
+    p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp;
+    p.max = p.life = 0.28 + Math.random() * 0.38;
+    p.color = color; p.size = 2 + Math.random() * 3;
+    particles.push(p);
+  }
+}
+function updateParticles(dt){
+  for(let i = particles.length - 1; i >= 0; i--){
+    const p = particles[i];
+    p.life -= dt;
+    if(p.life <= 0){
+      particles.splice(i, 1);
+      if(particlePool.length < 500) particlePool.push(p);
+      continue;
+    }
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    p.vx *= 0.93; p.vy *= 0.93;             // 阻尼
+  }
+  for(let i = floaters.length - 1; i >= 0; i--){
+    floaters[i].t += dt;
+    if(floaters[i].t > 0.95) floaters.splice(i, 1);
+  }
+  // 分数滚动追近
+  if(scoreShown !== score){
+    const d = score - scoreShown;
+    scoreShown += Math.abs(d) < 2 ? d : d * Math.min(1, dt * 9);
+    if(Math.abs(score - scoreShown) < 1) scoreShown = score;
+  }
+}
+function addFloater(x, y, text, color){
+  if(settings.reduceMotion) return;
+  floaters.push({ x:x, y:y, t:0, text:text, color:color || "#ffc857" });
 }
 
 /* ================== 布局 ================== */
@@ -971,6 +1062,7 @@ function loadAll(){
       if(AI_LEVELS[s.aiLevel]) settings.aiLevel = s.aiLevel;
       if(typeof s.lowFX === "boolean") settings.lowFX = s.lowFX;
       if(typeof s.showRank === "boolean") settings.showRank = s.showRank;
+      if(typeof s.reduceMotion === "boolean") settings.reduceMotion = s.reduceMotion;
     }
   }catch(e){}
   const today = loadTodayBest();
@@ -991,6 +1083,7 @@ function loadAll(){
   document.getElementById("swGrid").checked = settings.grid;
   document.getElementById("swRank").checked = settings.showRank !== false;
   document.getElementById("swLowFX").checked = !!settings.lowFX;
+  document.getElementById("swMotion").checked = !!settings.reduceMotion;
   syncDiffUI();
   syncAIUI();
   refreshGhostTip();
@@ -1112,6 +1205,9 @@ function resetGame(){
   ghost = loadGhost(); ghostClock = 0;
   ghostRec = []; ghostTimer = 0;
   boosting = false; boostAcc = 0; accumulator = 0; inputQueue.length = 0;
+  while(particles.length) particlePool.push(particles.pop());
+  floaters.length = 0; scoreShown = score;
+  hitStopUntil = 0; shakeTrauma = 0; shakeX = 0; shakeY = 0; squash = 0;
   crashShot = ""; crashLabel = "";
   const csBox0 = document.getElementById("crashShotBox");
   if(csBox0) csBox0.hidden = true;    // 重开时收起上一局的失败截图
@@ -1172,7 +1268,7 @@ function headPos(){
 }
 
 function syncHUD(){
-  document.getElementById("uiScore").textContent = score;
+  document.getElementById("uiScore").textContent = Math.round(scoreShown);
   document.getElementById("uiBest").textContent = best;
   document.getElementById("uiToday").textContent = loadTodayBest();
   document.getElementById("uiLen").textContent = snake.length;
@@ -1276,6 +1372,10 @@ function collectOrb(nx, ny){
     collectFace(floatingOrb.face); addFaceCount(floatingOrb.face);
     toast("✨ 抓住浮动星！+300 分 · 长 12 节");
     sfxRecord();
+    spawnParticles(floatingOrb.x, floatingOrb.y, "#ffe178", 28, 210);
+    addFloater(floatingOrb.x, floatingOrb.y, "+300", "#ffe178");
+    buzz([28, 25, 28, 25, 60]);
+    addHitStop(5); addShake(0.45); addSquash(0.5);
     floatingOrb = null; orbT = 0;
     syncHUD();
     return true;
@@ -1377,6 +1477,10 @@ function updateAI(dt){
         addFaceCount(eatenFace);
         dropAIFood(ai);
         sfxEat();
+        spawnParticles(ai.x, ai.y, ai.color, 22, 180);
+        addFloater(ai.x, ai.y, "+50", ai.color);
+        buzz([45, 30, 70]);
+        addHitStop(4); addShake(0.5); addSquash(0.4);
         toast("😋 吃掉 " + ai.name + " +30 · 爆出食物！");
         syncHUD();
         // AI 重置到远处，继续竞争
@@ -1578,6 +1682,9 @@ function applyPowerup(){
 /* 连续运动核心：按 dt 转向 + 前进 + 路径采样 + 碰撞 */
 function update(dt){
   const nowMs = performance.now();
+  // 顿帧：实体不动，但输入队列/计时/粒子仍继续
+  const frozen = nowMs < hitStopUntil;
+  const moveDt = frozen ? 0 : dt;
   // 消费输入缓冲（帧完美响应）
   while(inputQueue.length){
     const inp = inputQueue.shift();
@@ -1628,6 +1735,16 @@ function update(dt){
     boostAcc = 0;
   }
 
+  updateParticles(dt);
+  // 屏幕震动：trauma 平方映射 + 指数衰减，避免机械感
+  if(shakeTrauma > 0){
+    shakeTrauma = Math.max(0, shakeTrauma - dt * 2.2);
+    const amp = shakeTrauma * shakeTrauma * 16;
+    shakeX = (Math.random() * 2 - 1) * amp;
+    shakeY = (Math.random() * 2 - 1) * amp;
+  }else{ shakeX = 0; shakeY = 0; }
+  // 蛇头挤压回弹
+  if(squash !== 0) squash *= Math.exp(-dt * 9);
   updateFloatingOrb(dt);
 
   // 突围模式：安全区收缩 + 圈外持续掉血
@@ -1670,6 +1787,7 @@ function update(dt){
   if(Math.abs(diff) > Math.PI * 0.5){
     heading = targetAngle;
     turnHold = 0;
+    addSquash(-0.3); addShake(0.12);
   }else{
     const maxTurn = TURN_RATE * 1.6 * dt;   // 小幅调整也更跟手
     heading += Math.max(-maxTurn, Math.min(maxTurn, diff));
@@ -1680,8 +1798,8 @@ function update(dt){
   // ---- 前进 ----
   const h = headPos();
   const moveSpeed = boosting ? Math.min(MAX_SPEED * 1.35, speed * BOOST_MULT) : speed;
-  let nx = h.x + Math.cos(heading) * moveSpeed * dt;
-  let ny = h.y + Math.sin(heading) * moveSpeed * dt;
+  let nx = h.x + Math.cos(heading) * moveSpeed * moveDt;
+  let ny = h.y + Math.sin(heading) * moveSpeed * moveDt;
   const shielded = performance.now() < shieldUntil;
 
   // 围墙：只有穿墙/无敌才能穿过去（穿到对侧）
@@ -1744,7 +1862,13 @@ function update(dt){
       collectFace(f.face);
       const times = addFaceCount(f.face);
       sfxEat();
+      spawnParticles(f.x, f.y, ft.color, ft.lv >= 3 ? 18 : 8, ft.lv >= 3 ? 145 : 85);
+      addFloater(f.x, f.y, "+" + ft.score, ft.color);
       if(ft.lv >= 3){
+        buzz(ft.lv >= 5 ? [35, 30, 55] : 25);   // 稀有轻震，传说双震
+        addHitStop(ft.lv >= 5 ? 4 : 2);
+        addShake(ft.lv >= 5 ? 0.32 : 0.16);
+        addSquash(0.35);
         toast(ft.stars + " " + ft.name + "！+" + ft.score + " 分 · 长 " + ft.grow + " 节 · 第 " + times + " 次拥有");
         beep(880 + ft.lv * 110, .12, "sine", .14);
       }
@@ -1765,10 +1889,16 @@ function update(dt){
     if(powerupLife <= 0) powerup = null;
   }
 
-  // ---- 摄像机平滑跟随，蛇头始终在屏幕中心 ----
-  const ease = Math.min(1, dt * 7);
-  cam.x += (nx - cam.x) * ease;
-  cam.y += (ny - cam.y) * ease;
+  // ---- 摄像机：指数平滑（帧率无关）+ 朝行进方向前瞻 ----
+  // 资料公式：t = 1 - exp(-rate * dt)，rate 5~12；普通 7.5，Boost 时更跟手
+  const rate = boosting ? 10 : 7.5;
+  const t = 1 - Math.exp(-rate * dt);
+  // 前瞻：把目标点放在蛇头前方，越高速看得越远
+  const look = (boosting ? 105 : 62) / ZOOM;
+  const tx = nx + Math.cos(heading) * look;
+  const ty = ny + Math.sin(heading) * look;
+  cam.x += (tx - cam.x) * t;
+  cam.y += (ty - cam.y) * t;
 
   // AI 在玩家判定之后行动，保证「玩家撞 AI」优先于「AI 撞玩家」
   if(state === "playing") updateAI(dt);
@@ -1871,6 +2001,12 @@ function applyCrashShot(){
 
 function gameOver(win){
   state = "over";
+  buzz([100, 60, 160]);
+  addHitStop(6); addShake(0.85);
+  if(snake.length){
+    const hp = headPos();
+    spawnParticles(hp.x, hp.y, "#ff8a65", 30, 250);
+  }
   if(timedTimer){ clearInterval(timedTimer); timedTimer = null; }
   // 只比较「进入本局时」的最高分，避免任何中途改写 best 造成误判
   const baseline = readBest();
@@ -2013,8 +2149,9 @@ function render(t){
   const viewY = prevRender.camY + (cam.y - prevRender.camY) * A;
 
   // 摄像机：世界中心 → 屏幕中心（乘 ZOOM 实现视野缩放）
-  const ox = W / 2 - viewX * ZOOM;
-  const oy = H / 2 - viewY * ZOOM;
+  // 屏幕震动只加在渲染偏移上，绝不写回 cam（与模拟解耦）
+  const ox = W / 2 - viewX * ZOOM + shakeX;
+  const oy = H / 2 - viewY * ZOOM + shakeY;
   const sx = function(x){ return Math.round(x * ZOOM + ox); };
   const sy = function(y){ return Math.round(y * ZOOM + oy); };
   const Z = ZOOM;
@@ -2066,6 +2203,36 @@ function render(t){
     ctx.strokeStyle = "rgba(255,120,90,.85)"; ctx.lineWidth = 3;
     ctx.setLineDash([12, 8]); ctx.stroke(); ctx.setLineDash([]);
     ctx.restore();
+  }
+
+  // 粒子爆点 + 浮动数字
+  if(particles.length){
+    for(let i = 0; i < particles.length; i++){
+      const p = particles[i];
+      const px = sx(p.x), py = sy(p.y);
+      if(px < -20 || px > W + 20 || py < -20 || py > H + 20) continue;
+      const k = p.life / p.max;
+      ctx.globalAlpha = k;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(px, py, Math.max(0.5, p.size * Z * (0.5 + k * 0.5)), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  if(floaters.length){
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    for(let i = 0; i < floaters.length; i++){
+      const f = floaters[i];
+      const k = f.t / 0.95;
+      const px = sx(f.x), py = sy(f.y) - k * 46 * Z;
+      if(px < -40 || px > W + 40 || py < -40 || py > H + 40) continue;
+      ctx.globalAlpha = 1 - k * k;
+      ctx.fillStyle = f.color;
+      ctx.font = "bold " + Math.round((15 + (1 - k) * 5) * Z) + "px system-ui,sans-serif";
+      ctx.fillText(f.text, px, py);
+    }
+    ctx.globalAlpha = 1;
   }
 
   // 食物：脉冲光环 + 头像
@@ -2292,10 +2459,20 @@ function render(t){
       }
     }
     ctx.globalAlpha = flash;
+    // 挤压回弹：沿朝向拉伸、垂直方向压缩（或反过来，用于掉头）
+    const sq = squash;
+    if(Math.abs(sq) > 0.02){
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(heading);
+      ctx.scale(1 + sq * 0.22, 1 - sq * 0.18);
+      ctx.translate(-cx, -cy);
+    }
     drawAvatar(cx, cy, hr, heroFace, {
       stroke: shielded ? "#ba68c8" : (boosting ? "#ffe178" : "#ffc857"),
       lw: shielded ? 3.4 : 2.6
     });
+    if(Math.abs(sq) > 0.02) ctx.restore();
     ctx.globalAlpha = 1;
     // 护盾可见光罩
     if(shielded){
@@ -2370,6 +2547,16 @@ function render(t){
       ctx.textAlign = "right";
       ctx.fillText(String(r.score), bx + boxW - 8, by + 18 + i*lineH);
     }
+  }
+
+  // 突围低血量暗角：屏幕边缘泛红，提示危险
+  if(mode === "arena" && state === "playing" && arenaHP < 35){
+    const danger = 1 - arenaHP / 35;
+    const vg = ctx.createRadialGradient(W/2, H/2, Math.min(W,H)*0.28,
+                                        W/2, H/2, Math.max(W,H)*0.72);
+    vg.addColorStop(0, "rgba(220,40,40,0)");
+    vg.addColorStop(1, "rgba(220,40,40," + (danger * 0.38).toFixed(2) + ")");
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
   }
 
   // 蛇王徽章：身体足够长时给个成就反馈
@@ -2587,7 +2774,9 @@ document.addEventListener("visibilitychange", function(){ if(document.hidden) cl
 /* ===== Boost：按住加速（用体型换速度），松开即停 ===== */
 function setBoost(on){
   if(state !== "playing"){ boosting = false; return; }
+  const was = boosting;
   boosting = !!on && bodyFaces.length > 1;
+  if(boosting && !was){ addSquash(0.25); addShake(0.1); }
   if(boosting && settings.sound) beep(660, .05, "sine", .05);
 }
 document.addEventListener("keydown", function(e){
@@ -2617,69 +2806,63 @@ canvas.addEventListener("pointerdown", function(e){
   }
 }, { passive: true });
 
-/* 圆形摇杆：拖动方向即转向目标，松手保持朝向 */
+/* 浮动摇杆：手指按在哪，摇杆就出现在哪（现代手游标配） */
 (function(){
   const joy = document.getElementById("joystick");
   const knob = document.getElementById("jsKnob");
-  if(!joy || !knob) return;
-  let active = false;
+  const pad = document.getElementById("pad");
+  if(!joy || !knob || !pad) return;
+  let active = false, joyId = null, anchorX = 0, anchorY = 0;
+  const radius = 66;                       // 摇杆最大半径（像素）
+  const dead = 10;                         // 死区
+
+  function place(x, y){
+    // 夹到屏幕内，避免摇杆被边缘截断
+    const px = Math.max(radius + 8, Math.min(window.innerWidth - radius - 8, x));
+    const py = Math.max(radius + 8, Math.min(window.innerHeight - radius - 8, y));
+    joy.style.left = (px - radius) + "px";
+    joy.style.top  = (py - radius) + "px";
+    return { x: px, y: py };
+  }
   function apply(e){
-    if(!active) return;
-    const r = joy.getBoundingClientRect();
-    let dx = e.clientX - (r.left + r.width / 2);
-    let dy = e.clientY - (r.top + r.height / 2);
+    if(!active || e.pointerId !== joyId) return;
+    let dx = e.clientX - anchorX, dy = e.clientY - anchorY;
     const dist = Math.hypot(dx, dy);
-    const max = r.width / 2 - 30;
-    if(dist > max){ dx = dx / dist * max; dy = dy / dist * max; }
+    if(dist > radius){ dx = dx / dist * radius; dy = dy / dist * radius; }
     knob.style.transform = "translate(calc(-50% + " + dx + "px), calc(-50% + " + dy + "px))";
-    // 摇杆动态曲线：小幅偏移更精细，大幅偏移响应更快
-    if(Math.hypot(dx, dy) > 12 && state === "playing" && !mouseControl){
-      const mag = Math.hypot(dx, dy);
-      const curved = Math.pow(Math.min(1, mag / max), 0.75) * max;
-      const k = mag > 0 ? curved / mag : 1;
+    if(dist > dead && state === "playing" && !mouseControl){
+      // 动态曲线：小幅偏移精细，大幅偏移响应快
+      const curved = Math.pow(Math.min(1, dist / radius), 0.75) * radius;
+      const k = dist > 0 ? curved / dist : 1;
       inputQueue.push({ type:"aim", angle: Math.atan2(dy * k, dx * k) });
     }
   }
-  joy.addEventListener("pointerdown", function(e){
-    e.preventDefault();
-    active = true;
-    try{ joy.setPointerCapture(e.pointerId); }catch(err){}
-    apply(e);
-  }, { passive: false });
-  joy.addEventListener("pointermove", apply, { passive: true });
-  function end(){
-    active = false;
+  function end(e){
+    if(joyId !== null && e && e.pointerId !== undefined && e.pointerId !== joyId) return;
+    active = false; joyId = null;
+    joy.classList.remove("show");
     knob.style.transform = "translate(-50%,-50%)";
   }
-  joy.addEventListener("pointerup", end);
-  joy.addEventListener("pointercancel", end);
-  // 指针捕获被系统夺走时（来电/切应用）也要复位，否则摇杆会卡住
-  joy.addEventListener("lostpointercapture", end);
-  window.addEventListener("blur", end);
+  // 在画布区域按下才出摇杆（不抢 HUD 按钮）
+  canvas.addEventListener("pointerdown", function(e){
+    if(e.pointerType === "mouse") return;        // 桌面用键盘/鼠标
+    if(state !== "playing" || mouseControl) return;
+    if(active) return;
+    active = true; joyId = e.pointerId;
+    const a = place(e.clientX, e.clientY);
+    anchorX = a.x; anchorY = a.y;
+    joy.classList.add("show");
+    knob.style.transform = "translate(-50%,-50%)";
+    // 监听在 window 上，手指滑出摇杆也继续跟踪
+  }, { passive: true });
+  window.addEventListener("pointermove", apply, { passive: true });
+  window.addEventListener("pointerup", end, { passive: true });
+  window.addEventListener("pointercancel", end, { passive: true });
+  window.addEventListener("blur", function(){ end(); });
+  document.addEventListener("visibilitychange", function(){ if(document.hidden) end(); });
 })();
 
-/* 棋盘滑动手势：与虚拟方向键共存，阈值避免误触 */
-let swipeStart = null, swipeId = null;
-canvas.addEventListener("pointerdown", function(e){
-  if(state !== "playing" || mouseControl) return;
-  if(swipeStart) return;                 // 多指时只认第一根
-  swipeId = e.pointerId;
-  swipeStart = { x: e.clientX, y: e.clientY };
-}, { passive: true });
-canvas.addEventListener("pointerup", function(e){
-  if(!swipeStart || e.pointerId !== swipeId) return;
-  const dx = e.clientX - swipeStart.x;
-  const dy = e.clientY - swipeStart.y;
-  swipeStart = null; swipeId = null;
-  if(state !== "playing" || mouseControl) return;
-  const TH = 22;
-  if(Math.max(Math.abs(dx), Math.abs(dy)) < TH) return;   // 点击棋盘不转向
-  aimBySwipe(dx, dy);
-  sfxTurn();
-}, { passive: true });
-canvas.addEventListener("pointercancel", function(e){
-  if(e.pointerId === swipeId){ swipeStart = null; swipeId = null; }
-}, { passive: true });
+/* 棋盘滑动手势已由浮动摇杆取代 */
 
 /* ================== 按钮 ================== */
 /* 鼠标控制开关：开启后蛇头跟随鼠标轨迹，移动速率保持不变 */
@@ -3245,7 +3428,7 @@ window.addEventListener("orientationchange", function(){
 (function(){
   const h = document.getElementById("hint");
   if(window.matchMedia("(hover:none)").matches || window.innerWidth <= 820){
-    h.textContent = "拖动圆形摇杆控制方向";
+    h.textContent = "在屏幕任意处按下拖动即可转向";
   }
 })();
 /* 切到后台自动暂停，避免回来时蛇已经撞死 */
