@@ -2117,6 +2117,58 @@ function aiInterceptAngle(ai, hp){
   return Math.atan2(iy-ai.y, ix-ai.x);
 }
 
+/* 最终保险：精确检测 AI 下一帧落点是否会撞任何蛇身；玩家按当前速度做移动预测 */
+function aiSpotSafe(ai, px, py){
+  const myR = BODY_R * bodyScale(ai.bodyFaces.length) * 0.5;
+  // 玩家（预测 0.25 秒后的身体位置）
+  if(state === "playing"){
+    const lead = 0.25;
+    const ox = Math.cos(heading) * speed * lead;
+    const oy = Math.sin(heading) * speed * lead;
+    const pR = BODY_R * bodyScale(bodyFaces.length) * 0.62 + myR;
+    const pR2 = pR * pR;
+    for(let q = 0; q < snake.length; q += 2){
+      const dx = px - (snake[q].x + ox), dy = py - (snake[q].y + oy);
+      if(dx*dx + dy*dy < pR2) return false;
+      // 同时检查当前位置，防止预测偏差
+      const cx = px - snake[q].x, cy = py - snake[q].y;
+      if(cx*cx + cy*cy < pR2) return false;
+    }
+  }
+  // 其他 AI / 远端玩家
+  const ops = allOpponents();
+  for(let o = 0; o < ops.length; o++){
+    const other = ops[o];
+    if(other === ai) continue;
+    const oR = BODY_R * bodyScale(other.bodyFaces ? other.bodyFaces.length : 0) * 0.62 + myR;
+    const oR2 = oR * oR;
+    const dx0 = px - other.x, dy0 = py - other.y;
+    if(dx0*dx0 + dy0*dy0 < oR2) return false;
+    const ns = other.nodes || [];
+    for(let q = 0; q < ns.length; q += 2){
+      const dx = px - ns[q].x, dy = py - ns[q].y;
+      if(dx*dx + dy*dy < oR2) return false;
+    }
+  }
+  // 刺球
+  if(ai.bodyFaces.length >= SPIKE_TRIGGER){
+    for(let i = 0; i < spikes.length; i++){
+      if(Math.hypot(px-spikes[i].x, py-spikes[i].y) < spikes[i].r + myR) return false;
+    }
+  }
+  return true;
+}
+
+/* 食物触碰：头或任意身体节点都能触发，效果完全等效（身体扫过即吃） */
+function touchesSnake(f, pts, radius){
+  const r2 = radius * radius;
+  for(let i = 0; i < pts.length; i++){
+    const dx = f.x - pts[i].x, dy = f.y - pts[i].y;
+    if(dx*dx + dy*dy < r2) return true;
+  }
+  return false;
+}
+
 function updateAI(dt){
   const lv = AI_LEVELS[settings.aiLevel] || AI_LEVELS.normal;
   const hp = headPos();
@@ -2232,8 +2284,25 @@ function updateAI(dt){
     const maxT = (emergency ? lv.turn * 3.5 : lv.turn) * dt;
     ai.heading += Math.max(-maxT, Math.min(maxT, diff));
 
-    const nx = ai.x + Math.cos(ai.heading) * ai.speed * dt;
-    const ny = ai.y + Math.sin(ai.heading) * ai.speed * dt;
+    let nx = ai.x + Math.cos(ai.heading) * ai.speed * dt;
+    let ny = ai.y + Math.sin(ai.heading) * ai.speed * dt;
+    // 最终保险：困难档落点检测——预判会撞就当场改道（不依赖前瞻估算）
+    if(settings.aiLevel === "hard" && !aiSpotSafe(ai, nx, ny)){
+      const tries = [0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6, Math.PI];
+      let found = false;
+      for(let t = 0; t < tries.length; t++){
+        const a = ai.heading + tries[t];
+        const tx = ai.x + Math.cos(a) * ai.speed * dt;
+        const ty = ai.y + Math.sin(a) * ai.speed * dt;
+        if(aiSpotSafe(ai, tx, ty)){
+          ai.heading = a; nx = tx; ny = ty; found = true; break;
+        }
+      }
+      if(!found){ // 全被堵死：原地等待一帧，等障碍移开
+        nx = ai.x; ny = ai.y;
+        ai.heading += 1.2;
+      }
+    }
     // 撞墙：把位置夹回场内并朝中心转向（不能 return，否则会卡死在墙边）
     if(nx < 30 || nx > WORLD-30 || ny < 30 || ny > WORLD-30){
       ai.x = Math.max(32, Math.min(WORLD-32, nx));
@@ -2252,8 +2321,10 @@ function updateAI(dt){
     // 4) AI 头撞到玩家身体 → AI 死亡，被玩家吃掉（算玩家的食物）
     if(state === "playing"){
       let hitPlayer = false;
+      const hitR = (HEAD_R + BODY_R) * bodyScale(bodyFaces.length) * 0.55 +
+                   BODY_R * bodyScale(ai.bodyFaces.length) * 0.35;
       for(let q = 0; q < snake.length; q++){
-        if(Math.hypot(ai.x - snake[q].x, ai.y - snake[q].y) < HEAD_R + BODY_R - 2){
+        if(Math.hypot(ai.x - snake[q].x, ai.y - snake[q].y) < hitR){
           hitPlayer = true; break;
         }
       }
@@ -2314,7 +2385,8 @@ function updateAI(dt){
     for(let i = foods.length - 1; i >= 0; i--){
       const f = foods[i];
       const aRad = (HEAD_R + BODY_R) * bodyScale(ai.bodyFaces.length);
-      if(Math.hypot(f.x - ai.x, f.y - ai.y) < aRad + 4){
+      if(Math.hypot(f.x - ai.x, f.y - ai.y) < aRad + 4 ||
+         touchesSnake(f, ai.nodes, BODY_R * 0.85)){
         foods.splice(i,1);
         const at = faceTier(f.face);
         for(let g = 0; g < at.grow; g++) ai.bodyFaces.push(f.face);
@@ -2686,7 +2758,7 @@ function update(dt){
   for(let i = foods.length - 1; i >= 0; i--){
     const f = foods[i];
     const pRad = (HEAD_R + BODY_R) * bodyScale(bodyFaces.length);
-    if(Math.hypot(f.x - nx, f.y - ny) < pRad + 4){
+    if(Math.hypot(f.x - nx, f.y - ny) < pRad + 4 || touchesSnake(f, snake, BODY_R * 0.85)){
       foods.splice(i, 1);
       const ft = faceTier(f.face);
       score += ft.score; eaten++;
