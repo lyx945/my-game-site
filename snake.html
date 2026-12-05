@@ -15,6 +15,33 @@
   --accent:#ff7a45; --green:#3ddc84; --red:#ff5c5c;
   --text:#eaf2f5; --muted:#8fa3ad; --line:rgba(255,255,255,.09);
 }
+/* 浅色模式：覆盖语义变量，所有面板/按钮/文字自动适配 */
+html.light{
+  --bg1:#f2f5f7; --bg2:#dce9e6;
+  --panel:rgba(255,255,255,.97); --panel-2:rgba(244,249,250,.95);
+  --gold:#b8860b; --gold-dim:#9a7312;
+  --accent:#e2612f; --green:#1e9a56; --red:#d23b3b;
+  --text:#1d2b31; --muted:#5d747d; --line:rgba(20,45,55,.13);
+}
+html.light body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1) 62%,#e4ebee 100%);}
+html.light .overlay{background:rgba(210,222,228,.55);}
+html.light .modal{background:var(--panel);border-color:var(--line);
+  box-shadow:0 24px 70px rgba(35,60,70,.25);}
+html.light .btn-ghost{background:rgba(255,255,255,.7);border-color:var(--line);}
+html.light .btn-primary{background:linear-gradient(180deg,#ffd66b,#e0a92e);color:#2a1e05;}
+html.light .seg{background:rgba(20,45,55,.07);}
+html.light .seg button{color:var(--muted);}
+html.light .seg button.on{background:var(--gold);color:#fff;}
+html.light .skin-drawer{background:linear-gradient(180deg,rgba(255,255,255,.99),rgba(242,248,249,.99));
+  border-left-color:var(--line);box-shadow:-16px 0 50px rgba(35,60,70,.2);}
+html.light .skin-mask{background:rgba(120,140,150,.35);}
+html.light input,html.light textarea{color:var(--text);background:rgba(255,255,255,.8);}
+html.light .hint-pc{background:rgba(255,255,255,.7);border-color:var(--line);}
+html.light .sp-bar{background:rgba(255,255,255,.85);border-color:var(--line);}
+html.light .crash-shot{border-color:rgba(200,80,70,.4);}
+html.light .mp-room-item{background:rgba(255,255,255,.7);}
+html.light .toast{background:rgba(255,255,255,.96);border-color:rgba(184,134,11,.35);color:#1d2b31;}
+html.light .skin-drawer .sd-card{background:rgba(255,255,255,.6);}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%;overflow:hidden;background:var(--bg1);
   font-family:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;color:var(--text);
@@ -137,7 +164,25 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
 .sd-head b{font-size:15px;color:var(--gold);}
 .sd-head button{border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--text);
   width:30px;height:30px;border-radius:8px;cursor:pointer;font-size:14px;}
-.sd-sec{margin-top:16px;min-height:0;flex:1;overflow-y:auto;}
+.sd-sec{margin-top:14px;min-height:0;flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:12px;}
+.sd-card{border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.035);overflow:hidden;}
+.sd-card-head{display:flex;align-items:center;justify-content:space-between;width:100%;
+  padding:11px 12px;border:0;background:transparent;color:var(--text);font-size:12.5px;
+  font-weight:800;cursor:pointer;text-align:left;}
+.sd-card-head.static{cursor:default;}
+.sd-card-head small{display:block;font-size:10px;color:var(--muted);font-weight:400;margin-top:2px;}
+.sd-arrow{color:var(--gold);font-size:14px;transition:transform .2s;}
+.sd-card.open .sd-arrow{transform:rotate(180deg);}
+.sd-card-body{padding:0 11px 12px;}
+.sd-card-body[hidden]{display:none;}
+.sd-style-list{display:flex;flex-direction:column;gap:8px;}
+.sd-style-item{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;
+  border:1px solid var(--line);cursor:pointer;transition:.15s;}
+.sd-style-item:hover{border-color:var(--gold-dim);}
+.sd-style-item.on{border-color:var(--gold);background:rgba(255,200,87,.12);}
+.sd-style-item canvas{width:44px;height:44px;border-radius:50%;flex:none;}
+.sd-style-item b{font-size:11.5px;display:block;}
+.sd-style-item small{font-size:9.5px;color:var(--muted);}
 .sd-label{font-size:12.5px;font-weight:800;color:var(--text);margin-bottom:10px;}
 .sd-tip{font-size:10.5px;color:var(--muted);font-weight:400;margin-left:6px;}
 .sd-current{display:flex;align-items:center;gap:10px;padding:9px 11px;margin-bottom:12px;
@@ -454,9 +499,24 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
     <button type="button" id="btnSkinClose" aria-label="关闭">✕</button>
   </div>
   <div class="sd-sec">
-    <div class="sd-label">蛇头形象 <span class="sd-tip">从已解锁图鉴中选择</span></div>
-    <div class="sd-current"><img id="sdCurImg" src="" alt="当前蛇头"><span>当前蛇头</span></div>
-    <div class="sd-grid" id="sdGrid"></div>
+    <!-- 卡片1：蛇头形象（点击展开图鉴） -->
+    <div class="sd-card" id="sdHeadCard">
+      <button type="button" class="sd-card-head" id="sdHeadToggle">
+        <span>🐣 蛇头形象 <small id="sdHeadName">当前：1 号同学</small></span>
+        <span class="sd-arrow" id="sdHeadArrow">▾</span>
+      </button>
+      <div class="sd-card-body" id="sdHeadBody" hidden>
+        <div class="sd-current"><img id="sdCurImg" src="" alt="当前蛇头"><span>当前蛇头</span></div>
+        <div class="sd-grid" id="sdGrid"></div>
+      </div>
+    </div>
+    <!-- 卡片2：蛇身样式 -->
+    <div class="sd-card">
+      <div class="sd-card-head static">🎨 身体样式</div>
+      <div class="sd-card-body">
+        <div class="sd-style-list" id="sdStyleList"></div>
+      </div>
+    </div>
   </div>
   <div class="sd-foot">
     <span id="sdSaved">本地已保存 0 位同学</span>
@@ -574,6 +634,10 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
     <div class="set-row">
       <label for="swMotion">减少震动与动效</label>
       <label class="switch"><input type="checkbox" id="swMotion"><span class="sl"></span></label>
+    </div>
+    <div class="set-row">
+      <label for="swLight">浅色模式</label>
+      <label class="switch"><input type="checkbox" id="swLight"><span class="sl"></span></label>
     </div>
     <button class="btn btn-primary" id="btnSetClose">完成</button>
     <button class="btn btn-ghost" id="btnHomeInSet">返回主界面</button>
@@ -740,6 +804,14 @@ const FOOD_COUNT = 14;               // 食物密度：够多才能滚雪球长�
 const POWERUP_SEC = 12;              // 道具在场秒数
 const HERO_KEY = "snake_hero_face";
 let heroFace = 1;                    // 当前蛇头（默认 1 号，可从已解锁图鉴里选）
+const BODY_STYLES = [
+  { id:"face",     name:"同学头像",   desc:"25 位同学的真实照片" },
+  { id:"circle",   name:"圆形",       desc:"经典贪吃蛇 · 纯色圆片" },
+  { id:"square",   name:"方形",       desc:"方块贪吃蛇 · 棱角分明" },
+  { id:"triangle", name:"三角",       desc:"尖角造型 · 独特手感" },
+  { id:"mix",      name:"混合图形",   desc:"圆/方/三角交替" }
+];
+let bodyStyle = "face";
 const FACE_COUNT = 25;
 const FACE_PATH = "assets/face/face-";
 const BEST_KEY = "snake_best";
@@ -851,7 +923,7 @@ let state = "idle";       // idle | playing | paused | softpaused | over | spect
 let spectateTarget = null, spectateIdx = 0;
 let newRecord = false;
 
-let settings = { sound: true, diff: "normal", grid: true, aiLevel: "normal", lowFX: false, showRank: true, reduceMotion: false };
+let settings = { sound: true, diff: "normal", grid: true, aiLevel: "normal", lowFX: false, showRank: true, reduceMotion: false, light: false };
 
 /* 玩法状态 */
 let mode = "classic";              // classic | timed | arena
@@ -1139,11 +1211,70 @@ function liveRankRows(){
   return rows.slice(0, 10);
 }
 
+/* 样式预览小图 */
+function drawStylePreview(canvas, style){
+  const g = canvas.getContext("2d");
+  g.clearRect(0, 0, 44, 44);
+  const col = "#ffc857";
+  g.fillStyle = col;
+  if(style === "face"){
+    g.beginPath(); g.arc(22, 22, 17, 0, Math.PI*2); g.fill();
+    g.fillStyle = "#1d2b31";
+    g.beginPath(); g.arc(16, 19, 2.5, 0, Math.PI*2); g.fill();
+    g.beginPath(); g.arc(28, 19, 2.5, 0, Math.PI*2); g.fill();
+  }else if(style === "circle"){
+    g.beginPath(); g.arc(22, 22, 17, 0, Math.PI*2); g.fill();
+  }else if(style === "square"){
+    g.fillRect(6, 6, 32, 32);
+  }else if(style === "triangle"){
+    g.beginPath(); g.moveTo(22, 5); g.lineTo(40, 37); g.lineTo(4, 37); g.closePath(); g.fill();
+  }else{
+    g.beginPath(); g.arc(14, 14, 9, 0, Math.PI*2); g.fill();
+    g.fillRect(23, 6, 16, 16);
+    g.beginPath(); g.moveTo(22, 26); g.lineTo(38, 40); g.lineTo(6, 40); g.closePath(); g.fill();
+  }
+}
+function renderStyleList(){
+  const box = document.getElementById("sdStyleList");
+  if(!box) return;
+  box.innerHTML = "";
+  BODY_STYLES.forEach(function(st){
+    const row = document.createElement("div");
+    row.className = "sd-style-item" + (st.id === bodyStyle ? " on" : "");
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = 44;
+    drawStylePreview(cv, st.id);
+    const tx = document.createElement("div");
+    tx.innerHTML = "<b>" + st.name + "</b><small>" + st.desc + "</small>";
+    row.appendChild(cv); row.appendChild(tx);
+    row.onclick = function(){
+      bodyStyle = st.id;
+      try{ localStorage.setItem("snake_body_style", st.id); }catch(e){}
+      for(const k in avatarCache) delete avatarCache[k];   // 换样式重建精灵
+      renderStyleList();
+      render(performance.now());
+      toast("🎨 身体样式：" + st.name);
+    };
+    box.appendChild(row);
+  });
+}
+function toggleHeadCard(){
+  const card = document.getElementById("sdHeadCard");
+  const body = document.getElementById("sdHeadBody");
+  if(!card || !body) return;
+  const open = body.hidden;
+  body.hidden = !open;
+  card.classList.toggle("open", open);
+}
+
 function renderSkinDrawer(){
   const got = loadCollected();
   const grid = document.getElementById("sdGrid");
   const cur = document.getElementById("sdCurImg");
   if(cur) cur.src = "assets/face/face-" + heroFace + ".jpg";
+  const hn = document.getElementById("sdHeadName");
+  if(hn) hn.textContent = "当前：" + heroFace + " 号同学";
+  renderStyleList();
   const saved = document.getElementById("sdSaved");
   if(saved) saved.textContent = "本地已保存 " + got.length + " 位同学 · 蛇头选择已锁定";
   if(!grid) return;
@@ -1173,6 +1304,7 @@ function renderSkinDrawer(){
     grid.appendChild(cell);
   }
 }
+document.getElementById("sdHeadToggle").onclick = toggleHeadCard;
 function openSkin(){
   openSoftPause();
   renderSkinDrawer();
@@ -1226,6 +1358,7 @@ function loadAll(){
       if(typeof s.lowFX === "boolean") settings.lowFX = s.lowFX;
       if(typeof s.showRank === "boolean") settings.showRank = s.showRank;
       if(typeof s.reduceMotion === "boolean") settings.reduceMotion = s.reduceMotion;
+      if(typeof s.light === "boolean") settings.light = s.light;
     }
   }catch(e){}
   const today = loadTodayBest();
@@ -1239,6 +1372,10 @@ function loadAll(){
     if(hv >= 1 && hv <= FACE_COUNT) heroFace = hv;
   }catch(e){}
   try{
+    const bs = localStorage.getItem("snake_body_style");
+    if(bs && BODY_STYLES.some(function(x){ return x.id === bs; })) bodyStyle = bs;
+  }catch(e){}
+  try{
     const nm = localStorage.getItem(LB_NAME_KEY);
     if(nm) document.getElementById("lbName").value = nm;
   }catch(e){}
@@ -1247,6 +1384,8 @@ function loadAll(){
   document.getElementById("swRank").checked = settings.showRank !== false;
   document.getElementById("swLowFX").checked = !!settings.lowFX;
   document.getElementById("swMotion").checked = !!settings.reduceMotion;
+  document.getElementById("swLight").checked = !!settings.light;
+  applyLightMode();
   syncDiffUI();
   syncAIUI();
   refreshGhostTip();
@@ -2575,9 +2714,10 @@ function drawGlow(x, y, r, color){
 /* 圆形头像离屏预渲染：一次裁剪+缩放+描边，之后每帧只 drawImage。
    MDN：不要每帧 clip / 不要每帧缩放图片。长蛇时省下上千次状态切换。 */
 const avatarCache = {};
-function getAvatarSprite(faceIdx, radius, stroke, lw){
+function getAvatarSprite(faceIdx, radius, stroke, lw, shape){
   const r = Math.max(4, Math.round(radius));
-  const key = faceIdx + "_" + r + "_" + (stroke || "") + "_" + (lw || 0);
+  shape = shape || "face";
+  const key = shape + "_" + faceIdx + "_" + r + "_" + (stroke || "") + "_" + (lw || 0);
   if(avatarCache[key]) return avatarCache[key];
   const pad = Math.ceil(lw || 0) + 2;
   const size = r * 2 + pad * 2;
@@ -2586,6 +2726,29 @@ function getAvatarSprite(faceIdx, radius, stroke, lw){
   const g = c.getContext("2d");
   const mid = size / 2;
   g.save();
+  if(shape !== "face"){
+    // 卡通图形：按编号取色，画对应形状
+    const hue = (faceIdx * 47) % 360;
+    const col = "hsl(" + hue + ",68%,58%)";
+    g.fillStyle = col;
+    if(shape === "circle" || (shape === "mix" && faceIdx % 3 === 0)){
+      g.beginPath(); g.arc(mid, mid, r * 0.88, 0, Math.PI*2); g.fill();
+    }else if(shape === "square" || (shape === "mix" && faceIdx % 3 === 1)){
+      g.fillRect(mid - r*0.72, mid - r*0.72, r*1.44, r*1.44);
+    }else{
+      g.beginPath();
+      g.moveTo(mid, mid - r*0.92); g.lineTo(mid + r*0.88, mid + r*0.7);
+      g.lineTo(mid - r*0.88, mid + r*0.7); g.closePath(); g.fill();
+    }
+    g.restore();
+    if(stroke){
+      g.beginPath(); g.arc(mid, mid, r - (lw||1.6)/2, 0, Math.PI * 2);
+      g.lineWidth = lw || 1.6; g.strokeStyle = stroke; g.stroke();
+    }
+    const spr2 = { c:c, mid:mid, size:size, ready:true };
+    avatarCache[key] = spr2;
+    return spr2;
+  }
   g.beginPath(); g.arc(mid, mid, r, 0, Math.PI * 2); g.closePath(); g.clip();
   const img = faces[faceIdx];
   if(img && img.complete && img.naturalWidth > 0){
@@ -2613,7 +2776,8 @@ function drawAvatar(cx, cy, radius, faceIdx, opts){
   opts = opts || {};
   const stroke = opts.stroke || "rgba(255,255,255,.55)";
   const lw = opts.lw || 1.6;
-  const spr = getAvatarSprite(faceIdx, radius, stroke, lw);
+  const shape = (bodyStyle === "mix") ? ["circle","square","triangle"][faceIdx % 3] : bodyStyle;
+  const spr = getAvatarSprite(faceIdx, radius, stroke, lw, shape);
   ctx.drawImage(spr.c, Math.round(cx - spr.mid), Math.round(cy - spr.mid));
 }
 
@@ -3676,6 +3840,18 @@ document.getElementById("btnSet").onclick = function(){ openSoftPause(); show("o
 document.getElementById("btnSetClose").onclick = function(){ hide("ovSet"); closeSoftPause(); };
 document.getElementById("btnMusic").onclick = function(){ openSoftPause(); renderBgmList(); show("ovMusic"); };
 document.getElementById("btnMusicClose").onclick = function(){ hide("ovMusic"); closeSoftPause(); };
+
+function applyLightMode(){
+  document.documentElement.classList.toggle("light", !!settings.light);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if(meta) meta.setAttribute("content", settings.light ? "#f2f5f7" : "#0e1a20");
+}
+document.getElementById("swLight").onchange = function(){
+  settings.light = this.checked;
+  saveSettings();
+  applyLightMode();
+  toast(this.checked ? "☀️ 已切换浅色模式" : "🌙 已切换深色模式");
+};
 
 /* 设置项 */
 document.getElementById("swSound").onchange = function(){
