@@ -958,6 +958,7 @@ let nextZone = null;               // 预告圈（白圈）：{cx,cy,r}
 let arenaT = 0;                    // 突围模式已过秒数
 let arenaStage = 0;                // 当前阶段
 let arenaHP = 100;                 // 圈外扣血
+let arenaTotal = 3, arenaKilled = 0;   // 突围淘汰计数
 let ghostRec = [];                 // 本局轨迹 [{t,x,y}]
 let ghostTimer = 0;
 let ghost = [];                    // 重演用的历史轨迹
@@ -1592,6 +1593,7 @@ function resetGame(){
   sprintUntil = 0; magnetUntil = 0; sprintBaseSpeed = 0; burst = null;
   arenaR = ARENA_START; arenaCX = WORLD/2; arenaCY = WORLD/2;
   arenaT = 0; arenaStage = 0; arenaHP = 100; nextZone = null;
+  arenaKilled = 0; arenaTotal = aiSnakes.length;
   ghost = loadGhost(); ghostClock = 0;
   ghostRec = []; ghostTimer = 0;
   boosting = false; boostAcc = 0; accumulator = 0; inputQueue.length = 0;
@@ -2180,6 +2182,7 @@ function updateAI(dt){
   const lv = AI_LEVELS[settings.aiLevel] || AI_LEVELS.normal;
   const hp = headPos();
   aiSnakes.forEach(function(ai){
+    if(ai.eliminated) return;
     // 1) 找最近食物（感知半径随难度变化，简单档只看附近）
     let nearestFood = null, nearestD = Infinity;
     foods.forEach(function(f){
@@ -2384,16 +2387,23 @@ function updateAI(dt){
         addHitStop(4); addShake(0.5); addSquash(0.4);
         toast("😋 吃掉 " + ai.name + " +30 · 爆出食物！");
         syncHUD();
-        // AI 重置到远处，继续竞争
-        const p2 = randWorldPoint(300);
-        ai.x = p2.x; ai.y = p2.y;
-        ai.path = [{ x: p2.x, y: p2.y, d: 0 }]; ai.pathLen = 0;
-        ai.bodyFaces = []; ai.nodes = []; ai.score = 0;
-        ai.path = (function(){ const a=[]; for(let i=0;i<16;i++) a.push({x:p2.x,y:p2.y,d:0}); return a; })();
-        ai.pathLen = 0;
-        ai.speed = ai.baseSpeed;
-        ai.headFace = 1 + Math.floor(Math.random()*FACE_COUNT);
-        ai.heading = Math.random() * Math.PI * 2;
+        if(mode === "arena"){
+          // 突围：标记淘汰，循环结束后统一清理（不能在 forEach 中 splice）
+          ai.eliminated = true;
+          arenaKilled++;
+          toast("💀 淘汰 " + ai.name + " · 剩余 " + (aiSnakes.filter(function(x){ return !x.eliminated; }).length) + " 名对手");
+        }else{
+          // 其他模式：AI 重置到远处，继续竞争
+          const p2 = randWorldPoint(300);
+          ai.x = p2.x; ai.y = p2.y;
+          ai.path = [{ x: p2.x, y: p2.y, d: 0 }]; ai.pathLen = 0;
+          ai.bodyFaces = []; ai.nodes = []; ai.score = 0;
+          ai.path = (function(){ const a=[]; for(let i=0;i<16;i++) a.push({x:p2.x,y:p2.y,d:0}); return a; })();
+          ai.pathLen = 0;
+          ai.speed = ai.baseSpeed;
+          ai.headFace = 1 + Math.floor(Math.random()*FACE_COUNT);
+          ai.heading = Math.random() * Math.PI * 2;
+        }
         return;
       }
     }
@@ -2416,6 +2426,15 @@ function updateAI(dt){
       }
     }
   });
+  // 突围：统一移除被淘汰的 AI，全部清空则胜利
+  if(mode === "arena" && aiSnakes.some(function(a){ return a.eliminated; })){
+    aiSnakes = aiSnakes.filter(function(a){ return !a.eliminated; });
+    if(aiSnakes.length === 0 && state === "playing"){
+      toast("🏆 全部淘汰！突围成功！");
+      sfxRecord();
+      gameOver(true);
+    }
+  }
 }
 
 /* 食物刷新：以玩家为中心，保证视野内始终有吃的（官方版体验） */
@@ -2568,14 +2587,19 @@ function applyPowerup(){
         collectFace(ai.headFace);
         addFaceCount(ai.headFace);
         dropAIFood(ai);
-        const p2 = randWorldPoint(300);
-        ai.x = p2.x; ai.y = p2.y;
-        ai.path = [{ x: p2.x, y: p2.y, d: 0 }]; ai.pathLen = 0;
-        ai.bodyFaces = []; ai.nodes = []; ai.score = 0;
-        ai.path = (function(){ const a=[]; for(let i=0;i<16;i++) a.push({x:p2.x,y:p2.y,d:0}); return a; })();
-        ai.pathLen = 0; ai.speed = ai.baseSpeed;
-        ai.headFace = 1 + Math.floor(Math.random()*FACE_COUNT);
-        ai.heading = Math.random() * Math.PI * 2;
+        if(mode === "arena"){
+          ai.eliminated = true; arenaKilled++;
+          toast("💣 炸毁 " + ai.name + " · 剩余 " + (aiSnakes.filter(function(x){ return !x.eliminated; }).length) + " 名对手");
+        }else{
+          const p2 = randWorldPoint(300);
+          ai.x = p2.x; ai.y = p2.y;
+          ai.path = [{ x: p2.x, y: p2.y, d: 0 }]; ai.pathLen = 0;
+          ai.bodyFaces = []; ai.nodes = []; ai.score = 0;
+          ai.path = (function(){ const a=[]; for(let i=0;i<16;i++) a.push({x:p2.x,y:p2.y,d:0}); return a; })();
+          ai.pathLen = 0; ai.speed = ai.baseSpeed;
+          ai.headFace = 1 + Math.floor(Math.random()*FACE_COUNT);
+          ai.heading = Math.random() * Math.PI * 2;
+        }
       }
     });
     toast(killed ? "💣 炸飞 " + killed + " 条 AI！+" + (killed*50) : "💣 附近没有 AI");
@@ -2980,9 +3004,10 @@ function gameOver(win){
   }else{
     sfxDead();
   }
-  document.getElementById("overTitle").textContent = win ? "🎉 全班到齐！" : "游戏结束";
+  document.getElementById("overTitle").textContent = win
+    ? (mode === "arena" ? "🏆 突围成功！" : "🎉 全班到齐！") : "游戏结束";
   document.getElementById("overSub").textContent = win
-    ? "你把整个班都装进了队伍里"
+    ? (mode === "arena" ? "你淘汰了所有对手，笑到最后" : "你把整个班都装进了队伍里")
     : (mpReady ? "联机对局结束 · 剩余 " + mpLivesLeft + " 次复活"
                : (newRecord ? "🏆 新纪录！" : "再来一局，试试更远"));
   document.getElementById("overScore").textContent = score;
