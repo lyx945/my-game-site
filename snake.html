@@ -545,7 +545,6 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
     <div class="big-score"><b id="startBest">0</b><small>历史最高分</small></div>
     <div class="today-line">今日最高 <b id="startToday">0</b></div>
     <button class="btn btn-primary" id="btnStart">开始游戏</button>
-    <button class="btn btn-ghost" id="btnDiag" style="margin-top:6px">🔬 测试模式（记录数据）</button>
     <div class="ghost-tip" id="ghostTip" hidden>👻 已有本模式最高分局幽灵，开局后可与自己赛跑</div>
     <div class="sub-links">
       <button type="button" id="btnBook">📖 同学图鉴 <b id="bookMini">0/25</b></button>
@@ -579,7 +578,6 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
     <button class="btn btn-primary" id="btnAgain">再来一局</button>
     <button class="btn btn-ghost" id="btnShare">📤 分享战绩</button>
     <button class="btn btn-ghost" id="btnLBOver">🏆 排行榜</button>
-    <button class="btn btn-primary" id="btnGetDiag" hidden>📋 复制诊断报告</button>
     <button class="btn btn-ghost" id="btnSpectate" hidden>👀 观战</button>
     <button class="btn btn-ghost" id="btnBackStart">返回开始页</button>
     <div class="brand-line">LYX <b>STUDIO</b></div>
@@ -643,21 +641,6 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
     </div>
     <button class="btn btn-primary" id="btnSetClose">完成</button>
     <button class="btn btn-ghost" id="btnHomeInSet">返回主界面</button>
-  </div>
-</div>
-
-<!-- 诊断报告 -->
-<div class="overlay" id="ovDiag">
-  <div class="modal" style="max-width:560px">
-    <h2>📋 诊断报告</h2>
-    <div class="sub">全选复制后发给我即可 · 数据只在本机生成</div>
-    <textarea id="diagText" readonly style="width:100%;height:48vh;min-height:260px;
-      font:11px/1.5 ui-monospace,monospace;padding:10px;border-radius:10px;
-      border:1px solid var(--line);background:rgba(0,0,0,.35);color:var(--text);resize:vertical"></textarea>
-    <div class="mp-actions" style="margin-top:10px">
-      <button class="btn btn-primary" id="btnDiagCopy">复制全部</button>
-      <button class="btn btn-ghost" id="btnDiagClose">关闭</button>
-    </div>
   </div>
 </div>
 
@@ -1412,6 +1395,7 @@ function loadAll(){
   syncAIUI();
   refreshGhostTip();
   loadLbTop();
+  diagFlushPending();
 }
 function refreshGhostTip(){
   const el = document.getElementById("ghostTip");
@@ -2096,6 +2080,8 @@ function aiHardSteer(ai, targetAngle, dt, emergency){
   // 节流：方向级 BFS 每 0.25s 最多一次，避免每帧 3AI×11方向 造成卡顿
   const esc = aiEscape(ai);
   const need = Math.max(24, ai.bodyFaces.length * 1.5 * (ESCAPE_CELL / BODY_GAP));
+  ai.diag = { esc:esc.space, tail:esc.tailReach, need:Math.round(need),
+              escHit:(esc.space < need || !esc.tailReach) };
   const nowE = performance.now();
   const lastDir = AI_ESCAPE_CACHE.get(ai);
   if((esc.space < need || !esc.tailReach) && (!lastDir || !lastDir.dirT || nowE - lastDir.dirT > 250)){
@@ -2296,6 +2282,7 @@ function updateAI(dt){
       // 先看当前朝向是否即将撞上；是则允许急转（突破普通转向速率）
       const curClear = aiLookAhead(ai, ai.heading, Math.max(220, ai.speed * 0.8));
       emergency = curClear < Math.max(140, ai.speed * 0.8);
+      ai.diag = Object.assign(ai.diag || {}, { emer:emergency, curClear:Math.round(curClear) });
       want = aiHardSteer(ai, want, dt, emergency);
     }
     // 平滑转向（危险时允许急转）
@@ -2317,6 +2304,7 @@ function updateAI(dt){
         const ty = ai.y + Math.sin(a) * ai.speed * dt;
         if(aiSpotSafe(ai, tx, ty)){
           diagInc("aiDodge");
+          ai.diag = Object.assign(ai.diag || {}, { dodge:(ai.diag.dodge||0)+1 });
           diagEvent("AI落点改道", { ai:ai.name,
             from:[Math.round(ai.x),Math.round(ai.y)], to:[Math.round(tx),Math.round(ty)],
             转角:+tries[t].toFixed(2), 玩家头:[Math.round(headPos().x),Math.round(headPos().y)] });
@@ -3016,10 +3004,9 @@ function gameOver(win){
   const lbAddBtn = document.getElementById("btnLBAdd");
   if(lbAddBtn){ lbAddBtn.disabled = false; lbAddBtn.textContent = "上传成绩"; }
   applyCrashShot();
+  diagUpload();                 // 静默统计：高分局自动上传
   const spBtn = document.getElementById("btnSpectate");
   if(spBtn) spBtn.hidden = spectateTargets().length === 0;
-  const dgBtn = document.getElementById("btnGetDiag");
-  if(dgBtn) dgBtn.hidden = !DIAG.on;
   show("ovOver");
 }
 
@@ -3848,7 +3835,7 @@ function startGame(){
   best = readBest();
   state = "playing";
   lastFrame = 0;
-  if(DIAG.on) diagReset();
+  DIAG.on = true; diagReset();
   if(mpReady){
     const sp = mpSafeSpawn();
     // 用安全出生点覆盖蛇头，避开所有已有对手
@@ -4111,32 +4098,6 @@ document.getElementById("btnResume").onclick = resumeGame;
 document.getElementById("btnRestartPause").onclick = startGame;
 const btnHomeInSet = document.getElementById("btnHomeInSet");
 if(btnHomeInSet) btnHomeInSet.onclick = backToStart;
-/* 诊断模式按钮 */
-document.getElementById("btnDiag").onclick = function(){
-  DIAG.on = true;
-  diagReset();
-  mode = "classic";
-  document.querySelectorAll("#modeSeg button").forEach(function(b){
-    b.classList.toggle("on", b.dataset.mode === "classic");
-  });
-  hide("ovStart");
-  startGame();
-  toast("🔬 测试模式已开启 · 结束时点「复制诊断报告」");
-};
-document.getElementById("btnGetDiag").onclick = diagShowReport;
-document.getElementById("btnDiagClose").onclick = function(){ hide("ovDiag"); };
-document.getElementById("btnDiagCopy").onclick = function(){
-  const ta = document.getElementById("diagText");
-  ta.select();
-  let ok = false;
-  try{ ok = document.execCommand("copy"); }catch(e){}
-  if(!ok && navigator.clipboard){
-    navigator.clipboard.writeText(ta.value).then(function(){ toast("已复制"); });
-  }else{
-    toast(ok ? "已复制到剪贴板" : "请长按文本手动复制");
-  }
-};
-
 /* 联机房间 UI：两阶段（选择 → 创建/加入） */
 let mpStage = "choose";
 const MP_ROOM_API = "https://znqiksqldqthcnlbrwzi.supabase.co/rest/v1/snake_rooms";
@@ -4668,9 +4629,9 @@ function mpBroadcastState(){
 
 /* ================== 诊断/测试模式：记录真实交互数据 ================== */
 const DIAG = {
-  on:false, t0:0, last:0,
+  on:true, t0:0, last:0,
   frames:[], events:[], counters:{},
-  MAX_FRAMES:600, MAX_EVENTS:220
+  MAX_FRAMES:900, MAX_EVENTS:400, SAMPLE_MS:200, UPLOAD_MIN:500
 };
 function diagReset(){
   DIAG.frames.length = 0; DIAG.events.length = 0;
@@ -4691,13 +4652,14 @@ function diagInc(key){
 function diagSample(){
   if(!DIAG.on || state !== "playing") return;
   const now = performance.now();
-  if(now - DIAG.last < 100) return;
+  if(now - DIAG.last < DIAG.SAMPLE_MS) return;
   DIAG.last = now;
   const hp = headPos();
   const frame = {
     t:+((now-DIAG.t0)/1000).toFixed(2),
     p:{ x:Math.round(hp.x), y:Math.round(hp.y), a:+heading.toFixed(2),
-        s:Math.round(speed), len:snake.length, boost:boosting },
+        s:Math.round(speed), len:snake.length, boost:boosting,
+        hp:arenaHP, eaten:eaten, mode:mode, sc:score },
     ai:aiSnakes.map(function(a){
       const esc = AI_ESCAPE_CACHE.get(a);
       const nearP = Math.hypot(a.x-hp.x, a.y-hp.y);
@@ -4710,41 +4672,85 @@ function diagSample(){
         n:a.name, x:Math.round(a.x), y:Math.round(a.y),
         a:+a.heading.toFixed(2), s:Math.round(a.speed), len:a.bodyFaces.length,
         dp:Math.round(nearP), db:Math.round(minBody),        // 距玩家头 / 距玩家身体最近
-        space:esc ? esc.space : -1, tail:esc ? esc.tailReach : null
+        space:esc ? esc.space : -1, tail:esc ? esc.tailReach : null,
+        d:a.diag ? {
+          esc:a.diag.esc, need:a.diag.need, tail:a.diag.tail, escHit:a.diag.escHit,
+          emer:a.diag.emer, clear:a.diag.curClear, dodge:a.diag.dodge || 0
+        } : null
       };
     })
   };
   DIAG.frames.push(frame);
   if(DIAG.frames.length > DIAG.MAX_FRAMES) DIAG.frames.shift();
 }
-/* 生成可复制报告：摘要 + 事件 + 最近轨迹 */
-function diagReport(){
-  const meta = {
-    版本: "snake-diag-1", 时间:new Date().toLocaleString("zh-CN"),
-    模式:mode, 难度:settings.aiLevel, 时长秒:+((performance.now()-DIAG.t0)/1000).toFixed(1),
-    玩家分数:score, 玩家长度:snake.length, 结果:state
-  };
-  // 找 AI 最贴身的 12 帧（诊断撞蛇关键）
-  const risky = DIAG.frames.slice().sort(function(a,b){
-    const ma = Math.min.apply(null, a.ai.map(function(x){ return x.db; }));
-    const mb = Math.min.apply(null, b.ai.map(function(x){ return x.db; }));
-    return ma - mb;
-  }).slice(0, 12).map(function(f){
-    return { t:f.t, p:f.p, ai:f.ai.filter(function(x){ return x.db < 120; }) };
-  });
-  const out = {
-    元信息:meta,
-    计数:DIAG.counters,
-    事件:DIAG.events.slice(-120),
-    最危险12帧:risky,
-    轨迹采样:DIAG.frames.filter(function(_, i){ return i % 5 === 0; })
-  };
-  return JSON.stringify(out, null, 1);
+/* 静默统计：只在高分局上传，数据不公开（RLS 只写不可读） */
+const SESSION_API = "https://znqiksqldqthcnlbrwzi.supabase.co/rest/v1/snake_sessions";
+function diagDevice(){
+  const ua = navigator.userAgent || "";
+  const touch = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0);
+  return (touch ? "mobile" : "desktop") + "|" +
+         (ua.indexOf("MicroMessenger") >= 0 ? "wechat" : "browser") + "|" +
+         Math.round(window.innerWidth) + "x" + Math.round(window.innerHeight);
 }
-function diagShowReport(){
-  const ta = document.getElementById("diagText");
-  if(ta) ta.value = diagReport();
-  show("ovDiag");
+function diagBuildSession(){
+  return {
+    score: score,
+    mode: mode,
+    ai_level: settings.aiLevel,
+    duration: +((performance.now()-DIAG.t0)/1000).toFixed(1),
+    player_len: snake.length,
+    device: diagDevice(),
+    frames: DIAG.frames.filter(function(_, i){ return i % 2 === 0; }),   // 压缩一半
+    events: DIAG.events.slice(-300),
+    counters: DIAG.counters,
+    meta: {
+      version:"snake-diag-2", time:new Date().toISOString(),
+      result:state, best:best, today:loadTodayBest(),
+      settings:{ sound:settings.sound, grid:settings.grid, showRank:settings.showRank,
+                 lowFX:settings.lowFX, reduceMotion:settings.reduceMotion,
+                 light:settings.light, diff:settings.diff, bodyStyle:bodyStyle },
+      totalFrames:DIAG.frames.length
+    }
+  };
+}
+async function diagUpload(){
+  if(!DIAG.on) return;
+  const sess = diagBuildSession();
+  DIAG.on = false;                       // 本局只传一次
+  if(sess.score < DIAG.UPLOAD_MIN) return;   // 只统计高分局
+  try{
+    await fetch(SESSION_API, {
+      method:"POST",
+      headers:Object.assign({}, LB_HEAD, {"Prefer":"return=minimal"}),
+      body:JSON.stringify(sess),
+      signal:AbortSignal.timeout(10000)
+    });
+  }catch(e){
+    // 失败兜底：存本地，下次不错过
+    try{
+      const q = JSON.parse(localStorage.getItem("snake_pending_sessions") || "[]");
+      q.push(sess);
+      if(q.length > 5) q.shift();
+      localStorage.setItem("snake_pending_sessions", JSON.stringify(q));
+    }catch(e2){}
+  }
+}
+/* 补传上次失败的记录 */
+async function diagFlushPending(){
+  try{
+    const q = JSON.parse(localStorage.getItem("snake_pending_sessions") || "[]");
+    if(!q.length) return;
+    localStorage.removeItem("snake_pending_sessions");
+    for(const sess of q){
+      try{
+        await fetch(SESSION_API, {
+          method:"POST",
+          headers:Object.assign({}, LB_HEAD, {"Prefer":"return=minimal"}),
+          body:JSON.stringify(sess), signal:AbortSignal.timeout(8000)
+        });
+      }catch(e){ break; }
+    }
+  }catch(e){}
 }
 
 /* ================== BGM ================== */
