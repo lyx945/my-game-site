@@ -2749,13 +2749,12 @@ function render(t){
   }
 
   // 身体：逐节在「上一逻辑帧 → 当前逻辑帧」之间插值（消除高刷屏跳动）
-  // 同时严格视锥剔除，只画屏幕内的节点；超长蛇按屏幕密度抽稀（LOD）
+  // 严格视锥剔除只画屏幕内节点；不再抽稀——长蛇必须每节都画，否则关节露缝
   const pb = prevRender.body;
   const margin = 30 * Z;
-  const lodStep = snake.length > 260 ? 2 : 1;   // 超长蛇远处每隔一节画一个
   const drawShadow = !settings.lowFX;
   if(drawShadow) ctx.fillStyle = "rgba(0,0,0,.28)";
-  for(let i = snake.length - 1; i >= 1; i -= lodStep){
+  for(let i = snake.length - 1; i >= 1; i--){
     const b = snake[i];
     const pv = pb[i];
     const wx = pv ? pv.x + (b.x - pv.x) * A : b.x;
@@ -2910,7 +2909,10 @@ function render(t){
     ctx.fillStyle = "rgba(255,200,87,.9)";
     ctx.font = "bold 10px system-ui,sans-serif";
     ctx.textAlign = "left"; ctx.textBaseline = "top";
-    ctx.fillText("🏆 TOP 10", bx + 8, by + 5);
+    const isTop = rows.length && rows[0].me;
+    const badge = snake.length >= 120
+      ? (isTop ? " ♛" + snake.length : " 🐍" + snake.length) : "";
+    ctx.fillText("🏆 TOP 10" + badge, bx + 8, by + 5);
     for(let i = 0; i < Math.min(rows.length, maxRows); i++){
       const r = rows[i];
       ctx.fillStyle = r.me ? "#ffc857" : (r.ai ? (r.color || "#9fb3ab") : "rgba(220,234,230,.8)");
@@ -2977,15 +2979,6 @@ function render(t){
     ctx.fillStyle = "rgba(255,255,255,.8)";
     ctx.fillText("连吃 " + killStreak + " 条", W/2, H * 0.33 + 28);
     ctx.globalAlpha = 1;
-  }
-
-  // 蛇王徽章：身体足够长时给个成就反馈
-  if(state === "playing" && snake.length >= 120){
-    ctx.fillStyle = "rgba(255,200,87,.9)";
-    ctx.font = "11px system-ui,sans-serif";
-    ctx.textAlign = "right"; ctx.textBaseline = "top";
-    const isTop = liveRankRows().length && liveRankRows()[0].me;
-    ctx.fillText((isTop ? "♛ 蛇王 · " : "🐍 长蛇 · ") + snake.length + " 节", W - 14, 58);
   }
 
   // 突围模式：血量条 + 下次收缩倒计时
