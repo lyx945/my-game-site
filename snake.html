@@ -545,6 +545,7 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
     <div class="big-score"><b id="startBest">0</b><small>历史最高分</small></div>
     <div class="today-line">今日最高 <b id="startToday">0</b></div>
     <button class="btn btn-primary" id="btnStart">开始游戏</button>
+    <button class="btn btn-ghost" id="btnDiag" style="margin-top:6px">🔬 测试模式（记录数据）</button>
     <div class="ghost-tip" id="ghostTip" hidden>👻 已有本模式最高分局幽灵，开局后可与自己赛跑</div>
     <div class="sub-links">
       <button type="button" id="btnBook">📖 同学图鉴 <b id="bookMini">0/25</b></button>
@@ -578,6 +579,7 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
     <button class="btn btn-primary" id="btnAgain">再来一局</button>
     <button class="btn btn-ghost" id="btnShare">📤 分享战绩</button>
     <button class="btn btn-ghost" id="btnLBOver">🏆 排行榜</button>
+    <button class="btn btn-primary" id="btnGetDiag" hidden>📋 复制诊断报告</button>
     <button class="btn btn-ghost" id="btnSpectate" hidden>👀 观战</button>
     <button class="btn btn-ghost" id="btnBackStart">返回开始页</button>
     <div class="brand-line">LYX <b>STUDIO</b></div>
@@ -641,6 +643,21 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
     </div>
     <button class="btn btn-primary" id="btnSetClose">完成</button>
     <button class="btn btn-ghost" id="btnHomeInSet">返回主界面</button>
+  </div>
+</div>
+
+<!-- 诊断报告 -->
+<div class="overlay" id="ovDiag">
+  <div class="modal" style="max-width:560px">
+    <h2>📋 诊断报告</h2>
+    <div class="sub">全选复制后发给我即可 · 数据只在本机生成</div>
+    <textarea id="diagText" readonly style="width:100%;height:48vh;min-height:260px;
+      font:11px/1.5 ui-monospace,monospace;padding:10px;border-radius:10px;
+      border:1px solid var(--line);background:rgba(0,0,0,.35);color:var(--text);resize:vertical"></textarea>
+    <div class="mp-actions" style="margin-top:10px">
+      <button class="btn btn-primary" id="btnDiagCopy">复制全部</button>
+      <button class="btn btn-ghost" id="btnDiagClose">关闭</button>
+    </div>
   </div>
 </div>
 
@@ -1597,6 +1614,7 @@ function resetGame(){
   while(particles.length) particlePool.push(particles.pop());
   floaters.length = 0; scoreShown = score;
   killFeed.length = 0; killStreak = 0; streakUntil = 0; streakBanner = null;
+  if(!DIAG.on){ DIAG.frames.length = 0; DIAG.events.length = 0; }
   lastMyRank = 99; rankFlash = null;
   hitStopUntil = 0; shakeTrauma = 0; shakeX = 0; shakeY = 0; squash = 0;
   crashShot = ""; crashLabel = "";
@@ -2080,6 +2098,7 @@ function aiHardSteer(ai, targetAngle, dt, emergency){
   const nowE = performance.now();
   const lastDir = AI_ESCAPE_CACHE.get(ai);
   if((esc.space < need || !esc.tailReach) && (!lastDir || !lastDir.dirT || nowE - lastDir.dirT > 250)){
+    diagInc("aiEscape");
     if(lastDir) lastDir.dirT = nowE;
     let bestSpace = -1;
     for(let i = 0; i < offsets.length; i++){
@@ -2295,6 +2314,10 @@ function updateAI(dt){
         const tx = ai.x + Math.cos(a) * ai.speed * dt;
         const ty = ai.y + Math.sin(a) * ai.speed * dt;
         if(aiSpotSafe(ai, tx, ty)){
+          diagInc("aiDodge");
+          diagEvent("AI落点改道", { ai:ai.name,
+            from:[Math.round(ai.x),Math.round(ai.y)], to:[Math.round(tx),Math.round(ty)],
+            转角:+tries[t].toFixed(2), 玩家头:[Math.round(headPos().x),Math.round(headPos().y)] });
           ai.heading = a; nx = tx; ny = ty; found = true; break;
         }
       }
@@ -2329,6 +2352,13 @@ function updateAI(dt){
         }
       }
       if(hitPlayer){
+        diagEvent("AI撞玩家身体", { ai:ai.name, aiLen:ai.bodyFaces.length,
+          aiPos:[Math.round(ai.x),Math.round(ai.y)],
+          玩家头:[Math.round(hp.x),Math.round(hp.y)],
+          玩家身体采样:snake.filter(function(_,q){ return q%3===0; }).slice(0,8).map(function(n){
+            return {x:Math.round(n.x),y:Math.round(n.y),d:Math.round(Math.hypot(ai.x-n.x,ai.y-n.y))};
+          }) });
+        diagInc("aiEaten");
         // 玩家吃掉这条 AI：得分、身体增长、收集头像，并爆出一串食物
         const eatenFace = ai.nodes[0] ? ai.nodes[0].face : 1;
         bodyFaces.push(eatenFace);
@@ -2388,6 +2418,7 @@ function updateAI(dt){
       if(Math.hypot(f.x - ai.x, f.y - ai.y) < aRad + 4 ||
          touchesSnake(f, ai.nodes, BODY_R * 0.85)){
         foods.splice(i,1);
+        diagInc("aiEat");
         const at = faceTier(f.face);
         for(let g = 0; g < at.grow; g++) ai.bodyFaces.push(f.face);
         ai.score += at.score;
@@ -2621,6 +2652,7 @@ function update(dt){
     boostAcc = 0;
   }
 
+  diagSample();
   updateKillFeed(dt);
   updateParticles(dt);
   // 屏幕震动：trauma 平方映射 + 指数衰减，避免机械感
@@ -2769,6 +2801,10 @@ function update(dt){
       sfxEat();
       spawnParticles(f.x, f.y, ft.color, ft.lv >= 3 ? 18 : 8, ft.lv >= 3 ? 145 : 85);
       addFloater(f.x, f.y, "+" + ft.score, ft.color);
+      diagInc("playerEat");
+      if(ft.lv >= 4){
+        diagEvent("玩家吃稀有", { lv:ft.lv, pos:[Math.round(f.x),Math.round(f.y)] });
+      }
       if(ft.lv >= 3){
         buzz(ft.lv >= 5 ? [35, 30, 55] : 25);   // 稀有轻震，传说双震
         addHitStop(ft.lv >= 5 ? 4 : 2);
@@ -2980,6 +3016,8 @@ function gameOver(win){
   applyCrashShot();
   const spBtn = document.getElementById("btnSpectate");
   if(spBtn) spBtn.hidden = spectateTargets().length === 0;
+  const dgBtn = document.getElementById("btnGetDiag");
+  if(dgBtn) dgBtn.hidden = !DIAG.on;
   show("ovOver");
 }
 
@@ -3808,6 +3846,7 @@ function startGame(){
   best = readBest();
   state = "playing";
   lastFrame = 0;
+  if(DIAG.on) diagReset();
   if(mpReady){
     const sp = mpSafeSpawn();
     // 用安全出生点覆盖蛇头，避开所有已有对手
@@ -4070,6 +4109,32 @@ document.getElementById("btnResume").onclick = resumeGame;
 document.getElementById("btnRestartPause").onclick = startGame;
 const btnHomeInSet = document.getElementById("btnHomeInSet");
 if(btnHomeInSet) btnHomeInSet.onclick = backToStart;
+/* 诊断模式按钮 */
+document.getElementById("btnDiag").onclick = function(){
+  DIAG.on = true;
+  diagReset();
+  mode = "classic";
+  document.querySelectorAll("#modeSeg button").forEach(function(b){
+    b.classList.toggle("on", b.dataset.mode === "classic");
+  });
+  hide("ovStart");
+  startGame();
+  toast("🔬 测试模式已开启 · 结束时点「复制诊断报告」");
+};
+document.getElementById("btnGetDiag").onclick = diagShowReport;
+document.getElementById("btnDiagClose").onclick = function(){ hide("ovDiag"); };
+document.getElementById("btnDiagCopy").onclick = function(){
+  const ta = document.getElementById("diagText");
+  ta.select();
+  let ok = false;
+  try{ ok = document.execCommand("copy"); }catch(e){}
+  if(!ok && navigator.clipboard){
+    navigator.clipboard.writeText(ta.value).then(function(){ toast("已复制"); });
+  }else{
+    toast(ok ? "已复制到剪贴板" : "请长按文本手动复制");
+  }
+};
+
 /* 联机房间 UI：两阶段（选择 → 创建/加入） */
 let mpStage = "choose";
 const MP_ROOM_API = "https://znqiksqldqthcnlbrwzi.supabase.co/rest/v1/snake_rooms";
@@ -4597,6 +4662,87 @@ function mpBroadcastState(){
     face: heroFace,
     boost: boosting
   });
+}
+
+/* ================== 诊断/测试模式：记录真实交互数据 ================== */
+const DIAG = {
+  on:false, t0:0, last:0,
+  frames:[], events:[], counters:{},
+  MAX_FRAMES:600, MAX_EVENTS:220
+};
+function diagReset(){
+  DIAG.frames.length = 0; DIAG.events.length = 0;
+  DIAG.counters = { aiDodge:0, aiSpotFail:0, aiEscape:0, aiEaten:0, playerEat:0, aiEat:0 };
+  DIAG.t0 = performance.now(); DIAG.last = 0;
+}
+function diagEvent(type, data){
+  if(!DIAG.on) return;
+  const e = Object.assign({ t:+((performance.now()-DIAG.t0)/1000).toFixed(2), type:type }, data||{});
+  DIAG.events.push(e);
+  if(DIAG.events.length > DIAG.MAX_EVENTS) DIAG.events.shift();
+}
+function diagInc(key){
+  if(!DIAG.on) return;
+  DIAG.counters[key] = (DIAG.counters[key] || 0) + 1;
+}
+/* 每 0.1s 采样一次玩家与 AI 状态 */
+function diagSample(){
+  if(!DIAG.on || state !== "playing") return;
+  const now = performance.now();
+  if(now - DIAG.last < 100) return;
+  DIAG.last = now;
+  const hp = headPos();
+  const frame = {
+    t:+((now-DIAG.t0)/1000).toFixed(2),
+    p:{ x:Math.round(hp.x), y:Math.round(hp.y), a:+heading.toFixed(2),
+        s:Math.round(speed), len:snake.length, boost:boosting },
+    ai:aiSnakes.map(function(a){
+      const esc = AI_ESCAPE_CACHE.get(a);
+      const nearP = Math.hypot(a.x-hp.x, a.y-hp.y);
+      let minBody = Infinity;
+      for(let q = 0; q < snake.length; q += 3){
+        const d = Math.hypot(a.x-snake[q].x, a.y-snake[q].y);
+        if(d < minBody) minBody = d;
+      }
+      return {
+        n:a.name, x:Math.round(a.x), y:Math.round(a.y),
+        a:+a.heading.toFixed(2), s:Math.round(a.speed), len:a.bodyFaces.length,
+        dp:Math.round(nearP), db:Math.round(minBody),        // 距玩家头 / 距玩家身体最近
+        space:esc ? esc.space : -1, tail:esc ? esc.tailReach : null
+      };
+    })
+  };
+  DIAG.frames.push(frame);
+  if(DIAG.frames.length > DIAG.MAX_FRAMES) DIAG.frames.shift();
+}
+/* 生成可复制报告：摘要 + 事件 + 最近轨迹 */
+function diagReport(){
+  const meta = {
+    版本: "snake-diag-1", 时间:new Date().toLocaleString("zh-CN"),
+    模式:mode, 难度:settings.aiLevel, 时长秒:+((performance.now()-DIAG.t0)/1000).toFixed(1),
+    玩家分数:score, 玩家长度:snake.length, 结果:state
+  };
+  // 找 AI 最贴身的 12 帧（诊断撞蛇关键）
+  const risky = DIAG.frames.slice().sort(function(a,b){
+    const ma = Math.min.apply(null, a.ai.map(function(x){ return x.db; }));
+    const mb = Math.min.apply(null, b.ai.map(function(x){ return x.db; }));
+    return ma - mb;
+  }).slice(0, 12).map(function(f){
+    return { t:f.t, p:f.p, ai:f.ai.filter(function(x){ return x.db < 120; }) };
+  });
+  const out = {
+    元信息:meta,
+    计数:DIAG.counters,
+    事件:DIAG.events.slice(-120),
+    最危险12帧:risky,
+    轨迹采样:DIAG.frames.filter(function(_, i){ return i % 5 === 0; })
+  };
+  return JSON.stringify(out, null, 1);
+}
+function diagShowReport(){
+  const ta = document.getElementById("diagText");
+  if(ta) ta.value = diagReport();
+  show("ovDiag");
 }
 
 /* ================== BGM ================== */
