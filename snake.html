@@ -2049,12 +2049,13 @@ function aiLookAhead(ai, angle, maxDist){
       const other = ops[o];
       if(other === ai) continue;
       const oScale = bodyScale(other.bodyFaces ? other.bodyFaces.length : 0);
-      const rad = (HEAD_R + BODY_R) * oScale * 0.48 + myR * 0.8;
+      // 半径与死亡判定一致（留余量），采样不跳节——否则 AI 会从缝隙穿过去
+      const rad = (HEAD_R + BODY_R) * oScale * 0.55 + myR * 0.8 + 10;
       if(Math.hypot(x-other.x, y-other.y) < rad) return d;
-      // 身体节点只采样每隔 3 个，够用且省性能
       const ns = other.nodes || [];
-      for(let q = 2; q < ns.length; q += 3){
-        if(Math.hypot(x-ns[q].x, y-ns[q].y) < BODY_R*oScale*0.6 + myR*0.8) return d;
+      const step = other.role === "player" ? 1 : 2;   // 玩家蛇身绝不跳采样
+      for(let q = 0; q < ns.length; q += step){
+        if(Math.hypot(x-ns[q].x, y-ns[q].y) < rad) return d;
       }
     }
     // 自己的身体（从第 8 节后才算，避免起步误判）
@@ -2139,19 +2140,20 @@ function aiInterceptAngle(ai, hp){
 /* 最终保险：精确检测 AI 下一帧落点是否会撞任何蛇身；玩家按当前速度做移动预测 */
 function aiSpotSafe(ai, px, py){
   const myR = BODY_R * bodyScale(ai.bodyFaces.length) * 0.5;
-  // 玩家（预测 0.25 秒后的身体位置）
+  // 玩家：必须与死亡判定用完全相同的半径和采样密度，否则 AI 会从"缝隙"穿过去
   if(state === "playing"){
+    const hitR = (HEAD_R + BODY_R) * bodyScale(bodyFaces.length) * 0.55 +
+                 BODY_R * bodyScale(ai.bodyFaces.length) * 0.35;
+    const safeR = hitR + 10;             // 额外安全余量（转向需要空间）
+    const safeR2 = safeR * safeR;
     const lead = 0.25;
     const ox = Math.cos(heading) * speed * lead;
     const oy = Math.sin(heading) * speed * lead;
-    const pR = BODY_R * bodyScale(bodyFaces.length) * 0.62 + myR;
-    const pR2 = pR * pR;
-    for(let q = 0; q < snake.length; q += 2){
-      const dx = px - (snake[q].x + ox), dy = py - (snake[q].y + oy);
-      if(dx*dx + dy*dy < pR2) return false;
-      // 同时检查当前位置，防止预测偏差
+    for(let q = 0; q < snake.length; q++){       // 不跳采样：q++ 与死亡判定一致
       const cx = px - snake[q].x, cy = py - snake[q].y;
-      if(cx*cx + cy*cy < pR2) return false;
+      if(cx*cx + cy*cy < safeR2) return false;
+      const dx = px - (snake[q].x + ox), dy = py - (snake[q].y + oy);
+      if(dx*dx + dy*dy < safeR2) return false;
     }
   }
   // 其他 AI / 远端玩家
