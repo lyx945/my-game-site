@@ -1959,8 +1959,12 @@ function aiLookAhead(ai, angle, maxDist){
         if(Math.hypot(x-spikes[i].x, y-spikes[i].y) < spikes[i].r + myR) return d;
       }
     }
-    // 所有对手的头与身体（含玩家）
-    const ops = allOpponents();
+    // 所有对手的头与身体 —— 必须包含玩家自己（allOpponents 只含 AI/远端，不含玩家）
+    const php = headPos();
+    const ops = allOpponents().concat([{
+      x: php.x, y: php.y, nodes: snake,
+      bodyFaces: bodyFaces, headFace: heroFace, remote: false, role: "player"
+    }]);
     for(let o = 0; o < ops.length; o++){
       const other = ops[o];
       if(other === ai) continue;
@@ -1983,12 +1987,14 @@ function aiLookAhead(ai, angle, maxDist){
   return maxDist;
 }
 /* 困难档：在多个候选方向里挑「够安全 + 最接近目标」的转向 */
-function aiHardSteer(ai, targetAngle, dt){
-  const LOOK = Math.max(180, ai.speed * 0.55);  // 前瞻 ≈ 0.55 秒，避免过于保守不吃食
-  const maxTurn = AI_LEVELS.hard.turn * dt;
+function aiHardSteer(ai, targetAngle, dt, emergency){
+  const LOOK = emergency ? Math.max(320, ai.speed * 1.1) : Math.max(180, ai.speed * 0.55);
+  const maxTurn = (emergency ? AI_LEVELS.hard.turn * 3.5 : AI_LEVELS.hard.turn) * dt;
   let bestA = ai.heading, bestScore = -Infinity;
   // 候选：目标方向 + 左右各几个偏角（相对当前朝向）
-  const offsets = [0, 0.18, -0.18, 0.38, -0.38, 0.65, -0.65, 1.0, -1.0, 1.7, -1.7];
+  const offsets = emergency
+    ? [0, 0.3, -0.3, 0.7, -0.7, 1.2, -1.2, 1.9, -1.9, 2.4, -2.4]
+    : [0, 0.18, -0.18, 0.38, -0.38, 0.65, -0.65, 1.0, -1.0, 1.7, -1.7];
   for(let i = 0; i < offsets.length; i++){
     const cand = targetAngle + offsets[i];
     let diff = cand - ai.heading;
@@ -2125,14 +2131,18 @@ function updateAI(dt){
     }
 
     // 困难档：前瞻扫描后选最安全的可达方向（核心：绝不自己撞上去）
+    let emergency = false;
     if(settings.aiLevel === "hard"){
-      want = aiHardSteer(ai, want, dt);
+      // 先看当前朝向是否即将撞上；是则允许急转（突破普通转向速率）
+      const curClear = aiLookAhead(ai, ai.heading, Math.max(220, ai.speed * 0.8));
+      emergency = curClear < Math.max(140, ai.speed * 0.8);
+      want = aiHardSteer(ai, want, dt, emergency);
     }
-    // 平滑转向
+    // 平滑转向（危险时允许急转）
     let diff = want - ai.heading;
     while(diff > Math.PI) diff -= Math.PI*2;
     while(diff < -Math.PI) diff += Math.PI*2;
-    const maxT = lv.turn * dt;
+    const maxT = (emergency ? lv.turn * 3.5 : lv.turn) * dt;
     ai.heading += Math.max(-maxT, Math.min(maxT, diff));
 
     const nx = ai.x + Math.cos(ai.heading) * ai.speed * dt;
