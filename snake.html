@@ -2506,7 +2506,12 @@ function startGame(){
     if(ts) ts.hidden = true;
     if(td) td.style.display = "";
   }
-  if(bgmWanted && !bgmMuted) bgmPlay();
+  // 进入游戏即播放：点「开始」本身就是用户手势，浏览器允许
+  if(!bgmMuted){
+    bgmWanted = true;
+    if(!bgmAudio.src) bgmAudio.src = BGM_TRACKS[bgmIdx].file;
+    if(bgmAudio.paused) bgmPlay();
+  }
 }
 /* 打开设置/音乐时临时停住，关闭面板后自动恢复（不弹暂停层） */
 let softPaused = false;
@@ -2756,6 +2761,19 @@ function syncDiffUI(){
   });
 });
 
+/* 浏览器要求音频必须由用户手势启动：首次点击/按键时兜底播放 */
+let bgmBooted = false;
+function bgmFirstGesture(){
+  if(bgmBooted || bgmMuted) return;
+  bgmBooted = true;
+  bgmWanted = true;
+  if(!bgmAudio.src) bgmAudio.src = BGM_TRACKS[bgmIdx].file;
+  bgmPlay();
+}
+["pointerdown", "keydown", "touchstart"].forEach(function(ev){
+  document.addEventListener(ev, bgmFirstGesture, { once: true, passive: true });
+});
+
 /* ================== BGM ================== */
 /* 与《合成大西瓜》共用同目录曲目；只放常规 7 首 */
 const BGM_TRACKS = [
@@ -2775,18 +2793,28 @@ const BGM_TRACKS = [
 ];
 const BGM_MUTE_KEY = "snake_bgm_muted";
 const BGM_IDX_KEY  = "snake_bgm_idx";
+const BGM_PICK_KEY = "snake_bgm_picked";   // 用户手动选过曲目后，不再随机
 let bgmAudio = new Audio();
 bgmAudio.loop = true;
 bgmAudio.volume = 0.24;
 let bgmIdx = 0;
-let bgmMuted = true;      // 默认不自动响，等用户点了才播
+let bgmMuted = false;     // 默认进入就播；用户关过才静音
 let bgmWanted = false;
+let bgmPicked = false;    // 用户是否手动选过曲目
 
 try{
-  bgmMuted = localStorage.getItem(BGM_MUTE_KEY) !== "0";
-  const i = parseInt(localStorage.getItem(BGM_IDX_KEY) || "0", 10);
-  if(i >= 0 && i < BGM_TRACKS.length) bgmIdx = i;
-}catch(e){}
+  // 只有明确关过才静音（老版本存 "0" 表示开着）
+  bgmMuted = localStorage.getItem(BGM_MUTE_KEY) === "1";
+  bgmPicked = localStorage.getItem(BGM_PICK_KEY) === "1";
+  const i = parseInt(localStorage.getItem(BGM_IDX_KEY) || "-1", 10);
+  if(bgmPicked && i >= 0 && i < BGM_TRACKS.length){
+    bgmIdx = i;                                  // 手动选过 → 固定那首
+  }else{
+    bgmIdx = Math.floor(Math.random() * BGM_TRACKS.length);   // 否则每次进入随机
+  }
+}catch(e){
+  bgmIdx = Math.floor(Math.random() * BGM_TRACKS.length);
+}
 
 function bgmResetProgress(){
   if(typeof bpReset === "function") bpReset();
@@ -2827,8 +2855,11 @@ function renderBgmList(){
         '<span class="nm">' + t.name + '</span>' +
         '<span class="st">' + (i === bgmIdx ? (bgmMuted ? "已静音" : "播放中") : "待选") + '</span>';
       b.onclick = function(){
-        bgmMuted = false; bgmWanted = true;
-        try{ localStorage.setItem(BGM_MUTE_KEY, "0"); }catch(e){}
+        bgmMuted = false; bgmWanted = true; bgmPicked = true;
+        try{
+          localStorage.setItem(BGM_MUTE_KEY, "0");
+          localStorage.setItem(BGM_PICK_KEY, "1");   // 记下：以后不再随机
+        }catch(e){}
         bgmApply(i, true);
         toast("🎵 " + t.name);
       };
@@ -2899,13 +2930,29 @@ if(bpRange){
 }
 bgmAudio.addEventListener("loadedmetadata", function(){ bpShow(); bpRefresh(); });
 bgmAudio.addEventListener("timeupdate", bpRefresh);
+/* 某首加载/解码失败时自动切下一首，避免用户遇到静音 */
+let bgmSkipGuard = 0;
+bgmAudio.addEventListener("error", function(){
+  if(bgmSkipGuard > BGM_TRACKS.length) return;
+  bgmSkipGuard++;
+  const next = (bgmIdx + 1) % BGM_TRACKS.length;
+  if(next === bgmIdx) return;
+  bgmIdx = next;
+  try{ localStorage.setItem(BGM_IDX_KEY, String(bgmIdx)); }catch(e){}
+  bgmAudio.src = BGM_TRACKS[bgmIdx].file;
+  try{ bgmAudio.load(); }catch(e){}
+  if(!bgmMuted) bgmPlay();
+  renderBgmList();
+});
+bgmAudio.addEventListener("playing", function(){ bgmSkipGuard = 0; });
+
 bgmAudio.addEventListener("play", bpShow);
 bgmAudio.addEventListener("pause", bpRefresh);
 document.getElementById("swMusic").onchange = function(){
   bgmMuted = !this.checked;
   try{ localStorage.setItem(BGM_MUTE_KEY, bgmMuted ? "1" : "0"); }catch(e){}
   if(bgmMuted){ bgmAudio.pause(); bpShow(); }
-  else{ bgmWanted = true; bgmPlay(); }
+  else{ bgmWanted = true; bgmBooted = true; bgmPlay(); }
   renderBgmList();
 };
 
