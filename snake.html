@@ -299,6 +299,15 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
 .bgm-item .st{font-size:9.5px;padding:2px 7px;border-radius:7px;background:rgba(255,255,255,.1);color:var(--muted);font-weight:700;}
 .bgm-item.active .st{background:var(--gold);color:#1a1206;}
 
+/* 失败回放截图 */
+.crash-shot{position:relative;margin:10px 0 12px;border-radius:12px;overflow:hidden;
+  border:1px solid rgba(255,120,100,.45);box-shadow:0 6px 20px rgba(0,0,0,.45);background:#0f1b21;}
+.crash-shot[hidden]{display:none;}
+.crash-shot img{display:block;width:100%;height:auto;}
+.cs-cap{position:absolute;left:0;right:0;bottom:0;padding:7px 10px 6px;font-size:11px;
+  color:#ffd9d2;letter-spacing:.02em;text-align:left;
+  background:linear-gradient(180deg,transparent,rgba(8,14,18,.92));}
+
 /* 结算 */
 .over-badge{display:inline-block;padding:3px 11px;border-radius:999px;font-size:11px;font-weight:800;
   background:rgba(255,200,87,.16);color:var(--gold);border:1px solid rgba(255,200,87,.35);margin-bottom:8px;}
@@ -424,9 +433,13 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
 
 <!-- 结算页 -->
 <div class="overlay" id="ovOver">
-  <div class="modal">
+  <div class="modal" style="max-height:92vh;overflow-y:auto">
     <h2 id="overTitle">游戏结束</h2>
     <div class="sub" id="overSub">再来一局？</div>
+    <div class="crash-shot" id="crashShotBox" hidden>
+      <img id="crashShotImg" alt="失败瞬间截图">
+      <div class="cs-cap" id="crashShotCap">失败瞬间</div>
+    </div>
     <div class="big-score"><b id="overScore">0</b><small>本局得分</small></div>
     <div class="over-stats">
       <div><b id="overLen">3</b><small>最终长度</small></div>
@@ -1099,6 +1112,9 @@ function resetGame(){
   ghost = loadGhost(); ghostClock = 0;
   ghostRec = []; ghostTimer = 0;
   boosting = false; boostAcc = 0; accumulator = 0; inputQueue.length = 0;
+  crashShot = ""; crashLabel = "";
+  const csBox0 = document.getElementById("crashShotBox");
+  if(csBox0) csBox0.hidden = true;    // 重开时收起上一局的失败截图
   floatingOrb = null; orbT = 0;
   timeLeft = 60;
   rebuildSnake();
@@ -1628,7 +1644,11 @@ function update(dt){
     const distC = Math.hypot(hp0.x - WORLD/2, hp0.y - WORLD/2);
     if(distC > arenaR){
       arenaHP -= dt * 18;
-      if(arenaHP <= 0){ arenaHP = 0; return gameOver(); }
+      if(arenaHP <= 0){
+        arenaHP = 0;
+        captureCrash(hp0.x, hp0.y, "血量耗尽 · 倒在安全区外");
+        return gameOver();
+      }
       // 圈外减速
       speed = Math.max(MIN_SPEED, BASE_SPEED[settings.diff] - 35);
     }else if(nowMs >= sprintUntil){
@@ -1673,6 +1693,12 @@ function update(dt){
       // 撞墙后弹一下方向，避免贴墙抖动
       targetAngle = heading + Math.PI * 0.45;
     }else{
+      // 失败回放：标出撞到的墙面位置（用蛇头实际位置，避免落在世界外导致截图发黑）
+      const wx = Math.max(8, Math.min(WORLD - 8, h.x));
+      const wy = Math.max(8, Math.min(WORLD - 8, h.y));
+      const where = (nx <= HEAD_R*0.55) ? "左边围墙" : (nx >= WORLD - HEAD_R*0.55) ? "右边围墙"
+                  : (ny <= HEAD_R*0.55) ? "上边围墙" : "下边围墙";
+      captureCrash(wx, wy, "撞上了" + where);
       return gameOver();
     }
   }
@@ -1690,10 +1716,12 @@ function update(dt){
     for(let k = 0; k < aiSnakes.length; k++){
       const ai = aiSnakes[k];
       if(Math.hypot(nx - ai.x, ny - ai.y) < HEAD_R + BODY_R - 2){
+        captureCrash(ai.x, ai.y, "撞上了 " + ai.name + " 的头");
         return gameOver();
       }
       for(let q = 1; q < ai.nodes.length; q++){
         if(Math.hypot(nx - ai.nodes[q].x, ny - ai.nodes[q].y) < HEAD_R + BODY_R - 3){
+          captureCrash(ai.nodes[q].x, ai.nodes[q].y, "撞上了 " + ai.name + " 的身体");
           return gameOver();
         }
       }
@@ -1746,6 +1774,101 @@ function update(dt){
   if(state === "playing") updateAI(dt);
 }
 
+/* 失败回放：截取碰撞点周围的局部画面，并用红圈标出「撞上了什么」 */
+let crashShot = "";
+let crashLabel = "";
+function captureCrash(cx, cy, label, color){
+  try{
+    // 先渲染一帧，保证画面是碰撞发生前那一刹那
+    render(performance.now());
+
+    const W = VIEW_W, H = VIEW_H;
+    const longSide = Math.max(W, H);
+    const baseZoom = longSide < 700 ? 1.5 : (longSide < 1000 ? 1.15 : 1);
+    const z = baseZoom * lengthZoom();
+    // 世界 → CSS 像素（与 render 同一映射）
+    const screenX = cx * z + (W / 2 - cam.x * z);
+    const screenY = cy * z + (H / 2 - cam.y * z);
+
+    const CSS_W = 340, CSS_H = 210;          // 截取区域（CSS 像素）
+    const outW = 680, outH = 420;            // 输出分辨率（2x）
+    const k = DPR;                            // canvas 物理像素比
+    const boxW = CSS_W * k, boxH = CSS_H * k;
+    let sx0 = screenX * k - boxW / 2;
+    let sy0 = screenY * k - boxH / 2;
+    sx0 = Math.max(0, Math.min(canvas.width - boxW, sx0));
+    sy0 = Math.max(0, Math.min(canvas.height - boxH, sy0));
+
+    const c = document.createElement("canvas");
+    c.width = outW; c.height = outH;
+    const g = c.getContext("2d");
+    g.fillStyle = "#0f1b21";
+    g.fillRect(0, 0, outW, outH);
+    g.drawImage(canvas, sx0, sy0, boxW, boxH, 0, 0, outW, outH);
+
+    const scale = outW / boxW;
+    const mx = (screenX * k - sx0) * scale;
+    const my = (screenY * k - sy0) * scale;
+
+    // 暗角：突出碰撞点
+    const vg = g.createRadialGradient(mx, my, 40, mx, my, Math.max(outW, outH) * 0.72);
+    vg.addColorStop(0, "rgba(0,0,0,0)");
+    vg.addColorStop(1, "rgba(0,0,0,.55)");
+    g.fillStyle = vg; g.fillRect(0, 0, outW, outH);
+
+    // 红圈 + 十字准星（带外发光，暗背景也清楚）
+    const ringR = Math.max(30, (HEAD_R + BODY_R) * z * k * scale * 1.35);
+    g.beginPath(); g.arc(mx, my, ringR, 0, Math.PI * 2);
+    g.strokeStyle = "rgba(255,70,60,.28)"; g.lineWidth = 14; g.stroke();
+    g.beginPath(); g.arc(mx, my, ringR, 0, Math.PI * 2);
+    g.strokeStyle = "rgba(255,255,255,.95)"; g.lineWidth = 3; g.stroke();
+    g.beginPath(); g.arc(mx, my, ringR + 9, 0, Math.PI * 2);
+    g.strokeStyle = "rgba(255,90,80,.85)"; g.lineWidth = 2; g.stroke();
+    g.strokeStyle = "rgba(255,255,255,.9)"; g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(mx - ringR - 16, my); g.lineTo(mx - ringR + 4, my);
+    g.moveTo(mx + ringR - 4, my); g.lineTo(mx + ringR + 16, my);
+    g.moveTo(mx, my - ringR - 16); g.lineTo(mx, my - ringR + 4);
+    g.moveTo(mx, my + ringR - 4); g.lineTo(mx, my + ringR + 16);
+    g.stroke();
+    g.strokeStyle = "rgba(255,80,70,.95)"; g.lineWidth = 1.5;
+    g.beginPath();
+    g.moveTo(mx - ringR - 16, my); g.lineTo(mx - ringR + 4, my);
+    g.moveTo(mx + ringR - 4, my); g.lineTo(mx + ringR + 16, my);
+    g.moveTo(mx, my - ringR - 16); g.lineTo(mx, my - ringR + 4);
+    g.moveTo(mx, my + ringR - 4); g.lineTo(mx, my + ringR + 16);
+    g.stroke();
+
+    // 底部说明条
+    g.fillStyle = "rgba(8,14,18,.82)";
+    g.fillRect(0, outH - 46, outW, 46);
+    g.fillStyle = color || "rgba(255,120,100,.95)";
+    g.font = "bold 20px system-ui,sans-serif";
+    g.textAlign = "left"; g.textBaseline = "middle";
+    g.fillText("💥 " + (label || "撞上了"), 18, outH - 23);
+
+    crashShot = c.toDataURL("image/jpeg", 0.86);
+    crashLabel = label || "";
+    return true;
+  }catch(e){
+    crashShot = ""; crashLabel = "";
+    return false;
+  }
+}
+function applyCrashShot(){
+  const img = document.getElementById("crashShotImg");
+  const box = document.getElementById("crashShotBox");
+  const cap = document.getElementById("crashShotCap");
+  if(!img || !box) return;
+  if(crashShot){
+    img.src = crashShot;
+    box.hidden = false;
+    if(cap) cap.textContent = crashLabel ? "看看你撞上了什么 · " + crashLabel : "失败瞬间";
+  }else{
+    box.hidden = true;
+  }
+}
+
 function gameOver(win){
   state = "over";
   if(timedTimer){ clearInterval(timedTimer); timedTimer = null; }
@@ -1782,6 +1905,7 @@ function gameOver(win){
   document.getElementById("uiBest").textContent = best;
   const lbAddBtn = document.getElementById("btnLBAdd");
   if(lbAddBtn){ lbAddBtn.disabled = false; lbAddBtn.textContent = "上传成绩"; }
+  applyCrashShot();
   show("ovOver");
 }
 
@@ -2371,7 +2495,7 @@ function startGame(){
       timeLeft--;
       const el = document.getElementById("uiTime");
       if(el) el.textContent = Math.max(0, timeLeft);
-      if(timeLeft <= 0){ gameOver(); return; }
+      if(timeLeft <= 0){ crashShot = ""; crashLabel = ""; gameOver(); return; }
       if(timeLeft % 10 === 0){
         speed = Math.min(MAX_SPEED, speed + 12);
         toast("⏩ 剩余 " + timeLeft + " 秒 · 加速！");
