@@ -858,7 +858,7 @@ function rollFace(){
 const SET_KEY  = "snake_settings";
 /* AI 难度：转向速度、感知半径、是否抢食/围堵 */
 /* 突围模式：安全区随时间收缩 */
-const ARENA_START = 1500, ARENA_MIN = 420, ARENA_STEP = 120, ARENA_EVERY = 10;  // 每10秒缩120
+const ARENA_START = 620, ARENA_MIN = 200, ARENA_STEP = 85, ARENA_EVERY = 10;
 const ARENA_DAMAGE = [18, 24, 32, 42, 55];   // 圈外伤害随阶段递增
 const SPIKE_COUNT = 8, SPIKE_TRIGGER = 30;  // 刺球数量 / 触发所需节数
 const AI_LEVELS = {
@@ -1536,7 +1536,11 @@ function mpSafeSpawn(){
 /* 联机出生点：房主随机种子 + 玩家ID哈希 → 两端算得一致但位置随机分散 */
 function mpSpawnPoint(){
   // 倒计时期间用已收到的种子算，保证所有人在同一局里用同一套坐标
-  if(!mpReady || !mpSeed) return { x: WORLD/2, y: WORLD/2 };
+  if(!mpReady || !mpSeed){
+    return mode === "arena"
+      ? { x:arenaCX, y:arenaCY }
+      : { x: WORLD/2, y: WORLD/2 };
+  }
   const ids = Object.keys(mpPlayers).sort();
   let slot = ids.indexOf(mpId);
   if(slot < 0) slot = Math.abs(mpId.length) % Math.max(1, ids.length || 1);
@@ -1544,9 +1548,14 @@ function mpSpawnPoint(){
   // 房主随机种子决定整体旋转角 → 每局位置不同；槽位均匀分布 → 保证不互相看到
   const baseAng = (mpSeed % 100000) / 100000 * Math.PI * 2;
   const ang = baseAng + (slot / total) * Math.PI * 2;
-  const radius = 900 + ((mpSeed >>> 10) % 5) * 45;   // 900~1080，整局一致
-  let x = WORLD/2 + Math.cos(ang) * radius;
-  let y = WORLD/2 + Math.sin(ang) * radius;
+  // 突围模式圈小，出生点必须在圈内；其他模式用大半径
+  const inArena = (mode === "arena");
+  const radius = inArena ? Math.max(120, (arenaR - 100) * 0.72)
+                         : 900 + ((mpSeed >>> 10) % 5) * 45;
+  const ccx = inArena ? arenaCX : WORLD/2;
+  const ccy = inArena ? arenaCY : WORLD/2;
+  let x = ccx + Math.cos(ang) * radius;
+  let y = ccy + Math.sin(ang) * radius;
   x = Math.max(180, Math.min(WORLD-180, x));
   y = Math.max(180, Math.min(WORLD-180, y));
   return { x:x, y:y };
@@ -1666,10 +1675,18 @@ function spawnAI(){
   for(let k = 0; k < 3; k++){
     let cx, cy, tries = 0;
     do{
-      cx = WORLD * (0.2 + Math.random() * 0.6);
-      cy = WORLD * (0.2 + Math.random() * 0.6);
+      if(mode === "arena"){
+        // 突围：AI 必须出生在当前安全圈内
+        const a = Math.random() * Math.PI * 2;
+        const rr = Math.sqrt(Math.random()) * Math.max(80, arenaR - 130);
+        cx = arenaCX + Math.cos(a) * rr;
+        cy = arenaCY + Math.sin(a) * rr;
+      }else{
+        cx = WORLD * (0.2 + Math.random() * 0.6);
+        cy = WORLD * (0.2 + Math.random() * 0.6);
+      }
       tries++;
-    }while(Math.hypot(cx - WORLD/2, cy - WORLD/2) < 500 && tries < 30);
+    }while(mode !== "arena" && Math.hypot(cx - WORLD/2, cy - WORLD/2) < 500 && tries < 30);
     aiSnakes.push({
       x: cx, y: cy,
       path: (function(){ const a = []; for(let i=0;i<16;i++) a.push({x:cx,y:cy,d:0}); return a; })(), pathLen: 0,
@@ -1761,7 +1778,7 @@ function makeNextZone(){
   // 圈心随机偏移，但保证新圈完全落在当前圈内
   const room = Math.max(0, arenaR - nr);
   const ang = Math.random() * Math.PI * 2;
-  const off = Math.sqrt(Math.random()) * room * 0.85;
+  const off = (0.55 + Math.random() * 0.45) * room;   // 明显偏移，不再贴着原圈心
   let cx = arenaCX + Math.cos(ang) * off;
   let cy = arenaCY + Math.sin(ang) * off;
   cx = Math.max(nr + 40, Math.min(WORLD - nr - 40, cx));
@@ -2781,6 +2798,47 @@ function drawAvatar(cx, cy, radius, faceIdx, opts){
   ctx.drawImage(spr.c, Math.round(cx - spr.mid), Math.round(cy - spr.mid));
 }
 
+/* 突围模式小地图雷达：显示完整安全圈、预告圈与所有玩家位置 */
+function drawArenaRadar(W, H){
+  if(mode !== "arena" || state !== "playing") return;
+  const size = Math.min(128, Math.max(92, Math.round(Math.min(W,H)*0.25)));
+  const cx = size/2 + 12, cy = H - size/2 - Math.max(16, size*0.18);
+  ctx.save();
+  // 底盘
+  ctx.beginPath(); ctx.arc(cx, cy, size/2, 0, Math.PI*2);
+  ctx.fillStyle = "rgba(8,16,20,.72)"; ctx.fill();
+  ctx.strokeStyle = "rgba(255,200,87,.35)"; ctx.lineWidth = 1; ctx.stroke();
+  const k = (size/2 - 8) / (WORLD/2);        // 世界 → 雷达比例
+  const rx = x => cx + (x - WORLD/2) * k;
+  const ry = y => cy + (y - WORLD/2) * k;
+  // 预告圈（白虚线）
+  if(nextZone){
+    ctx.beginPath(); ctx.arc(rx(nextZone.cx), ry(nextZone.cy), nextZone.r*k, 0, Math.PI*2);
+    ctx.strokeStyle = "rgba(235,245,240,.8)"; ctx.lineWidth = 1.5;
+    ctx.setLineDash([3,4]); ctx.stroke(); ctx.setLineDash([]);
+  }
+  // 当前圈（红）
+  ctx.beginPath(); ctx.arc(rx(arenaCX), ry(arenaCY), arenaR*k, 0, Math.PI*2);
+  ctx.strokeStyle = "rgba(255,110,85,.95)"; ctx.lineWidth = 2; ctx.stroke();
+  // AI 与远端玩家
+  allOpponents().forEach(function(a){
+    ctx.fillStyle = a.color || "#9fb3ab";
+    ctx.beginPath(); ctx.arc(rx(a.x), ry(a.y), 2.2, 0, Math.PI*2); ctx.fill();
+  });
+  // 玩家
+  const h = headPos();
+  ctx.fillStyle = "#ffc857";
+  ctx.beginPath(); ctx.arc(rx(h.x), ry(h.y), 3.2, 0, Math.PI*2); ctx.fill();
+  // 圈外警示
+  if(Math.hypot(h.x-arenaCX, h.y-arenaCY) > arenaR){
+    ctx.fillStyle = "rgba(255,80,70,.9)";
+    ctx.font = "bold 9px system-ui,sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    ctx.fillText("圈外!", cx, cy - size/2 - 12);
+  }
+  ctx.restore();
+}
+
 function render(t){
   const W = VIEW_W, H = VIEW_H;
   const longSide = Math.max(W, H);
@@ -2864,6 +2922,8 @@ function render(t){
     }
     ctx.restore();
   }
+
+  drawArenaRadar(W, H);
 
   // 粒子爆点 + 浮动数字
   if(particles.length){
