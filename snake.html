@@ -1939,6 +1939,91 @@ function collectOrb(nx, ny){
   return false;
 }
 
+/* ===== 困难档 AI：前瞻扫描 + 危险规避 + 截击围堵（轻量规则，不上深度学习） ===== */
+/* 沿 angle 方向前瞻采样，返回到最近危险的距离（越大越安全） */
+function aiLookAhead(ai, angle, maxDist){
+  let clear = maxDist;
+  const step = 26;                 // 每次采样步进
+  const steps = Math.ceil(maxDist / step);
+  const myR = (HEAD_R + BODY_R) * bodyScale(ai.bodyFaces.length) * 0.5;
+  for(let k = 1; k <= steps; k++){
+    const d = k * step;
+    const x = ai.x + Math.cos(angle) * d;
+    const y = ai.y + Math.sin(angle) * d;
+    // 墙 / 圈外
+    if(x < 70 || x > WORLD-70 || y < 70 || y > WORLD-70) return d;
+    if(mode === "arena" && Math.hypot(x-arenaCX, y-arenaCY) > arenaR - 40) return d;
+    // 刺球（长蛇才怕）
+    if(ai.bodyFaces.length >= SPIKE_TRIGGER){
+      for(let i = 0; i < spikes.length; i++){
+        if(Math.hypot(x-spikes[i].x, y-spikes[i].y) < spikes[i].r + myR) return d;
+      }
+    }
+    // 所有对手的头与身体（含玩家）
+    const ops = allOpponents();
+    for(let o = 0; o < ops.length; o++){
+      const other = ops[o];
+      if(other === ai) continue;
+      const oScale = bodyScale(other.bodyFaces ? other.bodyFaces.length : 0);
+      const rad = (HEAD_R + BODY_R) * oScale * 0.48 + myR * 0.8;
+      if(Math.hypot(x-other.x, y-other.y) < rad) return d;
+      // 身体节点只采样每隔 3 个，够用且省性能
+      const ns = other.nodes || [];
+      for(let q = 2; q < ns.length; q += 3){
+        if(Math.hypot(x-ns[q].x, y-ns[q].y) < BODY_R*oScale*0.6 + myR*0.8) return d;
+      }
+    }
+    // 自己的身体（从第 8 节后才算，避免起步误判）
+    const myNodes = ai.nodes || [];
+    for(let q = 8; q < myNodes.length; q += 3){
+      if(Math.hypot(x-myNodes[q].x, y-myNodes[q].y) < BODY_R*bodyScale(ai.bodyFaces.length)*0.72 + myR)
+        return d;
+    }
+  }
+  return maxDist;
+}
+/* 困难档：在多个候选方向里挑「够安全 + 最接近目标」的转向 */
+function aiHardSteer(ai, targetAngle, dt){
+  const LOOK = Math.max(180, ai.speed * 0.55);  // 前瞻 ≈ 0.55 秒，避免过于保守不吃食
+  const maxTurn = AI_LEVELS.hard.turn * dt;
+  let bestA = ai.heading, bestScore = -Infinity;
+  // 候选：目标方向 + 左右各几个偏角（相对当前朝向）
+  const offsets = [0, 0.18, -0.18, 0.38, -0.38, 0.65, -0.65, 1.0, -1.0, 1.7, -1.7];
+  for(let i = 0; i < offsets.length; i++){
+    const cand = targetAngle + offsets[i];
+    let diff = cand - ai.heading;
+    while(diff > Math.PI) diff -= Math.PI*2;
+    while(diff < -Math.PI) diff += Math.PI*2;
+    // 超出本帧可转角度的，用可达极限角度评估
+    const reachable = Math.max(-maxTurn, Math.min(maxTurn, diff));
+    const testA = ai.heading + reachable;
+    const clear = aiLookAhead(ai, testA, LOOK);
+    // 分数：安全为主，其次贴近目标方向
+    const safeScore = Math.min(1, clear / LOOK);
+    const align = 1 - Math.abs(diff) / Math.PI;
+    // 硬约束：前方太近有障碍时，安全分数压倒一切（绝不送死）
+    const sc = (clear < 90 ? 12 : safeScore * 4) + align * 0.8;
+    if(sc > bestScore){ bestScore = sc; bestA = testA; }
+  }
+  return bestA;
+}
+/* 困难档：截击玩家——瞄准其前方预测点，从侧前方逼停 */
+function aiInterceptAngle(ai, hp){
+  const pd = Math.hypot(ai.x-hp.x, ai.y-hp.y);
+  if(pd > 550) return null;
+  // 预判玩家 0.8 秒后位置
+  const lead = 0.8;
+  const px = hp.x + Math.cos(heading) * speed * lead;
+  const py = hp.y + Math.sin(heading) * speed * lead;
+  // 从侧前方切入：目标点相对玩家再偏一个角度
+  const toMe = Math.atan2(ai.y-hp.y, ai.x-hp.x);
+  const side = Math.sin(ai.wander * 1.7) > 0 ? 0.45 : -0.45;
+  const attack = toMe + side;
+  const ix = px + Math.cos(attack) * 70;
+  const iy = py + Math.sin(attack) * 70;
+  return Math.atan2(iy-ai.y, ix-ai.x);
+}
+
 function updateAI(dt){
   const lv = AI_LEVELS[settings.aiLevel] || AI_LEVELS.normal;
   const hp = headPos();
@@ -1960,8 +2045,20 @@ function updateAI(dt){
     if(nearestFood){
       want = Math.atan2(nearestFood.y - ai.y, nearestFood.x - ai.x);
     }
-    // 困难档围堵：玩家在附近时，朝玩家前方预测点切入
-    if(lv.aggro > 0.5 && state === "playing"){
+    // 困难档围堵：截击玩家前方预测点；简单围堵留给普通档
+    if(settings.aiLevel === "hard" && state === "playing"){
+      // 先确认玩家身体没贴脸，才敢围堵；否则专心避险吃食
+      let safeToAttack = true;
+      for(let q = 0; q < snake.length; q += 3){
+        if(Math.hypot(ai.x-snake[q].x, ai.y-snake[q].y) < 190){ safeToAttack = false; break; }
+      }
+      if(safeToAttack){
+        const ic = aiInterceptAngle(ai, hp);
+        if(ic !== null){
+          want = nearestFood ? want * 0.7 + ic * 0.3 : want * 0.4 + ic * 0.6;
+        }
+      }
+    }else if(lv.aggro > 0.5 && state === "playing"){
       const pd = Math.hypot(ai.x - hp.x, ai.y - hp.y);
       if(pd < 700){
         const aimX = hp.x + Math.cos(heading) * 150;
@@ -1986,6 +2083,26 @@ function updateAI(dt){
     const chase = nearestFood && nearestD < 420;
     ai.speed = ai.baseSpeed * (chase ? 1.22 : 1);
 
+    // 困难档诱饵：比玩家长很多时，在玩家前方游走诱导其撞击自己
+    if(settings.aiLevel === "hard" && state === "playing" && ai.bodyFaces.length > bodyFaces.length * 1.5){
+      const pd = Math.hypot(ai.x - hp.x, ai.y - hp.y);
+      let bodyNear = false;
+      for(let q = 0; q < snake.length; q += 3){
+        if(Math.hypot(ai.x-snake[q].x, ai.y-snake[q].y) < 200){ bodyNear = true; break; }
+      }
+      if(!bodyNear && pd > 140 && pd < 380){
+        // 站到玩家前方 200px 处，垂直于玩家朝向缓慢横移
+        const bx = hp.x + Math.cos(heading) * 200;
+        const by = hp.y + Math.sin(heading) * 200;
+        const side = Math.sin(ai.wander * 2.1) * 90;
+        const tx = bx + Math.cos(heading + Math.PI/2) * side;
+        const ty = by + Math.sin(heading + Math.PI/2) * side;
+        const bait = Math.atan2(ty - ai.y, tx - ai.x);
+        want = want * 0.25 + bait * 0.75;
+        ai.speed = ai.baseSpeed * 0.82;          // 放慢，像在"晃"
+      }
+    }
+
     // AI 之间轻微避让，避免挤成一坨
     aiSnakes.forEach(function(other){
       if(other === ai) return;
@@ -2007,6 +2124,10 @@ function updateAI(dt){
       });
     }
 
+    // 困难档：前瞻扫描后选最安全的可达方向（核心：绝不自己撞上去）
+    if(settings.aiLevel === "hard"){
+      want = aiHardSteer(ai, want, dt);
+    }
     // 平滑转向
     let diff = want - ai.heading;
     while(diff > Math.PI) diff -= Math.PI*2;
