@@ -1271,10 +1271,13 @@ function liveRankRows(){
   // 联机房间的实时榜：只显示本房玩家，云端榜让位
   const remoteRows = Object.keys(remoteSnakes).map(function(id){
     const r = remoteSnakes[id];
-    return { name: r.name, score: r.score, remote:true, color:r.color };
+    return { name: r.name, score: r.score, remote:true, color:r.color,
+             lives: (typeof r.lives === "number") ? r.lives : mpRules.lives,
+             maxLives: mpRules.lives };
   });
   if(mpReady && (remoteRows.length || state === "playing")){
-    const rows = remoteRows.concat([{ name: "你（本局）", score: score, me: true }]);
+    const rows = remoteRows.concat([{ name: "你", score: score, me: true,
+      lives: mpLivesLeft, maxLives: mpRules.lives }]);
     rows.sort(function(a,b){ return b.score - a.score; });
     return rows.slice(0, 10);
   }
@@ -3082,6 +3085,7 @@ function gameOver(win){
   if(mpReady && mpRules.lives > 0 && mpLivesLeft > 0 && !win){
     state = "over";                 // 冻结画面，2 秒后由 setTimeout 复活
     mpLivesLeft--;
+    mpBroadcastLivesNow();          // 立刻让全场看到我掉了一条命
     const savedFaces = bodyFaces.slice();          // 死亡不掉落：保留完整身体
     const sp = mpSafeSpawn();
     toast("💀 被击败 · 剩余 " + mpLivesLeft + " 次复活 · 2 秒后重生");
@@ -3804,28 +3808,57 @@ function render(t){
   if(state === "playing" && settings.showRank !== false){
     const rows = liveRankRows();
     const maxRows = H < 560 ? 5 : 10;
-    const lineH = 14, pad = 8, boxW = 132, boxH = 18 + Math.min(rows.length, maxRows) * lineH + pad;
+    // 联机时右侧多留一列显示所有人剩余血量（复活次数）
+    // 只在房主开启复活时显示血量列（不允许复活时没有血量概念）
+    const mpRank = mpReady && rows.length > 0 && (rows[0].maxLives || 0) > 0;
+    const lineH = mpRank ? 17 : 14, pad = 8;
+    const boxW = mpRank ? 206 : 132;
+    const boxH = 18 + Math.min(rows.length, maxRows) * lineH + pad;
     const bx = W - boxW - 10, by = 62;
     ctx.fillStyle = "rgba(8,16,20,.42)";
     roundRect(bx, by, boxW, boxH, 9); ctx.fill();
-    ctx.strokeStyle = "rgba(255,255,255,.12)"; ctx.lineWidth = 1; ctx.stroke();
+    ctx.strokeStyle = mpRank ? "rgba(255,120,110,.35)" : "rgba(255,255,255,.12)";
+    ctx.lineWidth = 1; ctx.stroke();
     ctx.fillStyle = "rgba(255,200,87,.9)";
     ctx.font = "bold 10px system-ui,sans-serif";
     ctx.textAlign = "left"; ctx.textBaseline = "top";
     const isTop = rows.length && rows[0].me;
     const badge = snake.length >= 120
       ? (isTop ? " ♛" + snake.length : " 🐍" + snake.length) : "";
-    ctx.fillText("🏆 TOP 10" + badge, bx + 8, by + 5);
+    ctx.font = "bold " + (mpRank ? "11px" : "10px") + " system-ui,sans-serif";
+    ctx.fillText("🏆 排名" + (mpRank ? " · 血量" : " TOP 10") + badge, bx + 8, by + 5);
     for(let i = 0; i < Math.min(rows.length, maxRows); i++){
       const r = rows[i];
-      ctx.fillStyle = r.me ? "#ffc857" : (r.ai ? (r.color || "#9fb3ab") : "rgba(220,234,230,.8)");
-      ctx.font = ((r.me || i === 0) ? "bold " : "") + "10px system-ui,sans-serif";
+      const y = by + 18 + i*lineH;
+      const rowCol = r.me ? "#ffc857" : (r.ai ? (r.color || "#9fb3ab") : "rgba(220,234,230,.82)");
+      ctx.fillStyle = rowCol;
+      ctx.font = ((r.me || i === 0) ? "bold " : "") + (mpRank ? "11px" : "10px") + " system-ui,sans-serif";
       ctx.textAlign = "left";
-      const nm = String(r.name).slice(0, 8);
+      const nm = String(r.name).slice(0, mpRank ? 5 : 8);
       const crown = (i === 0) ? "♛ " : "";
-      ctx.fillText(crown + (i+1) + ". " + nm, bx + 8, by + 18 + i*lineH);
+      ctx.fillText(crown + (i+1) + ". " + nm, bx + 8, y);
+      if(mpRank){
+        // 血量：心形图标表示剩余命（最多画 5 个，超过用 ×N），0 命灰色骷髅
+        const lv = (typeof r.lives === "number") ? r.lives : 0;
+        const hx = bx + (boxW - 64);
+        if(lv > 0){
+          ctx.textAlign = "left";
+          if(lv <= 5){
+            ctx.fillStyle = lv <= 1 ? "#ff7a7a" : "#ff9a9a";
+            ctx.fillText("❤".repeat(lv), hx, y);
+          }else{
+            ctx.fillStyle = "#ff9a9a";
+            ctx.fillText("❤×" + lv, hx, y);
+          }
+        }else{
+          ctx.textAlign = "left";
+          ctx.fillStyle = "rgba(150,166,172,.8)";
+          ctx.fillText("✖", hx, y);
+        }
+      }
       ctx.textAlign = "right";
-      ctx.fillText(String(r.score), bx + boxW - 8, by + 18 + i*lineH);
+      ctx.fillStyle = rowCol;
+      ctx.fillText(String(r.score), bx + boxW - 8, y);
     }
   }
 
@@ -4720,6 +4753,7 @@ function mpOnRemoteState(d){
   r.speed = d.s || BASE_SPEED.normal;
   r.score = d.sc || 0;
   r.boost = d.boost;
+  r.lives = (typeof d.lv === "number") ? d.lv : r.lives;
   r.lastPacket = now;
   // 身体节数按对方实际长度同步（次线性换算一致）
   const grown = d.len || 0;
@@ -4853,7 +4887,20 @@ function mpBroadcastState(){
     sc: score,
     len: bodyFaces.length,
     face: heroFace,
-    boost: boosting
+    boost: boosting,
+    lv: mpLivesLeft                      // 剩余复活次数，供榜单显示所有人血量
+  });
+}
+
+/* 强制广播当前血量（死亡/复活时用，不受 playing 状态限制） */
+function mpBroadcastLivesNow(){
+  if(!mpReady) return;
+  const h = headPos();
+  mpSend("state", {
+    x: Math.round(h.x), y: Math.round(h.y),
+    a: Math.round(heading * 100) / 100, s: Math.round(speed),
+    sc: score, len: bodyFaces.length, face: heroFace,
+    boost: boosting, lv: mpLivesLeft
   });
 }
 
