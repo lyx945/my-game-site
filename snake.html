@@ -3098,7 +3098,9 @@ function gameOver(win){
         h.x = sp.x; h.y = sp.y;
         path = []; pathLen = 0;
         for(let i = 0; i < 24; i++) path.push({ x:sp.x, y:sp.y, d:0 });
-        bodyFaces = mpRules.drop ? [] : savedFaces;  // 掉落规则：0=长度保持
+        // 规则二分：爆出食物=彻底重来（长度/分数同步清零）；继承长度=两者都保留
+        bodyFaces = mpRules.drop ? [] : savedFaces;
+        if(mpRules.drop){ score = 0; eaten = 0; }
         rebuildSnake();
         cam.x = sp.x; cam.y = sp.y;
         heading = -Math.PI/2; targetAngle = heading;
@@ -3107,6 +3109,7 @@ function gameOver(win){
         mpSpawnX = sp.x; mpSpawnY = sp.y;
         mpSend("spawn", { x:Math.round(sp.x), y:Math.round(sp.y), a:heading, face:heroFace,
                           len:bodyFaces.length });
+        mpBroadcastLivesNow();      // 长度/分数归零后立刻同步，榜单马上变成 0 分新人
       }
     }, 2000);
     return;
