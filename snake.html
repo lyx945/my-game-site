@@ -1856,8 +1856,8 @@ function hitSpike(who, sx0, sy0){
     const src = isPlayer ? bodyFaces : who.bodyFaces;
     for(let k = 0; k < lost; k++){
       src.pop();   // 蛇身散落统一变成水果，地面食物不再出现人脸
-      foods.push({ x: sp.x + (Math.random()*2-1)*90, y: sp.y + (Math.random()*2-1)*90,
-                   face:rollFruit(), tier:2 });
+      addFood({ x: sp.x + (Math.random()*2-1)*90, y: sp.y + (Math.random()*2-1)*90,
+                face:rollFruit(), tier:2 });
     }
     spawnParticles(sp.x, sp.y, "#c9a0ff", 26, 200);
     if(isPlayer){
@@ -2542,7 +2542,7 @@ function updateAI(dt){
             const pieces = Math.min(40, 14 + ai.bodyFaces.length);
             for(let g = 0; g < pieces; g++){
               const f = ai.bodyFaces[g % Math.max(1, ai.bodyFaces.length)] || ai.headFace;
-              foods.push({ x:ai.x + (Math.random()*2-1)*140, y:ai.y + (Math.random()*2-1)*140,
+              addFood({ x:ai.x + (Math.random()*2-1)*140, y:ai.y + (Math.random()*2-1)*140,
                 face:rollFruit(), tier:2 });
             }
           }
@@ -2590,7 +2590,7 @@ function updateAI(dt){
       const aRad = (HEAD_R + BODY_R) * bodyScale(ai.bodyFaces.length);
       if(Math.hypot(f.x - ai.x, f.y - ai.y) < aRad + 4 ||
          touchesSnake(f, ai.nodes, BODY_R * 0.85)){
-        foods.splice(i,1);
+        removeFoodAt(i, true);
         diagInc("aiEat");
         const at = faceTier(f.face);
         // AI 对手身体固定用同学头像（吃水果只是得分/增长，身体仍是同学）
@@ -2617,6 +2617,8 @@ function updateAI(dt){
 const FOOD_NEAR = 5;      // 视野内数量下限
 /* AI 死亡爆成一串食物：官方大蛇吃小蛇后迅速变长的核心机制 */
 function dropAIFood(ai){
+  // 联机：掉落由房主统一生成并广播，避免各端生成不同位置的食物
+  if(mpReady && mpId !== mpHost) return;
   const count = Math.min(34, 6 + ai.bodyFaces.length * 2);
   // 体型越大，爆出的食物等级越高（官方：大蛇死亡掉高价值球）
   const quality = Math.min(5, 1 + Math.floor(ai.score / 110));
@@ -2637,12 +2639,13 @@ function dropAIFood(ai){
     if(Math.random() < 0.55 && quality > 1) lv = Math.min(5, quality);
     const pool = FRUITS.filter(function(f){ return f.lv === lv; });
     const ff = FRUIT_BASE + (pool[Math.floor(Math.random()*pool.length)] || FRUITS[0]).id;
-    foods.push({ x: px, y: py, face: ff, tier: faceTier(ff).lv });
+    addFood({ x: px, y: py, face: ff, tier: faceTier(ff).lv });
   }
 }
 
 /* 食物总量上限：Boost 会不断掉食物，超出时移除离玩家最远的，避免画面杂乱 */
 function capFoods(){
+  if(mpReady && mpId !== mpHost) return;   // 食物数量由房主统一控制
   const hp = headPos();
   while(foods.length > 34){
     let far = 0, farD = -1;
@@ -2650,12 +2653,84 @@ function capFoods(){
       const d = Math.hypot(foods[i].x - hp.x, foods[i].y - hp.y);
       if(d > farD){ farD = d; far = i; }
     }
-    foods.splice(far, 1);
+    removeFoodAt(far, true);
   }
+}
+
+/* ===== 房主权威食物：房主统一撒食物并广播，所有人看到完全相同的布局 ===== */
+let foodSeq = 0, mpFoodAddQ = [], mpFoodDelQ = [], mpFoodFlushT = 0, mpFoodFullT = 0;
+function addFood(f, forceBroadcast){
+  f.id = ++foodSeq;
+  foods.push(f);
+  if(mpReady && (mpId === mpHost || forceBroadcast)){
+    mpFoodAddQ.push([f.id, Math.round(f.x), Math.round(f.y), f.face]);
+  }
+  return f;
+}
+function removeFoodAt(i, silent){
+  const f = foods[i];
+  if(!f) return;
+  foods.splice(i, 1);
+  // 房主统一广播；客户端只在「自己玩家吃到」时广播，AI 吃/裁剪不广播
+  if(mpReady && f.id && (!silent || mpId === mpHost)) mpFoodDelQ.push(f.id);
+}
+function mpFlushFood(){
+  if(!mpReady) return;
+  const now = performance.now();
+  if(now - mpFoodFlushT < 100) return;
+  mpFoodFlushT = now;
+  if(mpId === mpHost){
+    while(mpFoodAddQ.length){
+      mpSend("foodadd", { list: mpFoodAddQ.splice(0, 60) });
+    }
+    if(now - mpFoodFullT > 8000){        // 定期全量校正，防止丢包累积漂移
+      mpFoodFullT = now;
+      mpSend("foodfull", { list: foods.map(function(f){
+        return [f.id, Math.round(f.x), Math.round(f.y), f.face];
+      }) });
+    }
+  }else{
+    mpFoodAddQ.length = 0;               // 客户端不生产食物
+  }
+  while(mpFoodDelQ.length){
+    mpSend("fooddel", { ids: mpFoodDelQ.splice(0, 60) });
+  }
+}
+function mpOnFoodAdd(d){
+  const l = d && d.list; if(!l) return;
+  for(let i = 0; i < l.length; i++){
+    const a = l[i];
+    let dup = false;
+    for(let k = 0; k < foods.length; k++){ if(foods[k].id === a[0]){ dup = true; break; } }
+    if(dup) continue;
+    foods.push({ id:a[0], x:a[1], y:a[2], face:a[3], tier:faceTier(a[3]).lv });
+    if(a[0] > foodSeq) foodSeq = a[0];
+  }
+}
+function mpOnFoodDel(d){
+  const ids = d && d.ids; if(!ids) return;
+  for(let i = 0; i < ids.length; i++){
+    for(let k = foods.length - 1; k >= 0; k--){
+      if(foods[k].id === ids[i]){ foods.splice(k, 1); break; }
+    }
+  }
+}
+function mpOnFoodFull(d){
+  const l = d && d.list; if(!l) return;
+  foods = l.map(function(a){
+    return { id:a[0], x:a[1], y:a[2], face:a[3], tier:faceTier(a[3]).lv };
+  });
+  foodSeq = 0;
+  for(let i = 0; i < l.length; i++){ if(l[i][0] > foodSeq) foodSeq = l[i][0]; }
+}
+function mpRequestFood(){
+  if(mpReady && mpId !== mpHost) mpSend("foodreq", {});
 }
 
 function spawnFood(reset){
   if(reset) foods = [];
+  // 联机：食物由房主统一生成并广播，客户端只接收
+  if(mpReady && mpId !== mpHost) return;
   const h = headPos();
   const halfW = VIEW_W / 2 / ZOOM, halfH = VIEW_H / 2 / ZOOM;
   let near = 0;
@@ -2696,7 +2771,7 @@ function spawnFood(reset){
     }
     if(bad) continue;
     const ff = rollFruit();   // 地面食物 = 水果（同学头像只出现在已有蛇身/AI身上）
-    foods.push({ x: p.x, y: p.y, face: ff, tier: faceTier(ff).lv });
+    addFood({ x: p.x, y: p.y, face: ff, tier: faceTier(ff).lv });
   }
 }
 
@@ -2835,12 +2910,14 @@ function update(dt){
       if(bodyFaces.length <= 1){ boosting = false; break; }   // 太短就不能再耗
       bodyFaces.pop();
       const tail = snake.length ? snake[snake.length - 1] : headPos();
-      foods.push({
+      addFood({
         x: tail.x + (Math.random()*2-1)*20,
         y: tail.y + (Math.random()*2-1)*20,
         face: rollFruit(), tier: 2, boost: true
-      });
-      if(foods.length > 90) foods.splice(0, foods.length - 90);
+      }, true);
+      if(!mpReady || mpId === mpHost){
+        while(foods.length > 90) removeFoodAt(0, true);
+      }
     }
   }else{
     boostAcc = 0;
@@ -2985,7 +3062,7 @@ function update(dt){
     const f = foods[i];
     const pRad = (HEAD_R + BODY_R) * bodyScale(bodyFaces.length);
     if(Math.hypot(f.x - nx, f.y - ny) < pRad + 4 || touchesSnake(f, snake, BODY_R * 0.85)){
-      foods.splice(i, 1);
+      removeFoodAt(i);
       const ft = faceTier(f.face);
       score += ft.score; eaten++;
       // 高等级食物一次长多节身体；位置随机插入，避免同类连成一串
@@ -3015,6 +3092,7 @@ function update(dt){
   }
   capFoods();
   spawnFood(false);
+  mpFlushFood();
 
   // ---- 道具 ----
   if(powerup && Math.hypot(powerup.x - nx, powerup.y - ny) < HEAD_R + BODY_R + 6){
@@ -4881,6 +4959,17 @@ async function mpConnect(code, isCreate){
   });
   mpChannel.on("broadcast", { event: "dead" }, function(p){ mpOnDeath(p.payload); });
   mpChannel.on("broadcast", { event: "aisync" }, function(p){ mpOnAISync(p.payload); });
+  mpChannel.on("broadcast", { event: "foodadd" }, function(p){ mpOnFoodAdd(p.payload); });
+  mpChannel.on("broadcast", { event: "fooddel" }, function(p){ mpOnFoodDel(p.payload); });
+  mpChannel.on("broadcast", { event: "foodfull" }, function(p){ mpOnFoodFull(p.payload); });
+  mpChannel.on("broadcast", { event: "foodreq" }, function(p){
+    // 有人刚进房：房主立刻发一次全量，避免等 8 秒
+    if(mpId === mpHost){
+      mpSend("foodfull", { list: foods.map(function(f){
+        return [f.id, Math.round(f.x), Math.round(f.y), f.face];
+      }) });
+    }
+  });
   mpChannel.on("broadcast", { event: "obj" }, function(p){ mpOnObj(p.payload); });
   mpChannel.on("broadcast", { event: "objgone" }, function(p){ mpOnObjGone(p.payload); });
   mpChannel.on("broadcast", { event: "leave" }, function(p){
@@ -4901,6 +4990,7 @@ async function mpConnect(code, isCreate){
       mpSend("hello", { name: mpName, host: mpHost || null, rules: mpHost === mpId ? mpRules : null });
       mpRenderPlayers();
       if(mpHost === mpId) mpSyncRoomNow();   // 创建后立即写表，保证马上出现在公开列表
+      else mpRequestFood();                  // 加入者立即要一次全量食物
       resolve();
     };
     mpChannel.subscribe(function(status){
@@ -5023,8 +5113,8 @@ function mpOnDeath(d){
   const r = remoteSnakes[d.victim];
   if(r){
     spawnParticles(r.x, r.y, "#ff8a65", 30, 240);
-    // 联机死亡掉落：按房主规则爆出一串水果，任何人可捡
-    if(mpRules.drop !== false){
+    // 联机死亡掉落：按房主规则爆出一串水果，任何人可捡（仅房主执行，广播给所有人）
+    if(mpRules.drop !== false && mpId === mpHost){
       const pieces = Math.min(30, 10 + (r.len || r.bodyFaces && r.bodyFaces.length || 2) * 2);
       const rad = 130;
       for(let i = 0; i < pieces; i++){
@@ -5034,10 +5124,12 @@ function mpOnDeath(d){
         let fy = r.y + Math.sin(ang) * dist;
         fx = Math.max(40, Math.min(WORLD - 40, fx));
         fy = Math.max(40, Math.min(WORLD - 40, fy));
-        foods.push({ x:fx, y:fy, face:rollFruit(), tier:2, drop:true });
+        addFood({ x:fx, y:fy, face:rollFruit(), tier:2, drop:true });
       }
       // 大串掉落时清理过老食物，避免无限增长
-      if(foods.length > 240) foods.splice(0, foods.length - 240);
+      if(!mpReady || mpId === mpHost){
+        while(foods.length > 240) removeFoodAt(0, true);
+      }
       addFloater(r.x, r.y, "掉落 " + pieces + " 个水果", "#ffd166");
     }
     pushKill((d.killer === mpId ? "你 击杀 " : "") + r.name, "#ff8a65", d.killer === mpId);
@@ -5795,6 +5887,7 @@ function updateSpectate(dt){
   updateParticles(dt);
   updateAirdrop(dt);
   updateFloatingOrb(dt);
+  mpFlushFood();
   if(mode === "arena"){
     arenaT += dt;
     const stage = Math.floor(arenaT / ARENA_EVERY);
