@@ -380,6 +380,12 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
 .mp-room-code{font-size:40px;font-weight:900;letter-spacing:.3em;color:var(--gold);
   text-align:center;margin:14px 0 2px;cursor:pointer;}
 .mp-code-hint{text-align:center;font-size:10px;color:var(--muted);margin-bottom:10px;}
+.mp-refresh{margin-left:8px;padding:2px 8px;border-radius:6px;font-size:10px;
+  border:1px solid var(--line);background:transparent;color:var(--gold);cursor:pointer;}
+.mp-join-rules{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0;}
+.mp-join-rules span{padding:5px 11px;border-radius:8px;font-size:11px;font-weight:700;
+  background:rgba(61,220,132,.12);border:1px solid rgba(61,220,132,.35);color:#9fe3b8;}
+.mp-join-rules span b{color:#3ddc84;}
 .mp-room-list{max-height:220px;overflow-y:auto;margin:12px 0;display:flex;flex-direction:column;gap:6px;}
 .mp-room-item{display:flex;align-items:center;gap:8px;padding:9px 11px;border-radius:9px;
   border:1px solid var(--line);background:rgba(255,255,255,.04);cursor:pointer;}
@@ -400,6 +406,13 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
 .mp-rule-row .seg button{padding:5px 8px;font-size:10.5px;}
 .mp-status{font-size:12px;color:var(--muted);margin:10px 0;min-height:18px;}
 .mp-wait{font-size:12px;color:var(--gold);margin:10px 0;}
+#mpCountOverlay{position:fixed;inset:0;z-index:96;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;background:rgba(6,12,16,.62);
+  backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);}
+#mpCountOverlay[hidden]{display:none;}
+#mpCountOverlay .cnt-num{font-size:min(30vw,170px);font-weight:900;line-height:1;
+  color:var(--gold);text-shadow:0 8px 40px rgba(0,0,0,.7);font-variant-numeric:tabular-nums;}
+#mpCountOverlay .cnt-tip{margin-top:14px;font-size:13px;letter-spacing:.16em;color:#e8eef2;opacity:.85;}
 .mp-countdown{font-size:64px;font-weight:900;color:var(--gold);text-align:center;margin:12px 0;
   line-height:1;font-variant-numeric:tabular-nums;}
 .mp-countdown[hidden],.mp-wait[hidden]{display:none;}
@@ -451,6 +464,12 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
     <div class="sp-game">超级贪吃蛇 · 12班头像版</div>
   </div>
   <div class="sp-skip">点击任意区域跳过</div>
+</div>
+
+<!-- 联机开局倒计时（全屏，独立于房间弹层） -->
+<div id="mpCountOverlay" hidden>
+  <div class="cnt-num" id="mpCountNum">3</div>
+  <div class="cnt-tip">对局即将开始</div>
 </div>
 
 <div id="app">
@@ -695,13 +714,16 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
 
     <!-- 阶段2B：加入房间 -->
     <div class="mp-stage" id="mpStageJoin" hidden>
-      <div class="sub">公开的房间会显示在这里</div>
+      <div class="sub">公开的房间会显示在这里
+        <button type="button" id="mpRefresh" class="mp-refresh">↻ 刷新</button>
+      </div>
       <div class="mp-room-list" id="mpRoomList"><div class="lb-empty">加载中…</div></div>
       <div class="mp-code-row">
         <input type="text" id="mpCode" maxlength="4" placeholder="或输入房间码" autocomplete="off"
                style="text-transform:uppercase;text-align:center;font-size:18px;letter-spacing:.2em;font-weight:900">
       </div>
       <div class="mp-actions"><button class="btn btn-primary" id="mpJoinCode">用房间码加入</button></div>
+      <div class="mp-join-rules" id="mpJoinRules" hidden></div>
       <div class="mp-status" id="mpStatusJoin">尚未连接</div>
       <div class="mp-players" id="mpPlayersJoin" hidden></div>
       <div class="mp-wait" id="mpWaitJoin" hidden>等待房主开始对局…</div>
@@ -4242,16 +4264,37 @@ let mpStage = "choose";
 const MP_ROOM_API = "https://znqiksqldqthcnlbrwzi.supabase.co/rest/v1/snake_rooms";
 function mpSetStage(stage){
   mpStage = stage;
+  if(stage !== "join" && typeof mpRoomsTimer !== "undefined" && mpRoomsTimer){
+    clearTimeout(mpRoomsTimer); mpRoomsTimer = null;
+  }
   ["choose","create","join"].forEach(function(x){
     const el = document.getElementById("mpStage" + x.charAt(0).toUpperCase() + x.slice(1));
     if(el) el.hidden = (x !== stage);
   });
   if(stage === "join") mpRefreshRooms();
 }
-async function mpRefreshRooms(){
+function mpRenderJoinRules(){
+  const box = document.getElementById("mpJoinRules");
+  if(!box) return;
+  if(!mpRoom){ box.hidden = true; return; }
+  box.hidden = false;
+  box.innerHTML =
+    '<span>房间 <b>' + esc(mpRoom) + '</b></span>' +
+    '<span>复活 <b>' + (mpRules.lives > 0 ? mpRules.lives + ' 次' : '不允许') + '</b></span>' +
+    '<span>死亡 <b>' + (mpRules.drop ? '爆出食物' : '长度保持') + '</b></span>';
+}
+let mpRoomsTimer = null;
+async function mpRefreshRooms(quiet){
   const box = document.getElementById("mpRoomList");
   if(!box) return;
-  box.innerHTML = '<div class="lb-empty">加载中…</div>';
+  if(!quiet) box.innerHTML = '<div class="lb-empty">加载中…</div>';
+  // 停留在「加入」页时每 4 秒自动刷新，房主新建的房间能及时出现
+  if(mpRoomsTimer) clearTimeout(mpRoomsTimer);
+  if(mpStage === "join"){
+    mpRoomsTimer = setTimeout(function(){
+      if(mpStage === "join" && !document.hidden) mpRefreshRooms(true);
+    }, 4000);
+  }
   try{
     const res = await fetch(MP_ROOM_API +
       "?select=code,name,host,private,lives,drop,players&private=eq.false&order=updated_at.desc&limit=30",
@@ -4275,7 +4318,8 @@ async function mpRefreshRooms(){
       box.appendChild(d);
     });
   }catch(e){
-    box.innerHTML = '<div class="lb-err">加载失败：' + esc((e && e.message) || "网络异常") + '</div>';
+    // 自动刷新失败时保留原列表，只有手动刷新才提示错误
+    if(!quiet) box.innerHTML = '<div class="lb-err">加载失败：' + esc((e && e.message) || "网络异常") + '</div>';
   }
 }
 let mpSyncSeq = 0, mpSyncTimer = null;
@@ -4284,29 +4328,48 @@ function mpSyncRoom(){
   if(mpSyncTimer) clearTimeout(mpSyncTimer);
   mpSyncTimer = setTimeout(function(){ mpSyncRoomNow(); }, 300);
 }
-async function mpSyncRoomNow(){
-  if(!mpReady || mpId !== mpHost) return;
+let mpPrivateOn = false;              // 私有开关状态（缓存，避免依赖 DOM）
+function mpSyncRoomNow(retry){
+  if(!mpReady || mpId !== mpHost || !mpRoom) return;
   const seq = ++mpSyncSeq;
-  const priv = document.getElementById("mpPrivate").checked;
   const payload = {
     code: mpRoom, host: mpId, name: mpName,
-    private: priv, lives: mpRules.lives, drop: !!mpRules.drop,
+    private: !!mpPrivateOn, lives: mpRules.lives, drop: !!mpRules.drop,
     players: Object.keys(mpPlayers).length,
     updated_at: new Date().toISOString()
   };
-  try{
-    // 先查是否已存在，不存在用 POST 创建（PATCH 不会插入新行）
-    const chk = await fetch(MP_ROOM_API + "?code=eq." + encodeURIComponent(mpRoom) +
-      "&select=code", { headers:LB_HEAD, signal:AbortSignal.timeout(6000) });
-    const rows = await chk.json();
-    if(seq !== mpSyncSeq) return;            // 已被更新的请求取代
-    const exists = Array.isArray(rows) && rows.length > 0;
-    await fetch(MP_ROOM_API + (exists ? "?code=eq." + encodeURIComponent(mpRoom) : ""), {
-      method: exists ? "PATCH" : "POST",
-      headers:Object.assign({}, LB_HEAD, {"Prefer":"return=minimal"}),
-      body: JSON.stringify(payload), signal: AbortSignal.timeout(8000)
-    });
-  }catch(e){}
+  // 先写后查：直接 POST，若主键冲突(409)再 PATCH，比"先查后写"少一次往返也更可靠
+  fetch(MP_ROOM_API, {
+    method: "POST",
+    headers:Object.assign({}, LB_HEAD, {"Prefer":"return=minimal"}),
+    body: JSON.stringify(payload), signal: AbortSignal.timeout(8000)
+  }).then(function(res){
+    if(res.status === 409){                 // 已存在 → 改 PATCH 更新
+      return fetch(MP_ROOM_API + "?code=eq." + encodeURIComponent(mpRoom), {
+        method: "PATCH",
+        headers:Object.assign({}, LB_HEAD, {"Prefer":"return=minimal"}),
+        body: JSON.stringify(payload), signal: AbortSignal.timeout(8000)
+      });
+    }
+    return res;
+  }).then(function(res){
+    if(res && !res.ok && res.status !== 409){
+      throw new Error("HTTP " + res.status);
+    }
+  }).catch(function(e){
+    // 失败自动重试（最多 3 次），确保房间一定进得了公开列表
+    if(!retry && retry !== 0){
+      setTimeout(function(){
+        if(mpReady && mpId === mpHost) mpSyncRoomNow(1);
+      }, 1200);
+    }else if(retry < 2){
+      setTimeout(function(){
+        if(mpReady && mpId === mpHost) mpSyncRoomNow(retry + 1);
+      }, 1200 + retry * 800);
+    }else{
+      console.warn("[snake] 房间同步失败：", e && e.message);
+    }
+  });
 }
 function mpRemoveRoom(){
   if(!mpRoom) return;
@@ -4335,8 +4398,12 @@ document.querySelectorAll("#mpDrop button").forEach(function(b){
     mpRules.drop = parseInt(b.dataset.drop,10) === 1; mpSyncRoom();
   };
 });
-document.getElementById("mpPrivate").onchange = mpSyncRoom;
-document.getElementById("mpPrivate").onclick = mpSyncRoom;   // 双保险，兼容部分浏览器
+document.getElementById("mpPrivate").onchange = function(){
+  mpPrivateOn = this.checked; mpSyncRoom();
+};
+document.getElementById("mpPrivate").onclick = function(){
+  mpPrivateOn = this.checked; mpSyncRoom();   // 双保险，兼容部分浏览器
+};
 document.getElementById("mpRoomCode").onclick = function(){
   try{ navigator.clipboard.writeText(mpRoom); toast("房间码已复制：" + mpRoom); }catch(e){}
 };
@@ -4348,6 +4415,7 @@ document.getElementById("mpCreate").onclick = function(){
   mpConnect(c, true);
 };
 document.getElementById("mpJoin").onclick = function(){ mpSetStage("join"); };
+document.getElementById("mpRefresh").onclick = function(){ mpRefreshRooms(); };
 document.getElementById("mpJoinCode").onclick = function(){
   mpConnect(document.getElementById("mpCode").value, false);
 };
@@ -4513,6 +4581,8 @@ async function mpConnect(code, isCreate){
       lives: parseInt(document.querySelector('#mpLives button.on').dataset.lives, 10),
       drop: parseInt(document.querySelector('#mpDrop button.on').dataset.drop, 10)
     };
+    const pv = document.getElementById("mpPrivate");
+    mpPrivateOn = !!(pv && pv.checked);
   }else{
     mpHost = "";   // 等房主在 here 里告知
     // 从房间表读规则（私人房间不在列表，但可用码加入）
@@ -4528,6 +4598,7 @@ async function mpConnect(code, isCreate){
     }catch(e){}
   }
   mpLivesLeft = mpRules.lives;
+  mpRenderJoinRules();
   const nm = (document.getElementById("lbName").value || "").trim() ||
              (localStorage.getItem(LB_NAME_KEY) || "") || ("同学" + mpId.slice(-3));
   mpName = nm.slice(0, 10);
@@ -4596,7 +4667,7 @@ async function mpConnect(code, isCreate){
       mpPlayers[mpId] = { name: mpName, last: performance.now() };
       mpSend("hello", { name: mpName, host: mpHost || null, rules: mpHost === mpId ? mpRules : null });
       mpRenderPlayers();
-      if(mpHost === mpId) mpSyncRoom();
+      if(mpHost === mpId) mpSyncRoomNow();   // 创建后立即写表，保证马上出现在公开列表
       resolve();
     };
     mpChannel.subscribe(function(status){
@@ -4713,6 +4784,23 @@ function mpOnDeath(d){
   const r = remoteSnakes[d.victim];
   if(r){
     spawnParticles(r.x, r.y, "#ff8a65", 30, 240);
+    // 联机死亡掉落：按房主规则爆出一串水果，任何人可捡
+    if(mpRules.drop !== false){
+      const pieces = Math.min(30, 10 + (r.len || r.bodyFaces && r.bodyFaces.length || 2) * 2);
+      const rad = 130;
+      for(let i = 0; i < pieces; i++){
+        const ang = Math.random() * Math.PI * 2;
+        const dist = Math.sqrt(Math.random()) * rad;
+        let fx = r.x + Math.cos(ang) * dist;
+        let fy = r.y + Math.sin(ang) * dist;
+        fx = Math.max(40, Math.min(WORLD - 40, fx));
+        fy = Math.max(40, Math.min(WORLD - 40, fy));
+        foods.push({ x:fx, y:fy, face:rollFruit(), tier:2, drop:true });
+      }
+      // 大串掉落时清理过老食物，避免无限增长
+      if(foods.length > 240) foods.splice(0, foods.length - 240);
+      addFloater(r.x, r.y, "掉落 " + pieces + " 个水果", "#ffd166");
+    }
     pushKill((d.killer === mpId ? "你 击杀 " : "") + r.name, "#ff8a65", d.killer === mpId);
     removeRemoteSnake(d.victim);
   }
@@ -4729,16 +4817,19 @@ function mpIsDead(id){
 function mpStartCountdown(){
   if(mpCountdownTimer){ clearInterval(mpCountdownTimer); mpCountdownTimer = null; }
   hide("ovMulti");
+  hide("ovStart");                     // 让出舞台，倒计时期间能看到场地而不是主界面
+  resetGame();                         // 先把场地铺好（蛇/食物/AI），倒计时一结束就在场
   state = "idle";
-  const box = document.getElementById("mpCountdown");
+  const ov = document.getElementById("mpCountOverlay");
+  const num = document.getElementById("mpCountNum");
   mpCountdownUntil = Date.now() + 3000;
-  if(box) box.hidden = false;
+  if(ov) ov.hidden = false;
   const tick = function(){
     const left = Math.ceil((mpCountdownUntil - Date.now()) / 1000);
-    if(box) box.textContent = left > 0 ? String(left) : "GO!";
+    if(num) num.textContent = left > 0 ? String(left) : "GO!";
     if(Date.now() >= mpCountdownUntil){
       clearInterval(mpCountdownTimer); mpCountdownTimer = null;
-      if(box) box.hidden = true;
+      if(ov) ov.hidden = true;
       mpLivesLeft = mpRules.lives;
       mode = "classic";
       startGame();
