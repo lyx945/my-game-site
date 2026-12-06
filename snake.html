@@ -4464,6 +4464,34 @@ function mpSetStage(stage){
   });
   if(stage === "join") mpRefreshRooms();
 }
+/* 成员侧：定时拉房间表，保证房主改的设置最多 2 秒内同步到界面（广播丢包也能兜住） */
+let mpRuleTimer = null;
+function mpStartRulePoll(){
+  if(mpRuleTimer) clearInterval(mpRuleTimer);
+  mpRuleTimer = setInterval(function(){
+    if(!mpReady || mpId === mpHost || !mpRoom || mpStage !== "join" || document.hidden) return;
+    fetch(MP_ROOM_API + "?code=eq." + encodeURIComponent(mpRoom) +
+          "&select=lives,drop,ai_level,diff,players", { headers:LB_HEAD, cache:"no-store" })
+      .then(function(r){ return r.json(); })
+      .then(function(rows){
+        if(!rows || !rows[0]) return;
+        const r0 = rows[0];
+        const changed = r0.lives !== mpRules.lives || (!!r0.drop) !== !!mpRules.drop ||
+                        (r0.ai_level || "normal") !== (mpRules.aiLevel || "normal") ||
+                        (r0.diff || "normal") !== (mpRules.diff || "normal");
+        mpRules.lives = r0.lives;
+        mpRules.drop = !!r0.drop;
+        mpRules.aiLevel = r0.ai_level || "normal";
+        mpRules.diff = r0.diff || "normal";
+        if(changed) mpRenderJoinRules();
+      })
+      .catch(function(){});
+  }, 2000);
+}
+function mpStopRulePoll(){
+  if(mpRuleTimer){ clearInterval(mpRuleTimer); mpRuleTimer = null; }
+}
+
 function mpRenderJoinRules(){
   const box = document.getElementById("mpJoinRules");
   if(!box) return;
@@ -4918,7 +4946,7 @@ async function mpConnect(code, isCreate){
     if(remoteSnakes[d.id] && d.name) remoteSnakes[d.id].name = d.name;
     mpSyncRoom();
     if(d.host){ mpHost = d.host; }
-    if(d.rules){ mpRules = d.rules; mpLivesLeft = mpRules.lives; }
+    if(d.rules){ mpRules = d.rules; mpLivesLeft = mpRules.lives; mpRenderJoinRules(); }
     // 收到别人 hello 时回一个，保证后来者也能看到我
     mpSend("here", { name: mpName, host: mpHost || null, rules: mpHost === mpId ? mpRules : null });
     mpRenderPlayers();
@@ -4928,7 +4956,7 @@ async function mpConnect(code, isCreate){
     if(!d || !d.id || d.id === mpId) return;
     mpPlayers[d.id] = { name: d.name || "同学", last: performance.now() };
     if(d.host){ mpHost = d.host; }
-    if(d.rules){ mpRules = d.rules; mpLivesLeft = mpRules.lives; }
+    if(d.rules){ mpRules = d.rules; mpLivesLeft = mpRules.lives; mpRenderJoinRules(); }
     mpRenderPlayers();
   });
   mpChannel.on("broadcast", { event: "state" }, function(p){
@@ -4989,8 +5017,13 @@ async function mpConnect(code, isCreate){
       mpPlayers[mpId] = { name: mpName, last: performance.now() };
       mpSend("hello", { name: mpName, host: mpHost || null, rules: mpHost === mpId ? mpRules : null });
       mpRenderPlayers();
-      if(mpHost === mpId) mpSyncRoomNow();   // 创建后立即写表，保证马上出现在公开列表
-      else mpRequestFood();                  // 加入者立即要一次全量食物
+      if(mpHost === mpId){
+        mpSyncRoomNow();                     // 创建后立即写表，保证马上出现在公开列表
+        mpStopRulePoll();
+      }else{
+        mpRequestFood();                     // 加入者立即要一次全量食物
+        mpStartRulePoll();                   // 成员每 2 秒同步一次房主设置
+      }
       resolve();
     };
     mpChannel.subscribe(function(status){
@@ -5007,6 +5040,7 @@ function mpSend(event, payload){
   }catch(e){}
 }
 function mpDisconnect(){
+  mpStopRulePoll();
   if(mpChannel){
     mpSend("leave", {});
     try{ mpClient.removeChannel(mpChannel); }catch(e){}
@@ -5147,6 +5181,7 @@ function mpIsDead(id){
 /* 3 秒同步倒计时：房主点开始后所有人同一时刻进入战场 */
 function mpStartCountdown(){
   if(mpCountdownTimer){ clearInterval(mpCountdownTimer); mpCountdownTimer = null; }
+  mpStopRulePoll();
   hide("ovMulti");
   hide("ovStart");                     // 让出舞台，倒计时期间能看到场地而不是主界面
   resetGame();                         // 先把场地铺好（蛇/食物/AI），倒计时一结束就在场
