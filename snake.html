@@ -1750,7 +1750,7 @@ function spawnAI(){
       heading: Math.random() * Math.PI * 2,
       bodyFaces: [], speed: BASE_SPEED.normal * AI_LEVELS[settings.aiLevel].speed * (0.9 + Math.random()*0.2),
       baseSpeed: BASE_SPEED.normal * AI_LEVELS[settings.aiLevel].speed * (0.9 + Math.random()*0.2),
-      score: 0, color: AI_COLORS[k], name: AI_NAMES[k],
+      score: 0, color: AI_COLORS[k], name: AI_NAMES[k], hp:100,
       headFace: 1 + Math.floor(Math.random()*FACE_COUNT),   // 固定头像，避免闪烁
       nodes: [],
       wander: Math.random() * Math.PI * 2
@@ -2129,12 +2129,14 @@ function aiHardSteer(ai, targetAngle, dt, emergency){
   // 逃生路径检查：空间不足时，改选"逃生余量最大"的方向（参考洪水填充兜底策略）
   // 节流：方向级 BFS 每 0.25s 最多一次，避免每帧 3AI×11方向 造成卡顿
   const esc = aiEscape(ai);
-  const need = Math.max(24, ai.bodyFaces.length * 1.5 * (ESCAPE_CELL / BODY_GAP));
+  // 逃生阈值：只在实际"快被围死"时触发（原来 ×6.9 过于敏感，导致 AI 全程保命）
+  const need = Math.max(14, ai.bodyFaces.length * 2.2);
   ai.diag = { esc:esc.space, tail:esc.tailReach, need:Math.round(need),
               escHit:(esc.space < need || !esc.tailReach) };
   const nowE = performance.now();
   const lastDir = AI_ESCAPE_CACHE.get(ai);
-  if((esc.space < need || !esc.tailReach) && (!lastDir || !lastDir.dirT || nowE - lastDir.dirT > 250)){
+  const trapped = (esc.space < need) || (!esc.tailReach && esc.space < need * 1.6);
+  if(trapped && (!lastDir || !lastDir.dirT || nowE - lastDir.dirT > 250)){
     diagInc("aiEscape");
     if(lastDir) lastDir.dirT = nowE;
     let bestSpace = -1;
@@ -2159,7 +2161,7 @@ function tailY(ai){ const n = ai.nodes || []; return n.length ? n[n.length-1].y 
 /* 困难档：截击玩家——瞄准其前方预测点，从侧前方逼停 */
 function aiInterceptAngle(ai, hp){
   const pd = Math.hypot(ai.x-hp.x, ai.y-hp.y);
-  if(pd > 550) return null;
+  if(pd > 720) return null;
   // 预判玩家 0.8 秒后位置
   const lead = 0.8;
   const px = hp.x + Math.cos(heading) * speed * lead;
@@ -2216,6 +2218,28 @@ function aiSpotSafe(ai, px, py){
   return true;
 }
 
+/* 新增身体节点：随机插入位置，避免同一种头像/水果连成一大串，交替更自然 */
+function growBody(list, face, count, nearHead){
+  for(let g = 0; g < count; g++){
+    if(!list.length){ list.push(face); continue; }
+    // 优先选与「同种素材」不相邻的位置，让交替间隔好看
+    const bias = nearHead ? 0.6 : 0.5;
+    let best = -1, bestGap = -1;
+    for(let tryN = 0; tryN < 8; tryN++){
+      let idx = Math.floor(list.length * (1 - bias * Math.random()));
+      idx = Math.max(0, Math.min(list.length, idx));
+      // 计算该位置两侧最近的同种素材距离
+      let gap = list.length;
+      for(let i = 0; i < list.length; i++){
+        if(list[i] === face){ const d = Math.abs(i - idx); if(d < gap) gap = d; }
+      }
+      if(gap > bestGap){ bestGap = gap; best = idx; }
+      if(gap > 2) break;                    // 已经隔开了，不用再试
+    }
+    list.splice(best < 0 ? list.length >> 1 : best, 0, face);
+  }
+}
+
 /* 食物触碰：头或任意身体节点都能触发，效果完全等效（身体扫过即吃） */
 function touchesSnake(f, pts, radius){
   const r2 = radius * radius;
@@ -2253,12 +2277,12 @@ function updateAI(dt){
       // 先确认玩家身体没贴脸，才敢围堵；否则专心避险吃食
       let safeToAttack = true;
       for(let q = 0; q < snake.length; q += 3){
-        if(Math.hypot(ai.x-snake[q].x, ai.y-snake[q].y) < 190){ safeToAttack = false; break; }
+        if(Math.hypot(ai.x-snake[q].x, ai.y-snake[q].y) < 150){ safeToAttack = false; break; }
       }
       if(safeToAttack){
         const ic = aiInterceptAngle(ai, hp);
         if(ic !== null){
-          want = nearestFood ? want * 0.7 + ic * 0.3 : want * 0.4 + ic * 0.6;
+          want = nearestFood ? want * 0.6 + ic * 0.4 : want * 0.3 + ic * 0.7;
         }
       }
     }else if(lv.aggro > 0.5 && state === "playing"){
@@ -2278,6 +2302,32 @@ function updateAI(dt){
       const goalX = (mode === "arena") ? arenaCX : WORLD/2;
       const goalY = (mode === "arena") ? arenaCY : WORLD/2;
       want = Math.atan2(goalY - ai.y, goalX - ai.x);
+    }
+    // 突围：AI 在圈外持续掉血，血空淘汰；并主动朝圈心跑（不能一直在圈外游荡）
+    if(mode === "arena"){
+      const distC = Math.hypot(ai.x - arenaCX, ai.y - arenaCY);
+      if(distC > arenaR){
+        const dmg = ARENA_DAMAGE[Math.min(ARENA_DAMAGE.length - 1, arenaStage)];
+        ai.hp -= dmg * dt * 2.4;                  // AI 掉血稍快，确保会被圈逼进来
+        // 圈外一律朝圈心跑，压过食物/围堵的意图
+        want = Math.atan2(arenaCY - ai.y, arenaCX - ai.x);
+        if(ai.hp <= 0){
+          ai.hp = 0;
+          dropAIFood(ai);
+          ai.eliminated = true;
+          arenaKilled++;
+          pushKill(ai.name + " 倒在了安全区外", ai.color, false);
+          diagEvent("AI圈外淘汰", { ai:ai.name, pos:[Math.round(ai.x),Math.round(ai.y)] });
+          return;                       // 本帧不再处理这条已淘汰的 AI
+        }
+      }else{
+        ai.hp = Math.min(100, ai.hp + dt * 10);
+        // 圈缩小时主动往内撤，留 80px 余量
+        if(distC > arenaR - 80){
+          const back = Math.atan2(arenaCY - ai.y, arenaCX - ai.x);
+          want = want * 0.25 + back * 0.75;
+        }
+      }
     }
     // 3) 偶尔 wander，避免几条蛇轨迹重合
     ai.wander += dt * 0.7;
@@ -2451,6 +2501,7 @@ function updateAI(dt){
           ai.speed = ai.baseSpeed;
           ai.headFace = 1 + Math.floor(Math.random()*FACE_COUNT);
           ai.heading = Math.random() * Math.PI * 2;
+          ai.hp = 100;
         }
         return;
       }
@@ -2468,7 +2519,9 @@ function updateAI(dt){
         foods.splice(i,1);
         diagInc("aiEat");
         const at = faceTier(f.face);
-        for(let g = 0; g < at.grow; g++) ai.bodyFaces.push(f.face);
+        // AI 对手身体固定用同学头像（吃水果只是得分/增长，身体仍是同学）
+        const aiBodyFace = 1 + Math.floor(Math.random() * FACE_COUNT);
+        growBody(ai.bodyFaces, aiBodyFace, at.grow, true);
         if(!isFruit(f.face)){ collectFace(f.face); addFaceCount(f.face); }
         ai.score += at.score;
         break;
@@ -2854,8 +2907,8 @@ function update(dt){
       foods.splice(i, 1);
       const ft = faceTier(f.face);
       score += ft.score; eaten++;
-      // 高等级食物一次长多节身体，越稀有越值钱
-      for(let g = 0; g < ft.grow; g++) bodyFaces.push(f.face);
+      // 高等级食物一次长多节身体；位置随机插入，避免同类连成一串
+      growBody(bodyFaces, f.face, ft.grow, true);
       if(!isFruit(f.face)){ collectFace(f.face); var times = addFaceCount(f.face); }
       else{ var times = 1; }
       sfxEat();
