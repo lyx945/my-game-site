@@ -380,6 +380,23 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
 .mp-room-code{font-size:40px;font-weight:900;letter-spacing:.3em;color:var(--gold);
   text-align:center;margin:14px 0 2px;cursor:pointer;}
 .mp-code-hint{text-align:center;font-size:10px;color:var(--muted);margin-bottom:10px;}
+.mp-lock-tip{font-size:11px;color:var(--gold);background:rgba(255,200,87,.1);
+  border:1px solid rgba(255,200,87,.3);border-radius:8px;padding:7px 10px;margin:8px 0;line-height:1.5;}
+.mp-lock-tip[hidden]{display:none;}
+.mp-nick-row{display:flex;align-items:center;gap:8px;margin:10px 0;}
+.mp-nick-row[hidden]{display:none;}
+.mp-nick-row span{font-size:11px;color:var(--muted);flex:none;}
+.mp-nick-row input{flex:1;min-width:0;padding:7px 10px;border-radius:8px;font-size:13px;
+  border:1px solid var(--line);background:rgba(0,0,0,.2);color:var(--text);}
+.mp-nick-row button{flex:none;padding:7px 12px;border-radius:8px;font-size:12px;font-weight:700;
+  border:1px solid rgba(255,200,87,.5);background:rgba(255,200,87,.14);color:var(--gold);cursor:pointer;}
+.mp-numpad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0;}
+.mp-numpad[hidden]{display:none;}
+.mp-numpad button{padding:10px 0;border-radius:9px;font-size:17px;font-weight:800;
+  border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--text);
+  cursor:pointer;-webkit-tap-highlight-color:transparent;}
+.mp-numpad button:active{background:rgba(255,200,87,.22);border-color:var(--gold);}
+.mp-numpad button[data-act="ok"]{background:rgba(61,220,132,.18);border-color:rgba(61,220,132,.5);color:#9fe3b8;}
 .mp-refresh{margin-left:8px;padding:2px 8px;border-radius:6px;font-size:10px;
   border:1px solid var(--line);background:transparent;color:var(--gold);cursor:pointer;}
 .mp-join-rules{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0;}
@@ -618,6 +635,7 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
   <div class="modal">
     <h2>⚙️ 设置</h2>
     <div class="sub">设置会自动保存在本机</div>
+    <div class="mp-lock-tip" id="setLockTip" hidden>🔒 联机对局中，难度与速度由房主开局前设定</div>
     <div class="set-row">
       <label for="swSound">游戏音效</label>
       <label class="switch"><input type="checkbox" id="swSound" checked><span class="sl"></span></label>
@@ -701,6 +719,22 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
           </div>
         </div>
         <div class="mp-rule-row">
+          <label>对手难度</label>
+          <div class="seg" id="mpAI">
+            <button data-ai="easy">简单</button>
+            <button data-ai="normal" class="on">普通</button>
+            <button data-ai="hard">困难</button>
+          </div>
+        </div>
+        <div class="mp-rule-row">
+          <label>蛇速</label>
+          <div class="seg" id="mpDiff">
+            <button data-diff="slow">慢速</button>
+            <button data-diff="normal" class="on">标准</button>
+            <button data-diff="fast">快速</button>
+          </div>
+        </div>
+        <div class="mp-rule-row">
           <label>私人房间</label>
           <label class="switch"><input type="checkbox" id="mpPrivate"><span class="sl"></span></label>
         </div>
@@ -719,11 +753,22 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
       </div>
       <div class="mp-room-list" id="mpRoomList"><div class="lb-empty">加载中…</div></div>
       <div class="mp-code-row">
-        <input type="text" id="mpCode" maxlength="4" placeholder="或输入房间码" autocomplete="off"
+        <input type="text" id="mpCode" maxlength="3" inputmode="numeric" placeholder="3 位数字房号" autocomplete="off"
                style="text-transform:uppercase;text-align:center;font-size:18px;letter-spacing:.2em;font-weight:900">
       </div>
-      <div class="mp-actions"><button class="btn btn-primary" id="mpJoinCode">用房间码加入</button></div>
+      <div class="mp-numpad" id="mpNumpad" hidden>
+        <button data-n="1">1</button><button data-n="2">2</button><button data-n="3">3</button>
+        <button data-n="4">4</button><button data-n="5">5</button><button data-n="6">6</button>
+        <button data-n="7">7</button><button data-n="8">8</button><button data-n="9">9</button>
+        <button data-n="0">0</button><button data-act="del">⌫</button><button data-act="ok">✓</button>
+      </div>
+      <div class="mp-actions"><button class="btn btn-primary" id="mpJoinCode">加入</button></div>
       <div class="mp-join-rules" id="mpJoinRules" hidden></div>
+      <div class="mp-nick-row" id="mpNickRow" hidden>
+        <span>昵称</span>
+        <input type="text" id="mpNick" maxlength="10" placeholder="取个好认的名字" autocomplete="off">
+        <button type="button" id="mpNickSave">保存</button>
+      </div>
       <div class="mp-status" id="mpStatusJoin">尚未连接</div>
       <div class="mp-players" id="mpPlayersJoin" hidden></div>
       <div class="mp-wait" id="mpWaitJoin" hidden>等待房主开始对局…</div>
@@ -3798,14 +3843,34 @@ function render(t){
   ctx.fillStyle = "rgba(10,18,22,.72)";
   roundRect(mx, my, mm, mm, 8); ctx.fill();
   ctx.strokeStyle = "rgba(255,200,87,.35)"; ctx.lineWidth = 1; ctx.stroke();
-  // AI 蛇在小地图上的位置（按各自颜色）
+  // AI 蛇在小地图上的位置（按各自颜色，小方点）
   aiSnakes.forEach(function(ai){
+    if(ai.eliminated) return;
     ctx.fillStyle = ai.color;
     ctx.fillRect(mx + (ai.x / WORLD) * mm - 1.5, my + (ai.y / WORLD) * mm - 1.5, 3, 3);
   });
-  // 玩家自己
-  ctx.fillStyle = "rgba(255,200,87,.95)";
-  ctx.fillRect(mx + (cam.x / WORLD) * mm - 2, my + (cam.y / WORLD) * mm - 2, 4, 4);
+  // 联机其他玩家（红色小方点）
+  Object.keys(remoteSnakes).forEach(function(id){
+    const r = remoteSnakes[id];
+    if(!r) return;
+    ctx.fillStyle = "#ff8a65";
+    ctx.fillRect(mx + (r.x / WORLD) * mm - 1.5, my + (r.y / WORLD) * mm - 1.5, 3, 3);
+  });
+  // 玩家自己：金色圆点 + 白色描边，比 AI 明显
+  {
+    const hpos = headPos();
+    const px2 = mx + (hpos.x / WORLD) * mm;
+    const py2 = my + (hpos.y / WORLD) * mm;
+    ctx.beginPath(); ctx.arc(px2, py2, 4.2, 0, Math.PI*2);
+    ctx.fillStyle = "#ffc857"; ctx.fill();
+    ctx.lineWidth = 1.4; ctx.strokeStyle = "#fff"; ctx.stroke();
+    // 朝向小箭头，方便判断自己朝哪走
+    ctx.beginPath();
+    ctx.moveTo(px2 + Math.cos(heading) * 7, py2 + Math.sin(heading) * 7);
+    ctx.lineTo(px2 + Math.cos(heading + 2.5) * 3, py2 + Math.sin(heading + 2.5) * 3);
+    ctx.lineTo(px2 + Math.cos(heading - 2.5) * 3, py2 + Math.sin(heading - 2.5) * 3);
+    ctx.closePath(); ctx.fillStyle = "rgba(255,200,87,.85)"; ctx.fill();
+  }
   // 视野框
   ctx.strokeStyle = "rgba(255,255,255,.3)";
   ctx.strokeRect(mx + ((cam.x - W/2/Z) / WORLD) * mm, my + ((cam.y - H/2/Z) / WORLD) * mm,
@@ -4326,10 +4391,14 @@ function mpRenderJoinRules(){
   if(!box) return;
   if(!mpRoom){ box.hidden = true; return; }
   box.hidden = false;
+  const aiLabel = { easy:"简单", normal:"普通", hard:"困难" }[mpRules.aiLevel || settings.aiLevel] || "普通";
+  const diffLabel = { slow:"慢速", normal:"标准", fast:"快速" }[mpRules.diff || settings.diff] || "标准";
   box.innerHTML =
     '<span>房间 <b>' + esc(mpRoom) + '</b></span>' +
     '<span>复活 <b>' + (mpRules.lives > 0 ? mpRules.lives + ' 次' : '不允许') + '</b></span>' +
-    '<span>死亡 <b>' + (mpRules.drop ? '爆出食物' : '长度保持') + '</b></span>';
+    '<span>死亡 <b>' + (mpRules.drop ? '爆出食物' : '长度保持') + '</b></span>' +
+    '<span>对手 <b>' + aiLabel + '</b></span>' +
+    '<span>蛇速 <b>' + diffLabel + '</b></span>';
 }
 let mpRoomsTimer = null;
 async function mpRefreshRooms(quiet){
@@ -4383,6 +4452,8 @@ function mpSyncRoomNow(retry){
   const payload = {
     code: mpRoom, host: mpId, name: mpName,
     private: !!mpPrivateOn, lives: mpRules.lives, drop: !!mpRules.drop,
+    ai_level: mpRules.aiLevel || settings.aiLevel,
+    diff: mpRules.diff || settings.diff,
     players: Object.keys(mpPlayers).length,
     updated_at: new Date().toISOString()
   };
@@ -4446,6 +4517,26 @@ document.querySelectorAll("#mpDrop button").forEach(function(b){
     mpRules.drop = parseInt(b.dataset.drop,10) === 1; mpSyncRoom();
   };
 });
+document.querySelectorAll("#mpAI button").forEach(function(b){
+  b.onclick = function(){
+    if(mpReady && mpId !== mpHost) return;      // 只有房主能改
+    document.querySelectorAll("#mpAI button").forEach(function(x){ x.classList.remove("on"); });
+    b.classList.add("on");
+    mpRules.aiLevel = b.dataset.ai;
+    mpSyncRoom();
+    if(mpReady) mpSend("hello", { name:mpName, host:mpHost||null, rules: mpRules });
+  };
+});
+document.querySelectorAll("#mpDiff button").forEach(function(b){
+  b.onclick = function(){
+    if(mpReady && mpId !== mpHost) return;
+    document.querySelectorAll("#mpDiff button").forEach(function(x){ x.classList.remove("on"); });
+    b.classList.add("on");
+    mpRules.diff = b.dataset.diff;
+    mpSyncRoom();
+    if(mpReady) mpSend("hello", { name:mpName, host:mpHost||null, rules: mpRules });
+  };
+});
 document.getElementById("mpPrivate").onchange = function(){
   mpPrivateOn = this.checked; mpSyncRoom();
 };
@@ -4455,15 +4546,59 @@ document.getElementById("mpPrivate").onclick = function(){
 document.getElementById("mpRoomCode").onclick = function(){
   try{ navigator.clipboard.writeText(mpRoom); toast("房间码已复制：" + mpRoom); }catch(e){}
 };
-document.getElementById("mpClose").onclick = function(){ hide("ovMulti"); };
-document.getElementById("mpCreate").onclick = function(){
-  const c = mpRandomCode();
-  document.getElementById("mpRoomCode").textContent = c;
+document.getElementById("mpClose").onclick = function(){
+  hide("ovMulti");
+  // 房主关闭且房间没有其他人时，立即释放房号（其他情况交给 2.5 分钟超时释放）
+  if(mpReady && mpId === mpHost){
+    const others = Object.keys(mpPlayers).filter(function(id){ return id !== mpId; }).length;
+    if(others === 0) mpRemoveRoom();
+  }
+};
+document.getElementById("mpCreate").onclick = async function(){
+  document.getElementById("mpRoomCode").textContent = "…";
   mpSetStage("create");
+  const c = await mpAllocRoomCode();      // 从 000~999 里挑一个未被占用的
+  document.getElementById("mpRoomCode").textContent = c;
   mpConnect(c, true);
 };
 document.getElementById("mpJoin").onclick = function(){ mpSetStage("join"); };
 document.getElementById("mpRefresh").onclick = function(){ mpRefreshRooms(); };
+/* 数字键盘：点输入框弹出 0~9，比系统键盘更快 */
+(function(){
+  const pad = document.getElementById("mpNumpad");
+  const inp = document.getElementById("mpCode");
+  if(!pad || !inp) return;
+  inp.onfocus = function(){ pad.hidden = false; };
+  inp.onclick = function(){ pad.hidden = false; };
+  pad.addEventListener("click", function(e){
+    const b = e.target.closest("button");
+    if(!b) return;
+    e.preventDefault();
+    if(b.dataset.n !== undefined){
+      if(inp.value.length < 3) inp.value += b.dataset.n;
+      if(inp.value.length >= 3){ pad.hidden = true; }
+    }else if(b.dataset.act === "del"){
+      inp.value = inp.value.slice(0, -1);
+    }else if(b.dataset.act === "ok"){
+      pad.hidden = true;
+      mpConnect(inp.value, false);
+    }
+  });
+})();
+document.getElementById("mpNickSave").onclick = function(){
+  const v = (document.getElementById("mpNick").value || "").trim().slice(0, 10);
+  if(!v){ toast("昵称不能为空"); return; }
+  mpName = v;
+  try{ localStorage.setItem(LB_NAME_KEY, v); }catch(e){}
+  const lb = document.getElementById("lbName");
+  if(lb) lb.value = v;
+  if(mpReady){
+    mpPlayers[mpId] = { name: v, last: performance.now() };
+    mpSend("hello", { name: v, host: mpHost || null, rules: mpHost === mpId ? mpRules : null });
+    mpRenderPlayers();
+    toast("✓ 昵称已改为 " + v);
+  }
+};
 document.getElementById("mpJoinCode").onclick = function(){
   mpConnect(document.getElementById("mpCode").value, false);
 };
@@ -4480,7 +4615,19 @@ document.addEventListener("visibilitychange", function(){
   if(document.hidden && mpReady) mpStatus("页面后台中，联机可能延迟");
 });
 
-document.getElementById("btnSet").onclick = function(){ openSoftPause(); show("ovSet"); };
+document.getElementById("btnSet").onclick = function(){
+  openSoftPause();
+  // 联机对局进行中：速度/AI 难度由房主开局前锁定，其他人只能改音乐或退出
+  const locked = mpReady && (state === "playing" || state === "over" || state === "spectating");
+  document.querySelectorAll("#segDiff button, #segAI button").forEach(function(b){
+    b.disabled = locked;
+    b.style.opacity = locked ? "0.45" : "";
+    b.title = locked ? "联机对局中不可修改" : "";
+  });
+  const tipEl = document.getElementById("setLockTip");
+  if(tipEl) tipEl.hidden = !locked;
+  show("ovSet");
+};
 document.getElementById("btnSetClose").onclick = function(){ hide("ovSet"); closeSoftPause(); };
 document.getElementById("btnMusic").onclick = function(){ openSoftPause(); renderBgmList(); show("ovMusic"); };
 document.getElementById("btnMusicClose").onclick = function(){ hide("ovMusic"); closeSoftPause(); };
@@ -4557,11 +4704,33 @@ const MP_URL = "https://znqiksqldqthcnlbrwzi.supabase.co";
 const MP_KEY = "sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg";
 const MP_SDK = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 
+/* 3 位纯数字房号（000~999）；房间关闭/超时后号码自动释放，可再次分配 */
 function mpRandomCode(){
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let c = "";
-  for(let i = 0; i < 4; i++) c += chars[Math.floor(Math.random()*chars.length)];
-  return c;
+  return String(Math.floor(Math.random()*1000)).padStart(3, "0");
+}
+const ROOM_TTL = 150000;      // 房间记录 2.5 分钟没更新视为已释放
+async function mpAllocRoomCode(){
+  let used = new Set();
+  try{
+    const res = await fetch(MP_ROOM_API + "?select=code,updated_at&limit=1000",
+      { headers:LB_HEAD, cache:"no-store", signal:AbortSignal.timeout(6000) });
+    const rows = await res.json();
+    const now = Date.now();
+    (rows || []).forEach(function(r){
+      const t = new Date(r.updated_at).getTime();
+      if(now - t < ROOM_TTL) used.add(String(r.code).padStart(3, "0"));
+    });
+  }catch(e){}
+  // 优先随机未占用号码；全忙就线性找空位
+  for(let i = 0; i < 60; i++){
+    const n = mpRandomCode();
+    if(!used.has(n)) return n;
+  }
+  for(let i = 0; i < 1000; i++){
+    const n = String(i).padStart(3, "0");
+    if(!used.has(n)) return n;
+  }
+  return mpRandomCode();
 }
 function mpStatus(msg){
   ["mpStatusCreate","mpStatusJoin","mpStatus"].forEach(function(id){
@@ -4611,8 +4780,8 @@ async function mpLoadSDK(){
   return false;
 }
 async function mpConnect(code, isCreate){
-  code = String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
-  if(code.length < 4){ mpStatus("请输入 4 位房间码"); return; }
+  code = String(code || "").replace(/[^0-9]/g, "").slice(0, 3);
+  if(code.length < 3){ mpStatus("请输入 3 位数字房号"); return; }
   if(!isCreate && code === mpRoom){ mpStatus("你已在这个房间"); return; }
   mpStatus("正在连接…");
   if(!await mpLoadSDK()) return;
@@ -4627,7 +4796,11 @@ async function mpConnect(code, isCreate){
     mpHost = mpId;
     mpRules = {
       lives: parseInt(document.querySelector('#mpLives button.on').dataset.lives, 10),
-      drop: parseInt(document.querySelector('#mpDrop button.on').dataset.drop, 10)
+      drop: parseInt(document.querySelector('#mpDrop button.on').dataset.drop, 10) === 1 || document.querySelector('#mpDrop button.on').dataset.drop === "1",
+      aiLevel: (document.querySelector('#mpAI button.on') || {}).dataset ?
+                document.querySelector('#mpAI button.on').dataset.ai : settings.aiLevel,
+      diff: (document.querySelector('#mpDiff button.on') || {}).dataset ?
+            document.querySelector('#mpDiff button.on').dataset.diff : settings.diff
     };
     const pv = document.getElementById("mpPrivate");
     mpPrivateOn = !!(pv && pv.checked);
@@ -4636,17 +4809,24 @@ async function mpConnect(code, isCreate){
     // 从房间表读规则（私人房间不在列表，但可用码加入）
     try{
       const res = await fetch(MP_ROOM_API + "?code=eq." + encodeURIComponent(code) +
-        "&select=host,lives,drop,name", { headers:LB_HEAD, cache:"no-store", signal:AbortSignal.timeout(8000) });
+        "&select=host,lives,drop,name,ai_level,diff", { headers:LB_HEAD, cache:"no-store", signal:AbortSignal.timeout(8000) });
       const rows = await res.json();
       if(rows && rows[0]){
         mpHost = rows[0].host || "";
-        mpRules = { lives: rows[0].lives, drop: !!rows[0].drop };
+        mpRules = { lives: rows[0].lives, drop: !!rows[0].drop,
+                    aiLevel: rows[0].ai_level || "normal", diff: rows[0].diff || "normal" };
         mpRoomName = rows[0].name || "";
       }
     }catch(e){}
   }
   mpLivesLeft = mpRules.lives;
   mpRenderJoinRules();
+  const nr = document.getElementById("mpNickRow");
+  if(nr){
+    nr.hidden = false;
+    const ni = document.getElementById("mpNick");
+    if(ni) ni.value = "";
+  }
   const nm = (document.getElementById("lbName").value || "").trim() ||
              (localStorage.getItem(LB_NAME_KEY) || "") || ("同学" + mpId.slice(-3));
   mpName = nm.slice(0, 10);
@@ -4656,6 +4836,8 @@ async function mpConnect(code, isCreate){
     const d = p.payload;
     if(!d || !d.id || d.id === mpId) return;
     mpPlayers[d.id] = { name: d.name || "同学", last: performance.now() };
+    // 对方改了昵称：同步更新榜单/画面上的名字
+    if(remoteSnakes[d.id] && d.name) remoteSnakes[d.id].name = d.name;
     mpSyncRoom();
     if(d.host){ mpHost = d.host; }
     if(d.rules){ mpRules = d.rules; mpLivesLeft = mpRules.lives; }
@@ -4889,6 +5071,15 @@ function mpStartCountdown(){
       if(ov) ov.hidden = true;
       mpLivesLeft = mpRules.lives;
       mode = "classic";
+      // 应用房主设定的 AI 难度与蛇速
+      if(mpRules.aiLevel && AI_LEVELS[mpRules.aiLevel]){
+        settings.aiLevel = mpRules.aiLevel;
+        const lv = AI_LEVELS[mpRules.aiLevel];
+        aiSnakes.forEach(function(a){ a.baseSpeed = BASE_SPEED.normal * lv.speed * (0.9 + Math.random()*0.2); });
+      }
+      if(mpRules.diff && BASE_SPEED[mpRules.diff] !== undefined){
+        settings.diff = mpRules.diff;
+      }
       startGame();
       return;
     }
