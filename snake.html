@@ -5458,29 +5458,48 @@ document.addEventListener("visibilitychange", function(){
 (function(){
   const sp = document.getElementById("splash");
   if(!sp) return;
-  let done = false, timer = null, lastSkip = 0;
+  let done = false, timer = null;
   const DUR = 4200;                    // 动画播完的停留时长
   const started = Date.now();
+  let guardUntil = 0;                  // 关闭后的防穿透窗口
 
+  // 开屏关闭瞬间：吞掉同一次触摸衍生的 click/touch，避免穿透点中「开始游戏」
+  function swallow(e){
+    if(Date.now() > guardUntil) return;
+    if(e){ e.preventDefault(); e.stopPropagation(); }
+  }
   function finish(){
     if(done) return;
     done = true;
     clearTimeout(timer);
-    document.removeEventListener("click", onSkip, true);
+    document.removeEventListener("pointerdown", onSkip, true);
     document.removeEventListener("touchstart", onSkip, true);
+    document.removeEventListener("mousedown", onSkip, true);
     sp.classList.add("done");
+    // 关键：splash 淡出期间 pointer-events:none，衍生 click 会落到下层按钮上
+    guardUntil = Date.now() + 700;
+    document.addEventListener("click", swallow, true);
+    document.addEventListener("touchstart", swallow, true);
+    document.addEventListener("pointerdown", swallow, true);
+    setTimeout(function(){
+      document.removeEventListener("click", swallow, true);
+      document.removeEventListener("touchstart", swallow, true);
+      document.removeEventListener("pointerdown", swallow, true);
+    }, 760);
     setTimeout(function(){ if(sp.parentNode) sp.parentNode.removeChild(sp); }, 780);
   }
   function onSkip(e){
-    const now = Date.now();
-    // 触摸设备一次点击会先后触发 touchstart + click，450ms 内只算一次
-    if(now - lastSkip < 450){ if(e){ e.preventDefault(); e.stopPropagation(); } return; }
-    lastSkip = now;
-    if(e){ e.preventDefault(); e.stopPropagation(); }   // 跳过用的点击不透传到开始页按钮
+    if(done) return;
+    if(e){ e.preventDefault(); e.stopPropagation(); }
     finish();
   }
-  document.addEventListener("click", onSkip, true);
-  document.addEventListener("touchstart", onSkip, true);
+  // 只监听 pointerdown：一次触摸只触发一次，不再出现 touchstart+click 双触发
+  if(window.PointerEvent){
+    document.addEventListener("pointerdown", onSkip, true);
+  }else{
+    document.addEventListener("touchstart", onSkip, true);
+    document.addEventListener("mousedown", onSkip, true);
+  }
   // 扣掉页面加载已耗时间，避免慢网下开场一闪而过
   timer = setTimeout(finish, Math.max(0, DUR - (Date.now() - started)));
 })();
