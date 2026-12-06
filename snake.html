@@ -973,7 +973,7 @@ let mpName = "", mpPlayers = {}, mpReady = false;
 let mpLastSend = 0, mpLatency = 0;
 let mpHost = "", mpRules = { lives:1, drop:1 };   // 房主与房间规则
 let mpRoomName = "", mpSeed = 0, mpCountdownUntil = 0, mpCountdownTimer = null;
-let mpLivesLeft = 1, mpSpawnX = 0, mpSpawnY = 0;
+let mpLivesLeft = 1, mpSpawnX = 0, mpSpawnY = 0, mpLastAISend = 0;
 const remoteSnakes = {};   // id → 与 aiSnakes 同结构的远端蛇
 const mpDead = {};         // 已死亡玩家 id → 死亡时间
 let lbTop = [];                    // 常驻榜单：云端前10（本地缓存）
@@ -1871,7 +1871,7 @@ function makeNextZone(){
 /* 空投：定时空降传说级食物，带降落伞动画，制造争抢焦点 */
 function updateAirdrop(dt){
   airdropT += dt;
-  if(!airdrop && airdropT > 28 && Math.random() < dt * 0.7){
+  if(!airdrop && airdropT > 28 && Math.random() < dt * 0.7 && (!mpReady || mpId === mpHost)){
     const h = headPos();
     const ang = Math.random() * Math.PI * 2;
     const dist = 420 + Math.random() * 260;
@@ -1884,6 +1884,7 @@ function updateAirdrop(dt){
       y = arenaCY + (Math.random()*2-1) * (arenaR - 200);
     }
     airdrop = { x:x, y:y, t:0, landed:false, face:21 + Math.floor(Math.random()*5) };
+    if(mpReady) mpSend("obj", { k:"a", x:Math.round(x), y:Math.round(y), f:airdrop.face });
     toast("🪂 空投！传说级同学正在降落");
     beep(660, .18, "sine", .12);
   }
@@ -1903,6 +1904,7 @@ function collectAirdrop(nx, ny){
     sfxRecord(); buzz([40,30,40,30,80]);
     addHitStop(5); addShake(0.5);
     airdrop = null; airdropT = 0;
+    if(mpReady) mpSend("objgone", { k:"a" });
     syncHUD();
     return true;
   }
@@ -1966,9 +1968,10 @@ function updateKillFeed(dt){
 /* 官方 floating orb：会游走、玩家靠近就逃、价值远高于普通食物 */
 function updateFloatingOrb(dt){
   orbT += dt;
-  if(!floatingOrb && orbT > 18 && Math.random() < dt * 0.6){
+  if(!floatingOrb && orbT > 18 && Math.random() < dt * 0.6 && (!mpReady || mpId === mpHost)){
     const p = randWorldPoint(300);
     floatingOrb = { x:p.x, y:p.y, vx:0, vy:0, face:21 + Math.floor(Math.random()*5), tier:5 };
+    if(mpReady) mpSend("obj", { k:"o", x:Math.round(p.x), y:Math.round(p.y), f:floatingOrb.face });
     toast("✨ 出现浮动星！会逃跑，价值极高");
     beep(1046, .14, "sine", .12);
   }
@@ -2010,6 +2013,7 @@ function collectOrb(nx, ny){
     buzz([28, 25, 28, 25, 60]);
     addHitStop(5); addShake(0.45); addSquash(0.5);
     floatingOrb = null; orbT = 0;
+    if(mpReady) mpSend("objgone", { k:"o" });
     syncHUD();
     return true;
   }
@@ -2677,12 +2681,18 @@ const POWERUPS = [
 /* ===== 道具系统（世界坐标） ===== */
 function spawnPowerup(){
   if(powerup) return;
+  // 联机：只有房主生成道具并广播，避免双方各刷一个、位置对不上
+  if(mpReady && mpId !== mpHost) return;
   const p = randWorldPoint(120);
   powerup = {
     x: p.x, y: p.y,
     type: POWERUPS[Math.floor(Math.random() * POWERUPS.length)]
   };
   powerupLife = POWERUP_SEC;
+  if(mpReady){
+    mpSend("obj", { k:"p", x:Math.round(p.x), y:Math.round(p.y),
+                    t:POWERUPS.indexOf(powerup.type) });
+  }
 }
 function applyPowerup(){
   if(!powerup) return;
@@ -2731,6 +2741,7 @@ function applyPowerup(){
   }
   beep(1046, .12, "sine", .13);
   powerup = null; powerupLife = 0;
+  if(mpReady) mpSend("objgone", { k:"p" });
   syncHUD();
 }
 
@@ -2982,6 +2993,7 @@ function update(dt){
 
   // AI 在玩家判定之后行动，保证「玩家撞 AI」优先于「AI 撞玩家」
   if(state === "playing") updateAI(dt);
+  updateAISync(dt);          // 联机：本地 AI 向房主快照靠拢，保证双方看到同一批对手
 }
 
 /* 失败回放：截取碰撞点周围的局部画面，并用红圈标出「撞上了什么」 */
@@ -4686,6 +4698,9 @@ async function mpConnect(code, isCreate){
     mpStartCountdown();
   });
   mpChannel.on("broadcast", { event: "dead" }, function(p){ mpOnDeath(p.payload); });
+  mpChannel.on("broadcast", { event: "aisync" }, function(p){ mpOnAISync(p.payload); });
+  mpChannel.on("broadcast", { event: "obj" }, function(p){ mpOnObj(p.payload); });
+  mpChannel.on("broadcast", { event: "objgone" }, function(p){ mpOnObjGone(p.payload); });
   mpChannel.on("broadcast", { event: "leave" }, function(p){
     const d = p.payload;
     if(!d || !d.id) return;
@@ -4751,6 +4766,11 @@ function mpOnRemoteState(d){
   // 收到新包：把上次目标位置作为插值起点，新位置作为终点
   r.rx = r.tx; r.ry = r.ty;
   r.tx = d.x; r.ty = d.y;
+  // 用实测包间隔做插值时长（平滑均值），避免固定 120ms 造成的"延迟感"
+  if(r.lastRxT){
+    const gap = Math.min(200, Math.max(25, now - r.lastRxT));
+    r.packetT = r.packetT * 0.7 + gap * 0.3;
+  }
   r.lastRxT = now;
   r.heading = d.a;
   r.speed = d.s || BASE_SPEED.normal;
@@ -4880,7 +4900,7 @@ function mpStartCountdown(){
 function mpBroadcastState(){
   if(!mpReady || state !== "playing") return;
   const now = performance.now();
-  if(now - mpLastSend < 50) return;        // 20 次/秒
+  if(now - mpLastSend < 33) return;        // ~30 次/秒，降低延迟
   mpLastSend = now;
   const h = headPos();
   mpSend("state", {
@@ -4892,6 +4912,79 @@ function mpBroadcastState(){
     face: heroFace,
     boost: boosting,
     lv: mpLivesLeft                      // 剩余复活次数，供榜单显示所有人血量
+  });
+  // 房主权威：广播 AI 快照，让所有人看到同一批对手（150ms 一次，省流量）
+  if(mpId === mpHost && now - mpLastAISend > 150){
+    mpLastAISend = now;
+    mpSend("aisync", {
+      list: aiSnakes.filter(function(a){ return !a.eliminated; }).map(function(a){
+        return { n:a.name, x:Math.round(a.x), y:Math.round(a.y),
+                 a:Math.round(a.heading*100)/100, len:a.bodyFaces.length };
+      })
+    });
+  }
+}
+/* 客户端收到 AI 快照：记录校正目标，本地 AI 会向它靠拢 */
+function mpOnAISync(d){
+  if(!d || !d.list) return;
+  const now = performance.now();
+  d.list.forEach(function(s){
+    for(let i = 0; i < aiSnakes.length; i++){
+      if(aiSnakes[i].name !== s.n) continue;
+      const ai = aiSnakes[i];
+      ai.syncX = s.x; ai.syncY = s.y; ai.syncH = s.a;
+      ai.syncT = now;
+      // 长度对齐（避免两边体型差太多）
+      const want = s.len | 0;
+      if(ai.bodyFaces.length < want){
+        while(ai.bodyFaces.length < want) ai.bodyFaces.push(ai.headFace);
+      }else if(ai.bodyFaces.length > want){
+        ai.bodyFaces.length = want;
+      }
+      break;
+    }
+  });
+}
+/* 接收房主广播的道具：双方看到同一个道具（含观战者） */
+function mpOnObj(d){
+  if(!d || typeof d.x !== "number") return;
+  if(d.k === "p"){
+    powerup = { x:d.x, y:d.y, type: POWERUPS[d.t] || POWERUPS[0] };
+    powerupLife = POWERUP_SEC;
+  }else if(d.k === "a"){
+    airdrop = { x:d.x, y:d.y, t:0, landed:false, face:d.f || 21 };
+  }else if(d.k === "o"){
+    floatingOrb = { x:d.x, y:d.y, vx:0, vy:0, face:d.f || 21, tier:5 };
+  }
+}
+function mpOnObjGone(d){
+  if(!d) return;
+  if(d.k === "p") powerup = null;
+  else if(d.k === "a") airdrop = null;
+  else if(d.k === "o") floatingOrb = null;
+}
+
+/* 非房主：把本地 AI 向房主快照拉近（拉得够快才能看出来一致） */
+function updateAISync(dt){
+  if(!mpReady || mpId === mpHost) return;
+  const now = performance.now();
+  aiSnakes.forEach(function(ai){
+    if(ai.eliminated || typeof ai.syncX !== "number") return;
+    if(now - ai.syncT > 3000) return;          // 快照过期就不硬拉
+    const k = 1 - Math.exp(-9 * dt);           // 每帧约 14% 靠拢
+    const px = ai.x + (ai.syncX - ai.x) * k;
+    const py = ai.y + (ai.syncY - ai.y) * k;
+    const old = ai.path[ai.path.length-1];
+    ai.pathLen = advanceTrail(ai.path, old.x, old.y, px, py, ai.pathLen);
+    trimTrail(ai.path, ai.pathLen, (ai.nodes.length + 2) * BODY_GAP + 80);
+    rebuildAINodes(ai);
+    ai.x = px; ai.y = py;
+    if(typeof ai.syncH === "number"){
+      let diff = ai.syncH - ai.heading;
+      while(diff > Math.PI) diff -= Math.PI*2;
+      while(diff < -Math.PI) diff += Math.PI*2;
+      ai.heading += diff * k;
+    }
   });
 }
 
@@ -5498,9 +5591,14 @@ function exitSpectate(){
   document.getElementById("spectateUI").hidden = true;
   show("ovOver");
 }
+let specPowerT = 0;
 function updateSpectate(dt){
   // 世界继续跑：AI、远端蛇、粒子、食物、圈
   updateAI(dt);
+  updateAISync(dt);
+  // 观战时玩家不再吃食物，也就不会生成道具；房主补一个定时刷新，观战画面才不会空
+  specPowerT += dt;
+  if(!powerup && specPowerT > 18){ specPowerT = 0; spawnPowerup(); }
   updateRemoteSnakes(dt);
   updateKillFeed(dt);
   updateParticles(dt);
