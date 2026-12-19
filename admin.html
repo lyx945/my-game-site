@@ -169,13 +169,44 @@
   .rt-wrap .ql-snow .ql-fill{fill:#5a6172}
   .rt-wrap .ql-snow button:hover .ql-stroke,.rt-wrap .ql-snow button.ql-active .ql-stroke{stroke:var(--brand)}
   .rt-wrap .ql-snow button:hover .ql-fill,.rt-wrap .ql-snow button.ql-active .ql-fill{fill:var(--brand)}
+
+  /* ===== 记录管理 ===== */
+  .rec-device{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:11px;padding:12px 14px;margin-bottom:9px;background:var(--panel-2);cursor:pointer;transition:.15s}
+  .rec-device:hover{border-color:var(--brand-2);background:var(--brand-soft)}
+  .rec-device .rd-ico{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#2b3142,#1f2434);display:grid;place-items:center;color:#c9a961;font-size:18px;flex:0 0 auto}
+  .rec-device .rd-main{flex:1;min-width:0}
+  .rec-device .rd-main b{display:block;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rec-device .rd-main small{color:var(--muted);font-size:11px}
+  .rec-device .rd-badge{font-size:11px;font-weight:700;padding:3px 9px;border-radius:10px;background:var(--brand-soft);color:var(--brand)}
+  .rec-device .rd-badge.err{background:#ffeded;color:var(--danger)}
+  .rec-device .rd-badge.off{background:#f2f3f6;color:#9198ab}
+  .rec-back{border:1px solid var(--line);background:#fff;color:var(--brand);border-radius:8px;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer;margin-bottom:14px}
+  .rec-file{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:10px;padding:11px 13px;margin-bottom:8px;background:var(--panel-2)}
+  .rec-file .rf-main{flex:1;min-width:0}
+  .rec-file .rf-main b{font-size:13px;display:block}
+  .rec-file .rf-main small{color:var(--muted);font-size:11px}
+  .rec-file .rf-acts{display:flex;gap:6px;flex-wrap:wrap}
+  .rec-mini{border:1px solid var(--line);background:#fff;border-radius:7px;padding:5px 10px;font-size:11px;cursor:pointer;color:var(--brand)}
+  .rec-mini:hover{border-color:var(--brand);background:var(--brand-soft)}
+  .rec-mini.danger{color:var(--danger)}.rec-mini.danger:hover{border-color:var(--danger);background:#ffeded}
+  .rec-err{border:1px solid var(--line);border-left:3px solid var(--danger);border-radius:9px;padding:10px 13px;margin-bottom:8px;background:var(--panel-2)}
+  .rec-err.ok{border-left-color:var(--ok)}
+  .rec-err .e-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px}
+  .rec-err .e-stage{font-weight:700;color:var(--danger)}
+  .rec-err.ok .e-stage{color:var(--ok)}
+  .rec-err .e-msg{font-size:12px;color:#5a6172;margin-top:5px;word-break:break-all;line-height:1.6}
+  .rec-err .e-time{font-size:11px;color:var(--muted);margin-left:auto}
+  .rec-settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+  .rec-settings .field{margin-bottom:0}
+  .rec-pill{display:inline-block;font-size:10px;font-weight:700;padding:2px 8px;border-radius:9px;background:#eef7f2;color:#1a9c6a}
+  .rec-pill.off{background:#f2f3f6;color:#9198ab}
 </style>
 </head>
 <body>
 <div id="toast"></div>
 
-<!-- 登录：设备锁验证保留 -->
-<div id="loginCard">
+<!-- 登录：设备锁验证已移除，直接进入后台 -->
+<div id="loginCard" class="hidden">
   <div class="fp-badge"><div class="fp-ring"><span>🔐</span></div></div>
   <h2>管理员登录</h2>
   <div class="desc">正在验证本机设备…</div>
@@ -191,7 +222,7 @@
 </div>
 
 <!-- 全屏后台 -->
-<div id="shell" class="shell hidden">
+<div id="shell" class="shell">
   <aside class="side">
     <div class="brand"><div class="logo">管</div><div><b>LYX STUDIO</b><small>Admin Console</small></div></div>
     <nav>
@@ -200,6 +231,7 @@
       <button data-tab="devices" data-title="设备画像"><span class="ico">💻</span>设备画像</button>
       <button data-tab="contact" data-title="联系"><span class="ico">✉️</span>联系<span class="nav-badge" id="contactBadge" hidden></span></button>
       <button data-tab="announce" data-title="全站公告"><span class="ico">📢</span>全站公告</button>
+      <button data-tab="recorder" data-title="记录管理"><span class="ico">📹</span>记录管理</button>
     </nav>
     <div class="foot">LYX STUDIO · 2026<br>仅授权设备可访问</div>
   </aside>
@@ -307,6 +339,56 @@
       </div>
     </div>
 
+    <!-- 记录管理：班级记录系统 -->
+    <section class="panel" id="p-recorder">
+      <div class="card">
+        <h2>设备列表</h2>
+        <div class="desc">班级记录程序已上报的设备。点击设备查看它的记录文件与远程设置。</div>
+        <div class="sub-title">在线设备 <span style="font-weight:400;color:var(--muted);font-size:11px">· 每 5 秒自动同步</span><div class="spacer"></div>
+          <button class="btn btn-outline btn-sm" id="recRefresh">刷新</button></div>
+        <div id="recDeviceList"><div class="empty">加载中…</div></div>
+      </div>
+
+      <!-- 设备详情（选中设备后显示） -->
+      <div id="recDetail" class="hidden">
+        <div class="card">
+          <button class="rec-back" id="recBack">← 返回设备列表</button>
+          <h2 id="recDevTitle">设备记录</h2>
+          <div class="desc" id="recDevMeta"></div>
+          <div class="sub-title">记录文件 <div class="spacer"></div>
+            <button class="btn btn-outline btn-sm" id="recFilesRefresh">刷新文件</button></div>
+          <div id="recFileList"><div class="empty">加载中…</div></div>
+        </div>
+        <div class="card">
+          <h2>远程设置</h2>
+          <div class="desc">保存后，对应设备会在数秒内自动拉取并生效。</div>
+          <div class="rec-settings">
+            <div class="field"><label>记录间隔（分钟，1~120）</label><input id="recInterval" type="number" min="1" max="120" value="10"></div>
+            <div class="field"><label>附加录像时长（秒）</label><input id="recVideoSec" type="number" min="1" max="600" value="10"></div>
+          </div>
+          <div class="rec-settings" style="margin-top:12px">
+            <div class="field"><label><span id="recVideoState"></span> 附加录像</label>
+              <button class="btn btn-outline btn-sm" id="recVideoToggle">切换</button></div>
+            <div class="field"><label><span id="recLocalState"></span> 本地保存（C 盘）</label>
+              <button class="btn btn-outline btn-sm" id="recLocalToggle">切换</button></div>
+          </div>
+          <div class="field" style="margin-top:12px"><label id="recCamState"></label></div>
+          <div class="field" style="margin-top:4px"><label style="font-weight:400;color:var(--muted);font-size:11px;line-height:1.7">当前云端设置（含程序端保存的值）。修改后点保存，设备每 5 秒轮询一次，数秒内自动生效。</label></div>
+          <div style="margin-top:14px"><button class="btn" id="recSaveSettings">保存设置</button></div>
+          <div class="msg" id="recSettingsMsg"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>报错日志 <span id="recErrCount" class="dev-tag" hidden></span></h2>
+        <div class="desc">程序自动静默上报的异常，按时间倒序。可标记已解决或删除。</div>
+        <div class="sub-title">最近报错 <div class="spacer"></div>
+          <button class="btn btn-outline btn-sm" id="recErrRefresh">刷新</button>
+          <button class="btn btn-outline btn-sm" id="recErrResolveAll">全部标记已解决</button></div>
+        <div id="recErrList"><div class="empty">加载中…</div></div>
+      </div>
+    </section>
+
     <!-- 联系：主页底部表单提交的留言 -->
     <section class="panel" id="p-contact">
       <div class="card">
@@ -398,7 +480,7 @@ $('bindBtn').onclick=async function(){
 };
 
 /* ===== 进入后台 ===== */
-async /* 自动修复老旧公告里的 base64 图片：转成 Storage 短 URL，避免正文数 MB 拖慢移动端 */
+/* 自动修复老旧公告里的 base64 图片：转成 Storage 短 URL，避免正文数 MB 拖慢移动端 */
 async function autoFixAnnouncementImages(){
   try{
     const {data:rows,error}=await sb.from('site_announcements').select('id,content').limit(20);
@@ -431,7 +513,7 @@ async function autoFixAnnouncementImages(){
     }
   }catch(e){}
 }
-function enterAdmin(){
+async function enterAdmin(){
   await sbReady;
   $('loginCard').classList.add('hidden');
   $('shell').classList.remove('hidden');
@@ -451,6 +533,7 @@ document.querySelectorAll('.side nav button').forEach(btn=>{
     // 公告编辑器懒初始化：容器可见后再建 Quill，避免隐藏状态下尺寸/工具栏异常
     if(this.dataset.tab==='announce'&&typeof ensureQuill==='function')ensureQuill();
     if(this.dataset.tab==='contact')loadContact();
+    if(this.dataset.tab==='recorder'&&typeof loadRecDevices==='function'){loadRecDevices();loadRecErrors();}
   };
 });
 
@@ -904,7 +987,215 @@ $('annPublish').onclick=async function(){
   }
 };
 
-autoVerify();
+/* ================= 记录管理（班级记录系统） ================= */
+let REC_CUR=null;                       // 当前选中的设备
+let REC_SETTINGS={intervalMin:10,videoEnabled:true,videoSeconds:10,cameras:[],localSave:true};
+const recFmtTime=t=>{try{const d=new Date(t);return d.toLocaleString('zh-CN',{hour12:false});}catch(e){return String(t||'');}};
+const recFmtSize=n=>{n=Number(n||0);return n>=1048576?(n/1048576).toFixed(1)+' MB':(n>=1024?(n/1024).toFixed(0)+' KB':n+' B');};
+
+function recSettingsSummary(s){
+  s=s||{};
+  return '间隔 '+(s.intervalMin??10)+' 分 · 录像 '+(s.videoEnabled?'开('+(s.videoSeconds??10)+'s)':'关')+' · 本地 '+(s.localSave?'开':'关');
+}
+function recDevMetaText(d){
+  return '设备 ID：'+d.id+'　|　IP：'+(d.ip||'—')+'　|　计算机名：'+(d.hostname||'—')+'　|　系统：'+(d.os||'—')+'　|　版本：'+(d.app_ver||'—')+'　|　最近心跳：'+recFmtTime(d.last_seen);
+}
+async function loadRecDevices(){
+  if(!sb)return;
+  const box=$('recDeviceList');
+  try{
+    const {data,error}=await sb.from('recorder_devices').select('id,name,ip,hostname,os,app_ver,status,last_seen,settings').order('last_seen',{ascending:false});
+    if(error)throw error;
+    const rows=data||[];
+    if(!rows.length){
+      const h='<div class="empty">暂无设备上报，程序启动后会自动出现在这里</div>';
+      if(box._h!==h){box._h=h;box.innerHTML=h;}
+      return;
+    }
+    const html=rows.map(d=>{
+      const online=(Date.now()-new Date(d.last_seen).getTime()<5*60*1000);
+      const badge=d.status==='error'?'<span class="rd-badge err">异常</span>':(online?'<span class="rd-badge">在线</span>':'<span class="rd-badge off">离线</span>');
+      return '<div class="rec-device" data-id="'+esc(d.id)+'">'+
+        '<div class="rd-ico">💻</div>'+
+        '<div class="rd-main"><b>'+esc(d.name||d.hostname||'未命名设备')+'</b>'+
+        '<small>'+esc(d.ip||'—')+' · '+esc(String(d.id).slice(0,16))+'… · 最近 '+recFmtTime(d.last_seen)+'</small>'+
+        '<small style="color:#5a6172">'+esc(recSettingsSummary(d.settings))+'</small></div>'+
+        badge+'</div>';
+    }).join('');
+    if(box._h===html)return;
+    box._h=html;box.innerHTML=html;
+    box.querySelectorAll('.rec-device').forEach(el=>el.onclick=()=>openRecDevice(el.dataset.id));
+  }catch(e){box.innerHTML='<div class="empty">加载失败：'+esc(e.message)+'</div>';}
+}
+
+let recDirty=false;        // 用户正在编辑设置时，自动刷新不覆盖输入框
+async function openRecDevice(id){
+  if(!sb)return;
+  try{
+    const {data:d}=await sb.from('recorder_devices').select('*').eq('id',id).maybeSingle();
+    if(!d)return;
+    REC_CUR=d;recDirty=false;
+    REC_SETTINGS=Object.assign({intervalMin:10,videoEnabled:true,videoSeconds:10,cameras:[],localSave:true},d.settings||{});
+    $('recDevTitle').textContent=(d.name||d.hostname||'未命名设备')+' · 记录';
+    $('recDevMeta').textContent=recDevMetaText(d);
+    $('recDetail').classList.remove('hidden');
+    $('recSettingsMsg').textContent='';
+    renderRecSettings();
+    await loadRecFiles(id);
+    $('recDetail').scrollIntoView({behavior:'smooth',block:'start'});
+  }catch(e){toast('打开设备失败：'+e.message);}
+}
+
+function renderRecSettings(){
+  $('recInterval').value=REC_SETTINGS.intervalMin??10;
+  $('recVideoSec').value=REC_SETTINGS.videoSeconds??10;
+  $('recVideoState').innerHTML='附加录像 <span class="rec-pill '+(REC_SETTINGS.videoEnabled?'':'off')+'">'+(REC_SETTINGS.videoEnabled?'开':'关')+'</span>';
+  $('recLocalState').innerHTML='本地保存 <span class="rec-pill '+(REC_SETTINGS.localSave?'':'off')+'">'+(REC_SETTINGS.localSave?'开':'关')+'</span>';
+  const cams=REC_SETTINGS.cameras||[];
+  $('recCamState').innerHTML='摄像头 <span class="rec-pill '+(cams.length?'':'off')+'">'+(cams.length?cams.length+' 个已锁定':'自动枚举全部')+'</span>'+
+    (cams.length?'<div style="font-weight:400;font-size:11px;color:var(--muted);margin-top:4px">'+cams.map(c=>esc(c.name||'')+' '+c.width+'×'+c.height).join('、')+'</div>':'');
+}
+
+async function loadRecFiles(id){
+  const box=$('recFileList');
+  if(!sb)return;
+  try{
+    const {data,error}=await sb.from('recorder_records').select('id,recorded_at,file_path,size_bytes,camera_count,has_video,ok,note')
+      .eq('device_id',id).order('recorded_at',{ascending:false}).limit(200);
+    if(error)throw error;
+    const rows=data||[];
+    if(!rows.length){
+      const h='<div class="empty">该设备暂无记录文件</div>';
+      if(box._h!==h+id){box._h=h+id;box.innerHTML=h;}
+      return;
+    }
+    const html=rows.map(r=>{
+      const tags=[];
+      tags.push(r.ok?'<span class="rec-pill">成功</span>':'<span class="rec-pill off">失败</span>');
+      if(r.has_video)tags.push('<span class="rec-pill">含录像</span>');
+      if(r.camera_count)tags.push('<span class="rec-pill">'+r.camera_count+' 路摄像头</span>');
+      return '<div class="rec-file" data-id="'+r.id+'">'+
+        '<div class="rf-main"><b>'+recFmtTime(r.recorded_at)+'　'+tags.join(' ')+'</b>'+
+        '<small>'+recFmtSize(r.size_bytes)+' · '+esc(r.file_path)+(r.note?' · '+esc(r.note):'')+'</small></div>'+
+        '<div class="rf-acts">'+
+        '<button class="rec-mini" data-act="preview">预览</button>'+
+        '<button class="rec-mini" data-act="download">下载</button>'+
+        '<button class="rec-mini danger" data-act="delete">删除</button>'+
+        '</div></div>';
+    }).join('');
+    if(box._h===html&&box._for===id)return;
+    box._h=html;box._for=id;
+    box.innerHTML=html;
+    box.querySelectorAll('.rec-file').forEach(row=>{
+      const rid=row.dataset.id;
+      const rec=rows.find(x=>x.id==rid);
+      row.querySelectorAll('button[data-act]').forEach(btn=>{
+        btn.onclick=()=>recFileAction(btn.dataset.act,rec);
+      });
+    });
+  }catch(e){box.innerHTML='<div class="empty">加载失败：'+esc(e.message)+'</div>';}
+}
+
+async function recFileAction(act,rec){
+  if(act==='delete'){
+    if(!confirm('确定删除这条记录及其云端文件？此操作不可恢复。'))return;
+    const res=await adminWrite('recorder_record_delete',{id:rec.id});
+    if(res&&res.ok){toast('已删除');loadRecFiles(REC_CUR.id);}else toast('删除失败：'+((res&&res.error)||'未知'));
+    return;
+  }
+  // 预览 / 下载：先取签名 URL
+  const res=await adminWrite('recorder_sign',{path:rec.file_path});
+  if(!res||!res.ok){toast('获取链接失败：'+((res&&res.error)||'未知'));return;}
+  if(act==='preview')window.open(res.url,'_blank');
+  else{const a=document.createElement('a');a.href=res.url;a.download=rec.file_path.split('/').pop();a.target='_blank';a.click();}
+}
+
+async function loadRecErrors(){
+  if(!sb)return;
+  const box=$('recErrList');
+  try{
+    const {data,error}=await sb.from('recorder_errors').select('id,device_id,level,stage,message,resolved,created_at')
+      .order('created_at',{ascending:false}).limit(300);
+    if(error)throw error;
+    const rows=data||[];
+    const open=rows.filter(r=>!r.resolved).length;
+    $('recErrCount').hidden=open===0;
+    $('recErrCount').textContent=open+' 条待处理';
+    if(!rows.length){box.innerHTML='<div class="empty">暂无报错，一切正常</div>';return;}
+    box.innerHTML=rows.map(r=>
+      '<div class="rec-err '+(r.resolved?'ok':'')+'">'+
+      '<div class="e-head"><span class="e-stage">'+esc(r.stage||r.level)+'</span>'+
+      '<span>'+esc(r.device_id.slice(0,16))+'…</span>'+
+      '<span class="e-time">'+recFmtTime(r.created_at)+'</span></div>'+
+      '<div class="e-msg">'+esc(r.message)+'</div>'+
+      '<div class="rf-acts" style="margin-top:8px">'+
+      (r.resolved?'<button class="rec-mini" data-act="unresolve" data-id="'+r.id+'">重新打开</button>':'<button class="rec-mini" data-act="resolve" data-id="'+r.id+'">标记已解决</button>')+
+      '<button class="rec-mini danger" data-act="del" data-id="'+r.id+'">删除</button></div></div>'
+    ).join('');
+    box.querySelectorAll('button[data-act]').forEach(btn=>btn.onclick=async()=>{
+      const id=Number(btn.dataset.id),act=btn.dataset.act;
+      let res;
+      if(act==='del'){if(!confirm('删除这条报错？'))return;res=await adminWrite('recorder_error_delete',{ids:[id]});}
+      else if(act==='resolve')res=await adminWrite('recorder_error_resolve',{ids:[id],resolved:true});
+      else res=await adminWrite('recorder_error_resolve',{ids:[id],resolved:false});
+      if(res&&res.ok){toast('已更新');loadRecErrors();}else toast('操作失败：'+((res&&res.error)||'未知'));
+    });
+  }catch(e){box.innerHTML='<div class="empty">加载失败：'+esc(e.message)+'</div>';}
+}
+
+/* 绑定记录管理事件 */
+$('recRefresh').onclick=loadRecDevices;
+$('recFilesRefresh').onclick=()=>REC_CUR&&loadRecFiles(REC_CUR.id);
+$('recErrRefresh').onclick=loadRecErrors;
+$('recBack').onclick=()=>{$('recDetail').classList.add('hidden');REC_CUR=null;};
+$('recErrResolveAll').onclick=async()=>{
+  if(!sb)return;
+  const {data}=await sb.from('recorder_errors').select('id').eq('resolved',false).limit(500);
+  const ids=(data||[]).map(r=>r.id);
+  if(!ids.length){toast('没有待处理的报错');return;}
+  const res=await adminWrite('recorder_error_resolve',{ids,resolved:true});
+  if(res&&res.ok){toast('已全部标记为已解决');loadRecErrors();}else toast('操作失败');
+};
+$('recVideoToggle').onclick=()=>{REC_SETTINGS.videoEnabled=!REC_SETTINGS.videoEnabled;recDirty=true;renderRecSettings();};
+$('recLocalToggle').onclick=()=>{REC_SETTINGS.localSave=!REC_SETTINGS.localSave;recDirty=true;renderRecSettings();};
+['recInterval','recVideoSec'].forEach(id=>$(id).addEventListener('input',()=>{recDirty=true;}));
+$('recSaveSettings').onclick=async()=>{
+  if(!REC_CUR)return;
+  const v=Math.max(1,Math.min(120,Number($('recInterval').value)||10));
+  const vs=Math.max(1,Math.min(600,Number($('recVideoSec').value)||10));
+  REC_SETTINGS.intervalMin=v;REC_SETTINGS.videoSeconds=vs;
+  const res=await adminWrite('recorder_settings_set',{deviceId:REC_CUR.id,settings:REC_SETTINGS});
+  const ok=!!(res&&res.ok);
+  if(ok)recDirty=false;
+  $('recSettingsMsg').textContent=ok?'✅ 已保存，设备将在数秒内生效':('保存失败：'+((res&&res.error)||'未知'));
+  $('recSettingsMsg').className='msg '+(ok?'ok':'err');
+};
+
+/* 记录管理：每 5 秒自动同步设备列表 / 当前设备设置 / 文件 / 报错（仅在记录管理 tab 激活时） */
+setInterval(async ()=>{
+  const panel=$('p-recorder');
+  if(!panel||!panel.classList.contains('on')||!sb)return;
+  loadRecDevices();
+  loadRecErrors();
+  if(REC_CUR){
+    try{
+      const {data:d}=await sb.from('recorder_devices').select('*').eq('id',REC_CUR.id).maybeSingle();
+      if(d){
+        REC_CUR=d;
+        $('recDevTitle').textContent=(d.name||d.hostname||'未命名设备')+' · 记录';
+        $('recDevMeta').textContent=recDevMetaText(d);
+        if(!recDirty){
+          REC_SETTINGS=Object.assign({intervalMin:10,videoEnabled:true,videoSeconds:10,cameras:[],localSave:true},d.settings||{});
+          renderRecSettings();
+        }
+      }
+    }catch(_){}
+    loadRecFiles(REC_CUR.id);
+  }
+},5000);
+
+/* 直接进入后台（已移除设备锁验证） */
+enterAdmin();
 </script>
 </body>
 </html>
