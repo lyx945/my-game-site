@@ -189,6 +189,15 @@
   .rec-mini{border:1px solid var(--line);background:#fff;border-radius:7px;padding:5px 10px;font-size:11px;cursor:pointer;color:var(--brand)}
   .rec-mini:hover{border-color:var(--brand);background:var(--brand-soft)}
   .rec-mini.danger{color:var(--danger)}.rec-mini.danger:hover{border-color:var(--danger);background:#ffeded}
+  /* 记录预览弹层：当前页解压 zip 展示图片/视频 */
+  #recPreviewModal .modal-box{width:min(940px,95vw);max-height:88vh;padding:18px 20px}
+  .zp-sec{margin:14px 0 8px;font-size:12px;font-weight:700;color:#4a5162;border-bottom:1px solid var(--line);padding-bottom:5px}
+  .zp-img{display:block;max-width:100%;border-radius:8px;border:1px solid var(--line)}
+  .zp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+  .zp-grid .zp-img{width:100%}
+  .zp-vid{width:100%;max-height:340px;border-radius:8px;border:1px solid var(--line);background:#000}
+  .zp-meta{font-size:11px;color:var(--muted);margin:3px 0 6px;word-break:break-all}
+  .zp-msg{padding:26px 8px;text-align:center;color:var(--muted);font-size:13px}
   .rec-err{border:1px solid var(--line);border-left:3px solid var(--danger);border-radius:9px;padding:10px 13px;margin-bottom:8px;background:var(--panel-2)}
   .rec-err.ok{border-left-color:var(--ok)}
   .rec-err .e-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px}
@@ -403,6 +412,15 @@
       </div>
     </section>
   </main>
+</div>
+
+<!-- 记录预览弹层（当前页解压 zip 展示图片/视频） -->
+<div class="modal-mask" id="recPreviewModal">
+  <div class="modal-box">
+    <div class="modal-head"><b id="recPrevTitle">记录预览</b>
+      <button type="button" class="btn-icon" id="recPrevClose" aria-label="关闭">✕</button></div>
+    <div id="recPreviewBody"></div>
+  </div>
 </div>
 
 <!-- 设备详情弹层 -->
@@ -1103,11 +1121,122 @@ async function recFileAction(act,rec){
     if(res&&res.ok){toast('已删除');loadRecFiles(REC_CUR.id);}else toast('删除失败：'+((res&&res.error)||'未知'));
     return;
   }
-  // 预览 / 下载：先取签名 URL
+  if(act==='preview'){ openRecPreview(rec); return; }
+  // 下载：先取签名 URL
   const res=await adminWrite('recorder_sign',{path:rec.file_path});
   if(!res||!res.ok){toast('获取链接失败：'+((res&&res.error)||'未知'));return;}
-  if(act==='preview')window.open(res.url,'_blank');
-  else{const a=document.createElement('a');a.href=res.url;a.download=rec.file_path.split('/').pop();a.target='_blank';a.click();}
+  {const a=document.createElement('a');a.href=res.url;a.download=rec.file_path.split('/').pop();a.target='_blank';a.click();}
+}
+
+/* ===== 记录文件预览（不跳转：当前页拉取 zip → 解压 → 展示图片/视频） ===== */
+const REC_PREVIEW={urls:[],open:false};
+function closeRecPreview(){
+  REC_PREVIEW.urls.forEach(u=>{try{URL.revokeObjectURL(u);}catch(_){}});
+  REC_PREVIEW.urls=[];REC_PREVIEW.open=false;
+  $('recPreviewModal').classList.remove('on');
+  $('recPreviewBody').innerHTML='';
+}
+$('recPrevClose').onclick=()=>closeRecPreview();
+$('recPreviewModal').addEventListener('click',e=>{if(e.target===$('recPreviewModal'))closeRecPreview();});
+
+/* 解析 zip（支持 stored / deflate，浏览器内置 DecompressionStream） */
+async function readZipEntries(buf){
+  const u8=new Uint8Array(buf),dv=new DataView(buf);
+  let eocd=-1;
+  for(let i=u8.length-22;i>=Math.max(0,u8.length-22-65536);i--){
+    if(dv.getUint32(i,true)===0x06054b50){eocd=i;break;}
+  }
+  if(eocd<0)throw new Error('不是有效的 zip 文件');
+  const count=dv.getUint16(eocd+10,true);
+  const cdOff=dv.getUint32(eocd+16,true);
+  if(cdOff===0xffffffff||count===0xffff)throw new Error('暂不支持 zip64');
+  const dec=new TextDecoder('utf-8');
+  const out=[];let p=cdOff;
+  for(let i=0;i<count;i++){
+    if(dv.getUint32(p,true)!==0x02014b50)break;
+    const method=dv.getUint16(p+10,true);
+    const compSize=dv.getUint32(p+20,true);
+    const uncompSize=dv.getUint32(p+24,true);
+    const nameLen=dv.getUint16(p+28,true);
+    const extraLen=dv.getUint16(p+30,true);
+    const comLen=dv.getUint16(p+32,true);
+    const lho=dv.getUint32(p+42,true);
+    const name=dec.decode(u8.subarray(p+46,p+46+nameLen));
+    p+=46+nameLen+extraLen+comLen;
+    if(name.endsWith('/'))continue;
+    if(dv.getUint32(lho,true)!==0x04034b50)continue;
+    const ln=dv.getUint16(lho+26,true),le=dv.getUint16(lho+28,true);
+    const start=lho+30+ln+le;
+    const src=u8.subarray(start,start+compSize);
+    let data;
+    if(method===0)data=src;
+    else if(method===8){
+      if(typeof DecompressionStream==='undefined')throw new Error('当前浏览器不支持解压，请用新版 Chrome / Edge');
+      const ds=new DecompressionStream('deflate-raw');
+      const ab=await new Response(new Blob([src]).stream().pipeThrough(ds)).arrayBuffer();
+      data=new Uint8Array(ab);
+    }else throw new Error('不支持的压缩方式：'+method);
+    out.push({name,data,size:uncompSize});
+  }
+  return out;
+}
+
+async function openRecPreview(rec){
+  const modal=$('recPreviewModal'),body=$('recPreviewBody');
+  closeRecPreview();
+  modal.classList.add('on');REC_PREVIEW.open=true;
+  $('recPrevTitle').textContent='记录预览 · '+recFmtTime(rec.recorded_at);
+  body.innerHTML='<div class="zp-msg">正在读取云端文件…</div>';
+  try{
+    const res=await adminWrite('recorder_sign',{path:rec.file_path});
+    if(!res||!res.ok)throw new Error((res&&res.error)||'获取签名链接失败');
+    const r=await fetch(res.url);
+    if(!r.ok)throw new Error('下载失败 HTTP '+r.status);
+    const buf=await r.arrayBuffer();
+    body.innerHTML='<div class="zp-msg">正在解压 '+(buf.byteLength/1048576).toFixed(2)+' MB…</div>';
+    const entries=await readZipEntries(buf);
+    if(!REC_PREVIEW.open)return;
+    const images=entries.filter(e=>/\.(png|jpe?g|webp|bmp)$/i.test(e.name));
+    const videos=entries.filter(e=>/\.(mp4|webm|mov)$/i.test(e.name));
+    const mf=entries.find(e=>e.name==='manifest.json');
+    const other=entries.filter(e=>!images.includes(e)&&!videos.includes(e)&&e!==mf);
+    let html='';
+    if(mf){try{
+      const m=JSON.parse(new TextDecoder().decode(mf.data));
+      html+='<div class="zp-meta">记录时间：'+esc(m.timestamp||'—')+'　·　摄像头：'+(m.camera_count??0)+' 路　·　含录像：'+(m.has_video?'是':'否')+((m.notes&&m.notes.length)?'　·　备注：'+esc(m.notes.join('；')):'')+'</div>';
+    }catch(_){}}
+    const blobUrl=(data,type)=>{const u=URL.createObjectURL(new Blob([data],{type}));REC_PREVIEW.urls.push(u);return u;};
+    if(images.length){
+      html+='<div class="zp-sec">图片（'+images.length+'）</div>';
+      const shot=images.filter(e=>/screenshot/i.test(e.name));
+      const cams=images.filter(e=>!/screenshot/i.test(e.name));
+      shot.forEach(e=>{
+        const ext=e.name.split('.').pop().toLowerCase();
+        html+='<div style="margin-bottom:12px"><div class="zp-meta">'+esc(e.name)+'</div><img class="zp-img" src="'+blobUrl(e.data,ext==='png'?'image/png':'image/jpeg')+'"></div>';
+      });
+      if(cams.length){
+        html+='<div class="zp-grid">';
+        cams.forEach(e=>{
+          const ext=e.name.split('.').pop().toLowerCase();
+          html+='<div><div class="zp-meta">'+esc(e.name)+'</div><img class="zp-img" src="'+blobUrl(e.data,ext==='png'?'image/png':'image/jpeg')+'"></div>';
+        });
+        html+='</div>';
+      }
+    }else html+='<div class="zp-meta">压缩包里没有图片</div>';
+    if(videos.length){
+      html+='<div class="zp-sec">录像（'+videos.length+'）</div><div class="zp-grid">';
+      videos.forEach(e=>{
+        const ext=e.name.split('.').pop().toLowerCase();
+        const type=ext==='mp4'?'video/mp4':(ext==='webm'?'video/webm':'video/'+ext);
+        html+='<div><div class="zp-meta">'+esc(e.name)+'（'+(e.size/1048576).toFixed(2)+' MB）</div><video class="zp-vid" controls preload="metadata" src="'+blobUrl(e.data,type)+'"></video></div>';
+      });
+      html+='</div>';
+    }
+    if(other.length)html+='<div class="zp-meta" style="margin-top:12px">其他文件：'+other.map(e=>esc(e.name)).join('、')+'</div>';
+    body.innerHTML=html||'<div class="zp-msg">压缩包里没有可预览内容</div>';
+  }catch(e){
+    body.innerHTML='<div class="zp-msg">预览失败：'+esc(e.message||e)+'</div>';
+  }
 }
 
 async function loadRecErrors(){
