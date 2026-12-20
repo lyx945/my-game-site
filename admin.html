@@ -185,6 +185,26 @@
   .rd-disable-btn:hover{border-color:var(--danger);background:#ffeded}
   .rd-disable-btn[data-disabled="true"]{color:var(--ok);border-color:var(--ok)}
   .rd-disable-btn[data-disabled="true"]:hover{border-color:var(--ok);background:#eef7f2}
+  .rd-diag-btn{align-self:flex-start;border:1px solid var(--line);background:#fff;color:var(--brand);border-radius:7px;font-size:11px;font-weight:600;padding:4px 10px;cursor:pointer}
+  .rd-diag-btn:hover{border-color:var(--brand);background:var(--brand-soft)}
+  /* 检测记录弹层 */
+  #recDiagModal{z-index:9000}
+  #recDiagModal .modal-box{width:min(860px,95vw);max-height:88vh;padding:18px 20px}
+  .diag-rec{display:flex;flex-direction:column;gap:6px}
+  .diag-row{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel-2)}
+  .diag-row .d-head{display:flex;align-items:center;gap:8px;font-size:12px;flex-wrap:wrap}
+  .diag-row .d-time{font-weight:700}
+  .diag-row .d-sum{color:var(--muted);font-size:11px}
+  .diag-row .d-trigger{font-size:10px;font-weight:700;padding:2px 7px;border-radius:8px;background:var(--brand-soft);color:var(--brand)}
+  .diag-row .d-trigger.remote{background:#fff0e0;color:#b26a00}
+  .diag-row .d-items{margin-top:8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:4px}
+  .diag-row .d-item{font-size:11px;display:flex;gap:5px;align-items:flex-start}
+  .diag-row .d-ic{font-weight:700;flex:0 0 12px;text-align:center}
+  .diag-row .d-ic.pass{color:var(--ok)}
+  .diag-row .d-ic.warn{color:#b26a00}
+  .diag-row .d-ic.fail{color:var(--danger)}
+  .diag-row .d-detail{color:var(--muted);word-break:break-all}
+  #recDiagEmpty{padding:26px 8px;text-align:center;color:var(--muted);font-size:13px}
 
   /* 设备详情全屏层 */
   #recDetail{position:fixed;inset:0;z-index:8000;background:rgba(20,24,38,.55);display:flex;padding:16px;backdrop-filter:blur(2px)}
@@ -455,6 +475,7 @@
                 <div id="recCmdMsg" style="font-size:11px;color:var(--muted);margin-top:6px"></div>
                 <button class="btn btn-outline btn-sm" id="recDisableDevice" style="width:100%;margin-top:8px;color:var(--danger);border-color:var(--danger)">禁用此设备</button>
                 <div id="recDisableMsg" style="font-size:11px;color:var(--muted);margin-top:5px"></div>
+                <button class="btn btn-outline btn-sm" id="recDetailDiag" style="width:100%;margin-top:8px">🔍 查看检测记录</button>
               </div>
               <div class="rd-sec">
                 <h4 class="rd-sec-title">远程设置</h4>
@@ -521,6 +542,21 @@
 </div>
 
 <!-- 记录预览弹层（当前页解压 zip 展示图片/视频） -->
+<!-- 设备检测记录弹层 -->
+<div class="modal-mask" id="recDiagModal">
+  <div class="modal-box">
+    <div class="modal-head"><b id="recDiagTitle">设备检测记录</b>
+      <button type="button" class="btn-icon" id="recDiagClose" aria-label="关闭">✕</button></div>
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px">
+      <button class="btn btn-sm" id="recDiagRun" style="background:#1a9c6a;color:#fff;border:none">● 远程发起检测</button>
+      <span id="recDiagMsg" style="font-size:11px;color:var(--muted)"></span>
+      <div class="spacer" style="flex:1"></div>
+      <button class="btn btn-outline btn-sm" id="recDiagRefresh">刷新</button>
+    </div>
+    <div class="diag-rec" id="recDiagList"><div id="recDiagEmpty">加载中…</div></div>
+  </div>
+</div>
+
 <div class="modal-mask" id="recPreviewModal">
   <div class="modal-box">
     <div class="modal-head"><b id="recPrevTitle">记录预览</b>
@@ -1146,7 +1182,10 @@ async function loadRecDevices(){
         '<small>'+esc(d.ip||'—')+' · '+esc(String(d.id).slice(0,16))+'… · 最近 '+recFmtTime(d.last_seen)+'</small>'+
         '<small style="color:#5a6172">'+esc(recSettingsSummary(d.settings))+'</small></div>'+
         badge+
+        '<div style="display:flex;gap:6px;flex-wrap:wrap">'+
         '<button class="rd-disable-btn" data-id="'+esc(d.id)+'" data-disabled="'+disabled+'">'+(disabled?'解除禁用':'禁用此设备')+'</button>'+
+        '<button class="rd-diag-btn" data-id="'+esc(d.id)+'">检测记录</button>'+
+        '</div>'+
         '</div>';
     }).join('');
     if(box._h===html)return;
@@ -1162,6 +1201,7 @@ async function loadRecDevices(){
       else toast('操作失败：'+((res&&res.error)||'未知'));
       btn.disabled=false;
     });
+    box.querySelectorAll('.rd-diag-btn').forEach(btn=>btn.onclick=(ev)=>{ev.stopPropagation();openRecDiag(btn.dataset.id);});
   }catch(e){box.innerHTML='<div class="empty">加载失败：'+esc(e.message)+'</div>';}
 }
 
@@ -1563,6 +1603,58 @@ $('recDisableDevice').onclick=async()=>{
   }catch(e){msg.textContent='操作失败：'+e.message;}
   btn.disabled=false;
 };
+/* ===== 设备检测记录 ===== */
+let REC_DIAG_ID=null;
+function openRecDiag(id){
+  REC_DIAG_ID=id;
+  const dev=(typeof REC_CUR!=='undefined'&&REC_CUR&&REC_CUR.id===id)?REC_CUR:{};
+  const nm=document.querySelector('.rec-device[data-id="'+id+'"] b');
+  $('recDiagTitle').textContent='设备检测记录'+(nm?' · '+nm.textContent:'');
+  $('recDiagMsg').textContent='';
+  $('recDiagModal').classList.add('on');
+  loadRecDiag(id);
+}
+async function loadRecDiag(id){
+  const box=$('recDiagList');
+  if(!sb){box.innerHTML='<div id="recDiagEmpty">未连接</div>';return;}
+  try{
+    const {data,error}=await sb.from('recorder_diagnostics').select('id,created_at,trigger,summary,passed,warned,failed,results')
+      .eq('device_id',id).order('created_at',{ascending:false}).limit(50);
+    if(error)throw error;
+    const rows=data||[];
+    if(!rows.length){box.innerHTML='<div id="recDiagEmpty">该设备还没有检测记录。点击上方「远程发起检测」即可让设备执行一次检测。</div>';return;}
+    box.innerHTML=rows.map(r=>{
+      const items=Array.isArray(r.results)?r.results:[];
+      const rowsHtml=items.map(it=>{
+        const ic=it.status==='pass'?'✓':it.status==='warn'?'!':'✕';
+        return '<div class="d-item"><span class="d-ic '+esc(it.status||'')+'">'+ic+'</span><span><b>'+esc(it.name||'')+'</b> <span class="d-detail">'+esc(it.detail||'')+'</span></span></div>';
+      }).join('');
+      return '<div class="diag-row"><div class="d-head">'+
+        '<span class="d-time">'+recFmtTime(r.created_at)+'</span>'+
+        '<span class="d-trigger '+(r.trigger==='remote'?'remote':'')+'">'+(r.trigger==='remote'?'远程检测':'本地检测')+'</span>'+
+        '<span class="d-sum">'+esc(r.summary||'')+'</span>'+
+        '</div>'+(rowsHtml?'<div class="d-items">'+rowsHtml+'</div>':'')+'</div>';
+    }).join('');
+  }catch(e){box.innerHTML='<div id="recDiagEmpty">加载失败：'+esc(e.message||e)+'</div>';}
+}
+$('recDiagClose').onclick=()=>$('recDiagModal').classList.remove('on');
+$('recDiagModal').addEventListener('click',e=>{if(e.target===$('recDiagModal'))$('recDiagModal').classList.remove('on');});
+$('recDiagRefresh').onclick=()=>{if(REC_DIAG_ID)loadRecDiag(REC_DIAG_ID);};
+$('recDiagRun').onclick=async()=>{
+  if(!REC_DIAG_ID)return;
+  const msg=$('recDiagMsg');const btn=$('recDiagRun');
+  btn.disabled=true;msg.textContent='正在下发检测指令…';
+  try{
+    const res=await adminWrite('recorder_diag_cmd',{deviceId:REC_DIAG_ID});
+    if(res&&res.ok){msg.textContent='✅ 指令已下发，设备将在 5 秒内检测并上报结果…';
+      toast('已下发远程检测指令');
+      setTimeout(()=>{if(REC_DIAG_ID)loadRecDiag(REC_DIAG_ID);},7000);
+      setTimeout(()=>{if(REC_DIAG_ID)loadRecDiag(REC_DIAG_ID);},15000);
+    }else msg.textContent='下发失败：'+((res&&res.error)||'未知');
+  }catch(e){msg.textContent='下发失败：'+e.message;}
+  btn.disabled=false;
+};
+$('recDetailDiag').onclick=()=>{if(REC_CUR)openRecDiag(REC_CUR.id);};
 $('recErrRefresh').onclick=loadRecErrors;
 $('recBack').onclick=()=>{$('recDetail').classList.add('hidden');REC_CUR=null;};
 $('recErrResolveAll').onclick=async()=>{
