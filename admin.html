@@ -181,6 +181,9 @@
   .rec-device .rd-badge.err{background:#ffeded;color:var(--danger)}
   .rec-device .rd-badge.off{background:#f2f3f6;color:#9198ab}
   .rec-back{border:1px solid var(--line);background:#fff;color:var(--brand);border-radius:8px;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer;margin-bottom:14px}
+  .rec-group{margin-bottom:18px}
+  .rec-group-head{font-size:13px;font-weight:700;color:var(--brand-d);padding:6px 2px 9px;border-bottom:2px solid var(--line);margin-bottom:10px;display:flex;align-items:center;gap:8px}
+  .rec-group-count{font-size:10px;font-weight:600;color:var(--muted);background:var(--panel-2);padding:2px 8px;border-radius:9px}
   .rec-file{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:10px;padding:11px 13px;margin-bottom:8px;background:var(--panel-2)}
   .rec-file .rf-main{flex:1;min-width:0}
   .rec-file .rf-main b{font-size:13px;display:block}
@@ -373,7 +376,12 @@
           <button class="rec-back" id="recBack">← 返回设备列表</button>
           <h2 id="recDevTitle">设备记录</h2>
           <div class="desc" id="recDevMeta"></div>
+          <div style="display:flex;gap:8px;margin:10px 0 4px">
+            <button class="btn btn-sm" id="recCmdRecord" style="background:#1a9c6a;color:#fff;border:none">● 立即记录一条</button>
+            <span id="recCmdMsg" style="font-size:11px;color:var(--muted);align-self:center"></span>
+          </div>
           <div class="sub-title">记录文件 <div class="spacer"></div>
+            <button class="btn btn-outline btn-sm" id="recGroupToggle" title="切换按日/按月分组">按日</button>
             <button class="btn btn-outline btn-sm" id="recFilesRefresh">刷新文件</button></div>
           <div id="recFileList"><div class="empty">加载中…</div></div>
         </div>
@@ -1107,6 +1115,19 @@ function renderRecSettings(){
   }
 }
 
+let REC_GROUP='day';   // 'day' 按日 / 'month' 按月
+function recGroupKey(iso){
+  const d=new Date(iso); if(isNaN(d))return '未知';
+  const y=d.getFullYear(), m=String(d.getMonth()+1).padStart(2,'0'), day=String(d.getDate()).padStart(2,'0');
+  return REC_GROUP==='month' ? (y+'-'+m) : (y+'-'+m+'-'+day);
+}
+function recGroupLabel(k){
+  if(k==='未知')return '未知时间';
+  if(REC_GROUP==='month'){const [y,m]=k.split('-');return y+' 年 '+Number(m)+' 月';}
+  const [y,m,d]=k.split('-');
+  const wd=['日','一','二','三','四','五','六'][new Date(y,Number(m)-1,Number(d)).getDay()];
+  return y+'-'+m+'-'+d+'　星期'+wd;
+}
 async function loadRecFiles(id){
   const box=$('recFileList');
   if(!sb)return;
@@ -1120,7 +1141,7 @@ async function loadRecFiles(id){
       if(box._h!==h+id){box._h=h+id;box.innerHTML=h;}
       return;
     }
-    const html=rows.map(r=>{
+    const fileHtml=r=>{
       const tags=[];
       tags.push(r.ok?'<span class="rec-pill">成功</span>':'<span class="rec-pill off">失败</span>');
       if(r.has_video)tags.push('<span class="rec-pill">含录像</span>');
@@ -1133,9 +1154,17 @@ async function loadRecFiles(id){
         '<button class="rec-mini" data-act="download">下载</button>'+
         '<button class="rec-mini danger" data-act="delete">删除</button>'+
         '</div></div>';
+    };
+    // 按日/按月分组
+    const groups=[]; const gmap={};
+    rows.forEach(r=>{const k=recGroupKey(r.recorded_at);if(!gmap[k]){gmap[k]=[];groups.push(k);}gmap[k].push(r);});
+    const html=groups.map(k=>{
+      const items=gmap[k];
+      return '<div class="rec-group"><div class="rec-group-head">'+esc(recGroupLabel(k))+' <span class="rec-group-count">'+items.length+' 条</span></div>'+
+        items.map(fileHtml).join('')+'</div>';
     }).join('');
-    if(box._h===html&&box._for===id)return;
-    box._h=html;box._for=id;
+    if(box._h===html&&box._for===id&&box._g===REC_GROUP)return;
+    box._h=html;box._for=id;box._g=REC_GROUP;
     box.innerHTML=html;
     box.querySelectorAll('.rec-file').forEach(row=>{
       const rid=row.dataset.id;
@@ -1308,6 +1337,23 @@ async function loadRecErrors(){
 /* 绑定记录管理事件 */
 $('recRefresh').onclick=loadRecDevices;
 $('recFilesRefresh').onclick=()=>REC_CUR&&loadRecFiles(REC_CUR.id);
+$('recGroupToggle').onclick=()=>{
+  REC_GROUP=REC_GROUP==='day'?'month':'day';
+  $('recGroupToggle').textContent=REC_GROUP==='day'?'按日':'按月';
+  if(REC_CUR)loadRecFiles(REC_CUR.id);
+};
+$('recCmdRecord').onclick=async()=>{
+  if(!REC_CUR)return;
+  const msg=$('recCmdMsg');
+  const btn=$('recCmdRecord');
+  btn.disabled=true;msg.textContent='指令已下发，等待设备执行…';
+  try{
+    const res=await adminWrite('recorder_cmd',{deviceId:REC_CUR.id});
+    if(res&&res.ok){msg.textContent='✅ 已下发，设备将在 5 秒内开始记录';toast('已下发立即记录指令');setTimeout(()=>{if(REC_CUR)loadRecFiles(REC_CUR.id);},8000);}
+    else{msg.textContent='下发失败：'+((res&&res.error)||'未知');}
+  }catch(e){msg.textContent='下发失败：'+e.message;}
+  btn.disabled=false;
+};
 $('recErrRefresh').onclick=loadRecErrors;
 $('recBack').onclick=()=>{$('recDetail').classList.add('hidden');REC_CUR=null;};
 $('recErrResolveAll').onclick=async()=>{
