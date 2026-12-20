@@ -181,6 +181,10 @@
   .rec-device .rd-badge{position:absolute;top:16px;right:16px;font-size:10px;font-weight:700;padding:3px 9px;border-radius:10px;background:var(--brand-soft);color:var(--brand)}
   .rec-device .rd-badge.err{background:#ffeded;color:var(--danger)}
   .rec-device .rd-badge.off{background:#f2f3f6;color:#9198ab}
+  .rd-disable-btn{align-self:flex-start;border:1px solid var(--line);background:#fff;color:var(--danger);border-radius:7px;font-size:11px;font-weight:600;padding:4px 10px;cursor:pointer}
+  .rd-disable-btn:hover{border-color:var(--danger);background:#ffeded}
+  .rd-disable-btn[data-disabled="true"]{color:var(--ok);border-color:var(--ok)}
+  .rd-disable-btn[data-disabled="true"]:hover{border-color:var(--ok);background:#eef7f2}
 
   /* 设备详情全屏层 */
   #recDetail{position:fixed;inset:0;z-index:8000;background:rgba(20,24,38,.55);display:flex;padding:16px;backdrop-filter:blur(2px)}
@@ -447,6 +451,8 @@
               <div class="rd-sec">
                 <button class="btn" id="recCmdRecord" style="background:#1a9c6a;color:#fff;border:none;width:100%">● 立即记录一条</button>
                 <div id="recCmdMsg" style="font-size:11px;color:var(--muted);margin-top:6px"></div>
+                <button class="btn btn-outline btn-sm" id="recDisableDevice" style="width:100%;margin-top:8px;color:var(--danger);border-color:var(--danger)">禁用此设备</button>
+                <div id="recDisableMsg" style="font-size:11px;color:var(--muted);margin-top:5px"></div>
               </div>
               <div class="rd-sec">
                 <h4 class="rd-sec-title">远程设置</h4>
@@ -1130,17 +1136,30 @@ async function loadRecDevices(){
     }
     const html=rows.map(d=>{
       const online=(Date.now()-new Date(d.last_seen).getTime()<5*60*1000);
-      const badge=d.status==='error'?'<span class="rd-badge err">异常</span>':(online?'<span class="rd-badge">在线</span>':'<span class="rd-badge off">离线</span>');
+      const disabled=!!(d.settings&&d.settings.deviceDisabled===true);
+      const badge=disabled?'<span class="rd-badge err">已禁用</span>':(d.status==='error'?'<span class="rd-badge err">异常</span>':(online?'<span class="rd-badge">在线</span>':'<span class="rd-badge off">离线</span>'));
       return '<div class="rec-device" data-id="'+esc(d.id)+'">'+
         '<div class="rd-ico">💻</div>'+
         '<div class="rd-main"><b>'+esc(d.name||d.hostname||'未命名设备')+'</b>'+
         '<small>'+esc(d.ip||'—')+' · '+esc(String(d.id).slice(0,16))+'… · 最近 '+recFmtTime(d.last_seen)+'</small>'+
         '<small style="color:#5a6172">'+esc(recSettingsSummary(d.settings))+'</small></div>'+
-        badge+'</div>';
+        badge+
+        '<button class="rd-disable-btn" data-id="'+esc(d.id)+'" data-disabled="'+disabled+'">'+(disabled?'解除禁用':'禁用此设备')+'</button>'+
+        '</div>';
     }).join('');
     if(box._h===html)return;
     box._h=html;box.innerHTML=html;
     box.querySelectorAll('.rec-device').forEach(el=>el.onclick=()=>openRecDevice(el.dataset.id));
+    box.querySelectorAll('.rd-disable-btn').forEach(btn=>btn.onclick=async(ev)=>{
+      ev.stopPropagation();
+      const id=btn.dataset.id, wasDisabled=btn.dataset.disabled==='true';
+      if(!wasDisabled&&!confirm('确定禁用此设备？设备将在 5 秒内关闭所有进程并移除托盘。\n恢复需解除禁用后手动重启设备程序。'))return;
+      btn.disabled=true;
+      const res=await adminWrite('recorder_settings_set',{deviceId:id,settings:{deviceDisabled:!wasDisabled}});
+      if(res&&res.ok){toast(wasDisabled?'已解除禁用':'已禁用该设备');box._h='';loadRecDevices();if(REC_CUR&&REC_CUR.id===id)REC_SETTINGS.deviceDisabled=!wasDisabled;}
+      else toast('操作失败：'+((res&&res.error)||'未知'));
+      btn.disabled=false;
+    });
   }catch(e){box.innerHTML='<div class="empty">加载失败：'+esc(e.message)+'</div>';}
 }
 
@@ -1166,6 +1185,11 @@ async function openRecDevice(id){
 }
 
 function renderRecSettings(){
+  const dis=REC_SETTINGS.deviceDisabled===true;
+  $('recDisableDevice').textContent=dis?'解除禁用':'禁用此设备';
+  $('recDisableDevice').style.background=dis?'#1a9c6a':'';
+  $('recDisableDevice').style.color=dis?'#fff':'';
+  $('recDisableMsg').textContent=dis?'⚠ 该设备已禁用（程序已退出）':'';
   $('recInterval').value=REC_SETTINGS.intervalMin??10;
   $('recVideoSec').value=REC_SETTINGS.videoSeconds??10;
   const masterOn=REC_SETTINGS.recordEnabled!==false;
@@ -1515,6 +1539,26 @@ $('recCmdRecord').onclick=async()=>{
     if(res&&res.ok){msg.textContent='✅ 已下发，设备将在 5 秒内开始记录';toast('已下发立即记录指令');setTimeout(()=>{if(REC_CUR)loadRecFiles(REC_CUR.id);},8000);}
     else{msg.textContent='下发失败：'+((res&&res.error)||'未知');}
   }catch(e){msg.textContent='下发失败：'+e.message;}
+  btn.disabled=false;
+};
+$('recDisableDevice').onclick=async()=>{
+  if(!REC_CUR)return;
+  const disabled=REC_SETTINGS.deviceDisabled===true;
+  if(!disabled){
+    if(!confirm('确定禁用此设备？\n设备会在 5 秒内关闭所有进程并移除托盘图标，程序将不再运行。\n需要恢复时，请在此点「解除禁用」后手动重启设备程序。'))return;
+  }
+  const msg=$('recDisableMsg');
+  const btn=$('recDisableDevice');
+  btn.disabled=true;msg.textContent='处理中…';
+  try{
+    const res=await adminWrite('recorder_settings_set',{deviceId:REC_CUR.id,settings:{deviceDisabled:!disabled}});
+    if(res&&res.ok){
+      REC_SETTINGS.deviceDisabled=!disabled;
+      renderRecSettings();
+      msg.textContent=disabled?'✅ 已解除禁用，重启设备程序即可恢复':'✅ 已禁用，设备将在 5 秒内退出';
+      toast(disabled?'已解除禁用':'已禁用该设备');
+    }else msg.textContent='操作失败：'+((res&&res.error)||'未知');
+  }catch(e){msg.textContent='操作失败：'+e.message;}
   btn.disabled=false;
 };
 $('recErrRefresh').onclick=loadRecErrors;
