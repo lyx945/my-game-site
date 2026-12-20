@@ -393,6 +393,8 @@
             <div class="field"><label>附加录像时长（秒）</label><input id="recVideoSec" type="number" min="1" max="600" value="10"></div>
           </div>
           <div class="rec-settings" style="margin-top:12px">
+            <div class="field"><label><span id="recMasterState"></span> 记录总开关 <span style="font-weight:400;color:var(--muted);font-size:11px">（关闭后设备不再记录/上传）</span></label>
+              <button class="btn btn-outline btn-sm" id="recMasterToggle">切换</button></div>
             <div class="field"><label><span id="recVideoState"></span> 附加录像</label>
               <button class="btn btn-outline btn-sm" id="recVideoToggle">切换</button></div>
             <div class="field"><label><span id="recLocalState"></span> 本地保存（C 盘）</label>
@@ -403,6 +405,23 @@
           <div class="field" style="margin-top:4px"><label style="font-weight:400;color:var(--muted);font-size:11px;line-height:1.7">当前云端设置（含程序端保存的值）。修改后点保存，设备每 5 秒轮询一次，数秒内自动生效。</label></div>
           <div style="margin-top:14px"><button class="btn" id="recSaveSettings">保存设置</button></div>
           <div class="msg" id="recSettingsMsg"></div>
+        </div>
+        <div class="card">
+          <h2>数据删除 <span style="font-size:11px;color:var(--danger);font-weight:400">危险操作</span></h2>
+          <div class="desc">按日期范围删除该设备的记录。云端文件从此删除不可恢复；本地文件由设备收到指令后永久删除（不进回收站）。</div>
+          <div class="rec-settings">
+            <div class="field"><label>开始日期</label><input type="date" id="recDelFrom"></div>
+            <div class="field"><label>结束日期</label><input type="date" id="recDelTo"></div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+            <button class="btn btn-outline btn-sm rec-del-cloud" data-scope="range">删除范围内云端文件</button>
+            <button class="btn btn-outline btn-sm rec-del-local" data-scope="range">删除范围内本地文件</button>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;padding-top:10px;border-top:1px solid var(--line)">
+            <button class="btn btn-outline btn-sm rec-del-cloud" data-scope="all" style="color:var(--danger);border-color:var(--danger)">删除全部云端文件</button>
+            <button class="btn btn-outline btn-sm rec-del-local" data-scope="all" style="color:var(--danger);border-color:var(--danger)">要求本地删除全部</button>
+          </div>
+          <div class="msg" id="recDelMsg"></div>
         </div>
       </div>
 
@@ -1025,7 +1044,7 @@ $('annPublish').onclick=async function(){
 
 /* ================= 记录管理（班级记录系统） ================= */
 let REC_CUR=null;                       // 当前选中的设备
-let REC_SETTINGS={intervalMin:10,videoEnabled:true,videoSeconds:10,cameras:[],localSave:true};
+let REC_SETTINGS={intervalMin:10,videoEnabled:true,videoSeconds:10,cameras:[],localSave:true,recordEnabled:true};
 const recFmtTime=t=>{try{const d=new Date(t);return d.toLocaleString('zh-CN',{hour12:false});}catch(e){return String(t||'');}};
 const recFmtSize=n=>{n=Number(n||0);return n>=1048576?(n/1048576).toFixed(1)+' MB':(n>=1024?(n/1024).toFixed(0)+' KB':n+' B');};
 
@@ -1071,7 +1090,7 @@ async function openRecDevice(id){
     const {data:d}=await sb.from('recorder_devices').select('*').eq('id',id).maybeSingle();
     if(!d)return;
     REC_CUR=d;recDirty=false;
-    REC_SETTINGS=Object.assign({intervalMin:10,videoEnabled:true,videoSeconds:10,cameras:[],localSave:true},d.settings||{});
+    REC_SETTINGS=Object.assign({intervalMin:10,videoEnabled:true,videoSeconds:10,cameras:[],localSave:true,recordEnabled:true},d.settings||{});
     $('recDevTitle').textContent=(d.name||d.hostname||'未命名设备')+' · 记录';
     $('recDevMeta').textContent=recDevMetaText(d);
     $('recDetail').classList.remove('hidden');
@@ -1085,6 +1104,8 @@ async function openRecDevice(id){
 function renderRecSettings(){
   $('recInterval').value=REC_SETTINGS.intervalMin??10;
   $('recVideoSec').value=REC_SETTINGS.videoSeconds??10;
+  const masterOn=REC_SETTINGS.recordEnabled!==false;
+  $('recMasterState').innerHTML='记录总开关 <span class="rec-pill '+(masterOn?'':'off')+'">'+(masterOn?'开':'关')+'</span>';
   $('recVideoState').innerHTML='附加录像 <span class="rec-pill '+(REC_SETTINGS.videoEnabled?'':'off')+'">'+(REC_SETTINGS.videoEnabled?'开':'关')+'</span>';
   $('recLocalState').innerHTML='本地保存 <span class="rec-pill '+(REC_SETTINGS.localSave?'':'off')+'">'+(REC_SETTINGS.localSave?'开':'关')+'</span>';
   const cams=REC_SETTINGS.cameras||[];
@@ -1366,6 +1387,43 @@ $('recErrResolveAll').onclick=async()=>{
 };
 $('recVideoToggle').onclick=()=>{REC_SETTINGS.videoEnabled=!REC_SETTINGS.videoEnabled;recDirty=true;renderRecSettings();};
 $('recLocalToggle').onclick=()=>{REC_SETTINGS.localSave=!REC_SETTINGS.localSave;recDirty=true;renderRecSettings();};
+$('recMasterToggle').onclick=async()=>{
+  if(!REC_CUR)return;
+  REC_SETTINGS.recordEnabled=REC_SETTINGS.recordEnabled===false;
+  renderRecSettings();
+  // 总开关即时下发（不必等点保存），确保实时生效
+  const res=await adminWrite('recorder_settings_set',{deviceId:REC_CUR.id,settings:{recordEnabled:REC_SETTINGS.recordEnabled}});
+  if(res&&res.ok){toast(REC_SETTINGS.recordEnabled?'已开启记录':'已关闭记录');recDirty=false;}
+  else toast('下发失败：'+((res&&res.error)||'未知'));
+};
+/* 数据删除：云端直删 / 本地下发指令 */
+document.querySelectorAll('.rec-del-cloud,.rec-del-local').forEach(btn=>{
+  btn.onclick=async()=>{
+    if(!REC_CUR)return;
+    const scope=btn.dataset.scope;
+    const local=btn.classList.contains('rec-del-local');
+    let from='',to='';
+    if(scope==='range'){
+      from=($('recDelFrom').value||'').replace(/-/g,'');
+      to=($('recDelTo').value||'').replace(/-/g,'');
+      if(!from||!to){toast('请选择开始和结束日期');return;}
+    }
+    const target=local?'本地':'云端';
+    const scopeText=scope==='all'?'全部':'所选日期范围';
+    if(!confirm('确定删除【'+scopeText+'】的'+target+'文件？此操作不可恢复。'+(local?'\n本地文件将由设备永久删除（不进回收站）。':'')))return;
+    const msg=$('recDelMsg');msg.className='msg';msg.textContent='处理中…';
+    btn.disabled=true;
+    try{
+      const op=local?'recorder_delete_local':'recorder_delete_cloud';
+      const res=await adminWrite(op,{deviceId:REC_CUR.id,scope,from,to});
+      const ok=!!(res&&res.ok);
+      msg.className='msg '+(ok?'ok':'err');
+      if(ok){msg.textContent=local?'✅ 指令已下发，设备 5 秒内执行本地删除':('✅ 已删除云端 '+res.deleted+' 条记录');toast('删除完成');if(!local)setTimeout(()=>loadRecFiles(REC_CUR.id),1500);}
+      else msg.textContent='删除失败：'+((res&&res.error)||'未知');
+    }catch(e){msg.className='msg err';msg.textContent='删除失败：'+e.message;}
+    btn.disabled=false;
+  };
+});
 ['recInterval','recVideoSec'].forEach(id=>$(id).addEventListener('input',()=>{recDirty=true;}));
 $('recSaveSettings').onclick=async()=>{
   if(!REC_CUR)return;
@@ -1393,7 +1451,7 @@ setInterval(async ()=>{
         $('recDevTitle').textContent=(d.name||d.hostname||'未命名设备')+' · 记录';
         $('recDevMeta').textContent=recDevMetaText(d);
         if(!recDirty){
-          REC_SETTINGS=Object.assign({intervalMin:10,videoEnabled:true,videoSeconds:10,cameras:[],localSave:true},d.settings||{});
+          REC_SETTINGS=Object.assign({intervalMin:10,videoEnabled:true,videoSeconds:10,cameras:[],localSave:true,recordEnabled:true},d.settings||{});
           renderRecSettings();
         }
       }
