@@ -209,6 +209,15 @@
   .rec-settings .field{margin-bottom:0}
   .rec-pill{display:inline-block;font-size:10px;font-weight:700;padding:2px 8px;border-radius:9px;background:#eef7f2;color:#1a9c6a}
   .rec-pill.off{background:#f2f3f6;color:#9198ab}
+  .rec-cam-row{display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;margin-top:5px;font-size:12px;transition:opacity .2s}
+  .rec-cam-row .cam-name{flex:1;color:var(--text)}
+  .rec-cam-row .cam-dim{color:var(--muted);font-size:11px}
+  .rec-cam-sw{position:relative;width:34px;height:19px;flex:0 0 auto;cursor:pointer}
+  .rec-cam-sw input{opacity:0;width:0;height:0}
+  .rec-cam-sw .sl{position:absolute;inset:0;background:#cbd0dc;border-radius:19px;transition:.2s}
+  .rec-cam-sw .sl:before{content:"";position:absolute;width:15px;height:15px;left:2px;top:2px;background:#fff;border-radius:50%;transition:.2s}
+  .rec-cam-sw input:checked+.sl{background:#1a9c6a}
+  .rec-cam-sw input:checked+.sl:before{transform:translateX(15px)}
 </style>
 </head>
 <body>
@@ -382,6 +391,7 @@
               <button class="btn btn-outline btn-sm" id="recLocalToggle">切换</button></div>
           </div>
           <div class="field" style="margin-top:12px"><label id="recCamState"></label></div>
+          <div id="recCamList" style="margin-top:6px"></div>
           <div class="field" style="margin-top:4px"><label style="font-weight:400;color:var(--muted);font-size:11px;line-height:1.7">当前云端设置（含程序端保存的值）。修改后点保存，设备每 5 秒轮询一次，数秒内自动生效。</label></div>
           <div style="margin-top:14px"><button class="btn" id="recSaveSettings">保存设置</button></div>
           <div class="msg" id="recSettingsMsg"></div>
@@ -1070,8 +1080,31 @@ function renderRecSettings(){
   $('recVideoState').innerHTML='附加录像 <span class="rec-pill '+(REC_SETTINGS.videoEnabled?'':'off')+'">'+(REC_SETTINGS.videoEnabled?'开':'关')+'</span>';
   $('recLocalState').innerHTML='本地保存 <span class="rec-pill '+(REC_SETTINGS.localSave?'':'off')+'">'+(REC_SETTINGS.localSave?'开':'关')+'</span>';
   const cams=REC_SETTINGS.cameras||[];
-  $('recCamState').innerHTML='摄像头 <span class="rec-pill '+(cams.length?'':'off')+'">'+(cams.length?cams.length+' 个已锁定':'自动枚举全部')+'</span>'+
-    (cams.length?'<div style="font-weight:400;font-size:11px;color:var(--muted);margin-top:4px">'+cams.map(c=>esc(c.name||'')+' '+c.width+'×'+c.height).join('、')+'</div>':'');
+  const onCount=cams.filter(c=>c.enabled!==false).length;
+  $('recCamState').innerHTML='摄像头 <span class="rec-pill '+(cams.length?'':'off')+'">'+(cams.length?(onCount+' / '+cams.length+' 路开启'):'自动枚举全部')+'</span>';
+  // 每个摄像头一个开关：关闭后设备端不再抓拍/录像该路
+  const camBox=$('recCamList');
+  if(cams.length){
+    camBox.innerHTML=cams.map((c,i)=>{
+      const on=c.enabled!==false;
+      return '<div class="rec-cam-row" style="'+(on?'':'opacity:.5')+'"><span>📷</span><span class="cam-name">'+esc(c.name||'摄像头')+'</span><span class="cam-dim">'+(c.width||0)+'×'+(c.height||0)+'</span><label class="rec-cam-sw" title="'+(on?'点击关闭':'点击开启')+'"><input type="checkbox" data-rec-cam="'+i+'" '+(on?'checked':'')+'><span class="sl"></span></label></div>';
+    }).join('');
+    camBox.querySelectorAll('input[data-rec-cam]').forEach(inp=>{
+      inp.onchange=()=>{
+        const idx=Number(inp.getAttribute('data-rec-cam'));
+        if(REC_SETTINGS.cameras&&REC_SETTINGS.cameras[idx]){
+          REC_SETTINGS.cameras[idx].enabled=inp.checked;
+          recDirty=true;
+          const row=inp.closest('.rec-cam-row');
+          if(row)row.style.opacity=inp.checked?'1':'.5';
+          const onN=(REC_SETTINGS.cameras||[]).filter(c=>c.enabled!==false).length;
+          $('recCamState').innerHTML='摄像头 <span class="rec-pill '+(onN?'':'off')+'">'+onN+' / '+REC_SETTINGS.cameras.length+' 路开启</span>';
+        }
+      };
+    });
+  }else{
+    camBox.innerHTML='<div style="font-size:11px;color:var(--muted)">设备尚未上报摄像头列表；设备下次记录时会自动上报，届时即可在此逐路开关。</div>';
+  }
 }
 
 async function loadRecFiles(id){
