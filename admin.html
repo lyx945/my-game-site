@@ -171,15 +171,60 @@
   .rt-wrap .ql-snow button:hover .ql-fill,.rt-wrap .ql-snow button.ql-active .ql-fill{fill:var(--brand)}
 
   /* ===== 记录管理 ===== */
-  .rec-device{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:11px;padding:12px 14px;margin-bottom:9px;background:var(--panel-2);cursor:pointer;transition:.15s}
-  .rec-device:hover{border-color:var(--brand-2);background:var(--brand-soft)}
-  .rec-device .rd-ico{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#2b3142,#1f2434);display:grid;place-items:center;color:#c9a961;font-size:18px;flex:0 0 auto}
-  .rec-device .rd-main{flex:1;min-width:0}
-  .rec-device .rd-main b{display:block;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .rec-device .rd-main small{color:var(--muted);font-size:11px}
-  .rec-device .rd-badge{font-size:11px;font-weight:700;padding:3px 9px;border-radius:10px;background:var(--brand-soft);color:var(--brand)}
+  #recDeviceList{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+  .rec-device{position:relative;display:flex;flex-direction:column;gap:9px;border:1px solid var(--line);border-radius:13px;padding:16px;background:var(--panel-2);cursor:pointer;transition:.15s;min-height:118px}
+  .rec-device:hover{border-color:var(--brand-2);background:var(--brand-soft);transform:translateY(-2px);box-shadow:0 8px 20px rgba(91,91,214,.10)}
+  .rec-device .rd-ico{width:42px;height:42px;border-radius:11px;background:linear-gradient(135deg,#2b3142,#1f2434);display:grid;place-items:center;color:#c9a961;font-size:20px;flex:0 0 auto}
+  .rec-device .rd-main{width:100%;min-width:0}
+  .rec-device .rd-main b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:56px}
+  .rec-device .rd-main small{color:var(--muted);font-size:11px;display:block;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rec-device .rd-badge{position:absolute;top:16px;right:16px;font-size:10px;font-weight:700;padding:3px 9px;border-radius:10px;background:var(--brand-soft);color:var(--brand)}
   .rec-device .rd-badge.err{background:#ffeded;color:var(--danger)}
   .rec-device .rd-badge.off{background:#f2f3f6;color:#9198ab}
+
+  /* 设备详情全屏层 */
+  #recDetail{position:fixed;inset:0;z-index:8000;background:rgba(20,24,38,.55);display:flex;padding:16px;backdrop-filter:blur(2px)}
+  #recDetail.hidden{display:none}
+  .rd-modal{width:100%;max-width:1680px;margin:auto;height:100%;background:var(--bg);border-radius:16px;box-shadow:0 24px 70px rgba(0,0,0,.35);display:flex;flex-direction:column;overflow:hidden}
+  .rd-topbar{height:54px;flex:0 0 54px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 18px}
+  .rd-top-ico{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,#2b3142,#1f2434);display:grid;place-items:center;color:#c9a961;font-size:16px}
+  .rd-top-main{flex:1;min-width:0;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .rd-top-main b{font-size:15px}
+  .rd-top-main span{font-size:11px;color:var(--muted)}
+  .rd-close{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:9px;width:34px;height:34px;font-size:15px;cursor:pointer;flex:0 0 auto}
+  .rd-close:hover{color:var(--danger);border-color:var(--danger);background:#ffeded}
+  .rd-body{flex:1;display:flex;min-height:0}
+  .rd-left{flex:1;min-width:0;display:flex;flex-direction:column;padding:14px 18px 18px;overflow:hidden}
+  .rd-head{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+  .rd-head .spacer{margin-left:auto}
+  .rd-view-tabs{display:inline-flex;background:#eef0f6;border-radius:9px;padding:3px;gap:2px}
+  .rd-view-tab{border:none;background:transparent;color:var(--muted);font-size:12px;font-weight:600;padding:6px 14px;border-radius:7px;cursor:pointer}
+  .rd-view-tab.on{background:#fff;color:var(--brand);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+  #recFileList{flex:1;overflow:auto;padding-right:4px}
+  .rd-right{width:330px;flex:0 0 330px;background:#fff;border-left:1px solid var(--line);overflow:auto;padding:16px}
+  .rd-sec{padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+  .rd-sec:last-child{border-bottom:none;margin-bottom:0}
+  .rd-sec-title{font-size:13px;margin:0 0 6px;color:var(--text)}
+  .rd-toggle{display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)}
+  .rd-toggle:last-child{border-bottom:none}
+
+  /* 日历视图 */
+  .cal{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px 16px}
+  .cal-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+  .cal-head b{font-size:15px}
+  .cal-nav{border:1px solid var(--line);background:#fff;color:var(--brand);width:28px;height:28px;border-radius:7px;cursor:pointer;font-size:15px;line-height:1}
+  .cal-nav:hover{background:var(--brand-soft)}
+  .cal-tip{margin-left:auto;font-size:11px;color:var(--muted)}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+  .cal-dow{text-align:center;font-size:11px;color:var(--muted);font-weight:700;padding:4px 0}
+  .cal-cell{position:relative;aspect-ratio:1.35;border:1px solid var(--line);border-radius:8px;background:var(--panel-2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px}
+  .cal-cell.empty{background:transparent;border-color:transparent}
+  .cal-cell.has{cursor:pointer;background:var(--brand-soft);border-color:var(--brand-2);color:var(--brand);font-weight:700}
+  .cal-cell.has:hover{background:#dedcff}
+  .cal-cell.sel{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .cal-num{line-height:1}
+  .cal-cnt{font-size:9px;font-weight:700;opacity:.8}
+  .cal-day-title{font-size:13px;font-weight:700;color:var(--brand);margin:18px 0 10px;padding-bottom:7px;border-bottom:2px solid var(--line)}
   .rec-back{border:1px solid var(--line);background:#fff;color:var(--brand);border-radius:8px;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer;margin-bottom:14px}
   .rec-group{margin-bottom:18px}
   .rec-group-head{font-size:13px;font-weight:700;color:var(--brand-d);padding:6px 2px 9px;border-bottom:2px solid var(--line);margin-bottom:10px;display:flex;align-items:center;gap:8px}
@@ -370,58 +415,74 @@
         <div id="recDeviceList"><div class="empty">加载中…</div></div>
       </div>
 
-      <!-- 设备详情（选中设备后显示） -->
+      <!-- 设备详情：近乎全屏的详情层（顶部信息条 / 左侧文件+日历 / 右侧设置） -->
       <div id="recDetail" class="hidden">
-        <div class="card">
-          <button class="rec-back" id="recBack">← 返回设备列表</button>
-          <h2 id="recDevTitle">设备记录</h2>
-          <div class="desc" id="recDevMeta"></div>
-          <div style="display:flex;gap:8px;margin:10px 0 4px">
-            <button class="btn btn-sm" id="recCmdRecord" style="background:#1a9c6a;color:#fff;border:none">● 立即记录一条</button>
-            <span id="recCmdMsg" style="font-size:11px;color:var(--muted);align-self:center"></span>
+        <div class="rd-modal">
+          <!-- 顶部窄信息条 -->
+          <div class="rd-topbar">
+            <div class="rd-top-ico">💻</div>
+            <div class="rd-top-main">
+              <b id="recDevTitle">设备记录</b>
+              <span id="recDevMeta"></span>
+            </div>
+            <button class="rd-close" id="recBack" title="关闭详情">✕</button>
           </div>
-          <div class="sub-title">记录文件 <div class="spacer"></div>
-            <button class="btn btn-outline btn-sm" id="recGroupToggle" title="切换按日/按月分组">按日</button>
-            <button class="btn btn-outline btn-sm" id="recFilesRefresh">刷新文件</button></div>
-          <div id="recFileList"><div class="empty">加载中…</div></div>
-        </div>
-        <div class="card">
-          <h2>远程设置</h2>
-          <div class="desc">保存后，对应设备会在数秒内自动拉取并生效。</div>
-          <div class="rec-settings">
-            <div class="field"><label>记录间隔（分钟，1~120）</label><input id="recInterval" type="number" min="1" max="120" value="10"></div>
-            <div class="field"><label>附加录像时长（秒）</label><input id="recVideoSec" type="number" min="1" max="600" value="10"></div>
+          <!-- 主体 -->
+          <div class="rd-body">
+            <!-- 左：文件展览区 -->
+            <div class="rd-left">
+              <div class="rd-head">
+                <div class="rd-view-tabs">
+                  <button class="rd-view-tab on" data-view="calendar">📅 日历</button>
+                  <button class="rd-view-tab" data-view="list">📋 列表</button>
+                </div>
+                <div class="spacer"></div>
+                <button class="btn btn-outline btn-sm" id="recGroupToggle" title="列表模式下切换按日/按月">按日</button>
+                <button class="btn btn-outline btn-sm" id="recFilesRefresh">刷新</button>
+              </div>
+              <div id="recFileList"><div class="empty">加载中…</div></div>
+            </div>
+            <!-- 右：竖排设置 -->
+            <div class="rd-right">
+              <div class="rd-sec">
+                <button class="btn" id="recCmdRecord" style="background:#1a9c6a;color:#fff;border:none;width:100%">● 立即记录一条</button>
+                <div id="recCmdMsg" style="font-size:11px;color:var(--muted);margin-top:6px"></div>
+              </div>
+              <div class="rd-sec">
+                <h4 class="rd-sec-title">远程设置</h4>
+                <div class="desc" style="font-size:11px">保存后设备在数秒内拉取生效</div>
+                <div class="rec-settings" style="grid-template-columns:1fr 1fr;margin-top:10px">
+                  <div class="field"><label>间隔（分钟）</label><input id="recInterval" type="number" min="1" max="120" value="10"></div>
+                  <div class="field"><label>录像时长（秒）</label><input id="recVideoSec" type="number" min="1" max="600" value="10"></div>
+                </div>
+                <div style="margin-top:12px">
+                  <div class="field rd-toggle"><label><span id="recMasterState"></span></label><button class="btn btn-outline btn-sm" id="recMasterToggle">切换</button></div>
+                  <div class="field rd-toggle"><label><span id="recVideoState"></span></label><button class="btn btn-outline btn-sm" id="recVideoToggle">切换</button></div>
+                  <div class="field rd-toggle"><label><span id="recLocalState"></span></label><button class="btn btn-outline btn-sm" id="recLocalToggle">切换</button></div>
+                </div>
+                <div style="margin-top:12px"><label id="recCamState" style="font-size:12px"></label><div id="recCamList"></div></div>
+                <button class="btn" id="recSaveSettings" style="margin-top:12px;width:100%">保存设置</button>
+                <div class="msg" id="recSettingsMsg"></div>
+              </div>
+              <div class="rd-sec">
+                <h4 class="rd-sec-title" style="color:var(--danger)">数据删除</h4>
+                <div class="desc" style="font-size:11px">云端直删；本地由设备收到指令后永久删除（不进回收站）</div>
+                <div class="rec-settings" style="grid-template-columns:1fr 1fr;margin-top:10px">
+                  <div class="field"><label>开始日期</label><input type="date" id="recDelFrom"></div>
+                  <div class="field"><label>结束日期</label><input type="date" id="recDelTo"></div>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
+                  <button class="btn btn-outline btn-sm rec-del-cloud" data-scope="range">删范围云端</button>
+                  <button class="btn btn-outline btn-sm rec-del-local" data-scope="range">删范围本地</button>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+                  <button class="btn btn-outline btn-sm rec-del-cloud" data-scope="all" style="color:var(--danger);border-color:var(--danger)">删全部云端</button>
+                  <button class="btn btn-outline btn-sm rec-del-local" data-scope="all" style="color:var(--danger);border-color:var(--danger)">本地删全部</button>
+                </div>
+                <div class="msg" id="recDelMsg"></div>
+              </div>
+            </div>
           </div>
-          <div class="rec-settings" style="margin-top:12px">
-            <div class="field"><label><span id="recMasterState"></span> 记录总开关 <span style="font-weight:400;color:var(--muted);font-size:11px">（关闭后设备不再记录/上传）</span></label>
-              <button class="btn btn-outline btn-sm" id="recMasterToggle">切换</button></div>
-            <div class="field"><label><span id="recVideoState"></span> 附加录像</label>
-              <button class="btn btn-outline btn-sm" id="recVideoToggle">切换</button></div>
-            <div class="field"><label><span id="recLocalState"></span> 本地保存（C 盘）</label>
-              <button class="btn btn-outline btn-sm" id="recLocalToggle">切换</button></div>
-          </div>
-          <div class="field" style="margin-top:12px"><label id="recCamState"></label></div>
-          <div id="recCamList" style="margin-top:6px"></div>
-          <div class="field" style="margin-top:4px"><label style="font-weight:400;color:var(--muted);font-size:11px;line-height:1.7">当前云端设置（含程序端保存的值）。修改后点保存，设备每 5 秒轮询一次，数秒内自动生效。</label></div>
-          <div style="margin-top:14px"><button class="btn" id="recSaveSettings">保存设置</button></div>
-          <div class="msg" id="recSettingsMsg"></div>
-        </div>
-        <div class="card">
-          <h2>数据删除 <span style="font-size:11px;color:var(--danger);font-weight:400">危险操作</span></h2>
-          <div class="desc">按日期范围删除该设备的记录。云端文件从此删除不可恢复；本地文件由设备收到指令后永久删除（不进回收站）。</div>
-          <div class="rec-settings">
-            <div class="field"><label>开始日期</label><input type="date" id="recDelFrom"></div>
-            <div class="field"><label>结束日期</label><input type="date" id="recDelTo"></div>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
-            <button class="btn btn-outline btn-sm rec-del-cloud" data-scope="range">删除范围内云端文件</button>
-            <button class="btn btn-outline btn-sm rec-del-local" data-scope="range">删除范围内本地文件</button>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;padding-top:10px;border-top:1px solid var(--line)">
-            <button class="btn btn-outline btn-sm rec-del-cloud" data-scope="all" style="color:var(--danger);border-color:var(--danger)">删除全部云端文件</button>
-            <button class="btn btn-outline btn-sm rec-del-local" data-scope="all" style="color:var(--danger);border-color:var(--danger)">要求本地删除全部</button>
-          </div>
-          <div class="msg" id="recDelMsg"></div>
         </div>
       </div>
 
@@ -1091,13 +1152,16 @@ async function openRecDevice(id){
     if(!d)return;
     REC_CUR=d;recDirty=false;
     REC_SETTINGS=Object.assign({intervalMin:10,videoEnabled:true,videoSeconds:10,cameras:[],localSave:true,recordEnabled:true},d.settings||{});
-    $('recDevTitle').textContent=(d.name||d.hostname||'未命名设备')+' · 记录';
+    $('recDevTitle').textContent=(d.name||d.hostname||'未命名设备');
     $('recDevMeta').textContent=recDevMetaText(d);
     $('recDetail').classList.remove('hidden');
     $('recSettingsMsg').textContent='';
+    // 重置文件区状态
+    REC_FILES=[];REC_CAL_YM='';REC_CAL_DAY='';
+    $('recFileList')._sig='';
+    setRecView('calendar');
     renderRecSettings();
     await loadRecFiles(id);
-    $('recDetail').scrollIntoView({behavior:'smooth',block:'start'});
   }catch(e){toast('打开设备失败：'+e.message);}
 }
 
@@ -1136,7 +1200,11 @@ function renderRecSettings(){
   }
 }
 
-let REC_GROUP='day';   // 'day' 按日 / 'month' 按月
+let REC_GROUP='day';   // 列表模式下：按日 / 按月
+let REC_VIEW='calendar'; // calendar / list
+let REC_CAL_YM='';       // 当前日历月份 YYYY-MM
+let REC_CAL_DAY='';      // 选中的日期 YYYY-MM-DD
+let REC_FILES=[];        // 当前设备记录（缓存，供日历/列表切换复用）
 function recGroupKey(iso){
   const d=new Date(iso); if(isNaN(d))return '未知';
   const y=d.getFullYear(), m=String(d.getMonth()+1).padStart(2,'0'), day=String(d.getDate()).padStart(2,'0');
@@ -1149,51 +1217,116 @@ function recGroupLabel(k){
   const wd=['日','一','二','三','四','五','六'][new Date(y,Number(m)-1,Number(d)).getDay()];
   return y+'-'+m+'-'+d+'　星期'+wd;
 }
+function recFileHtml(r){
+  const tags=[];
+  tags.push(r.ok?'<span class="rec-pill">成功</span>':'<span class="rec-pill off">失败</span>');
+  if(r.has_video)tags.push('<span class="rec-pill">含录像</span>');
+  if(r.camera_count)tags.push('<span class="rec-pill">'+r.camera_count+' 路摄像头</span>');
+  return '<div class="rec-file" data-id="'+r.id+'">'+
+    '<div class="rf-main"><b>'+recFmtTime(r.recorded_at)+'　'+tags.join(' ')+'</b>'+
+    '<small>'+recFmtSize(r.size_bytes)+' · '+esc(r.file_path)+(r.note?' · '+esc(r.note):'')+'</small></div>'+
+    '<div class="rf-acts">'+
+    '<button class="rec-mini" data-act="preview">预览</button>'+
+    '<button class="rec-mini" data-act="download">下载</button>'+
+    '<button class="rec-mini danger" data-act="delete">删除</button>'+
+    '</div></div>';
+}
+function recBindFiles(box,rows){
+  box.querySelectorAll('.rec-file').forEach(row=>{
+    const rid=row.dataset.id;
+    const rec=rows.find(x=>x.id==rid);
+    row.querySelectorAll('button[data-act]').forEach(btn=>{
+      btn.onclick=()=>recFileAction(btn.dataset.act,rec);
+    });
+  });
+}
+function recLocalDate(iso){
+  const d=new Date(iso); if(isNaN(d))return '';
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function renderCalView(rows){
+  const box=$('recFileList');
+  // 统计每天条数
+  const dayCount={};
+  let minYm='',maxYm='';
+  rows.forEach(r=>{
+    const k=recLocalDate(r.recorded_at); if(!k)return;
+    dayCount[k]=(dayCount[k]||0)+1;
+    const ym=k.slice(0,7); if(!minYm||ym<minYm)minYm=ym; if(!maxYm||ym>maxYm)maxYm=ym;
+  });
+  // 默认定位到最新有记录的月份
+  if(!REC_CAL_YM)REC_CAL_YM=maxYm||new Date().toISOString().slice(0,7);
+  const [y,m]=REC_CAL_YM.split('-').map(Number);
+  const firstDow=new Date(y,m-1,1).getDay();
+  const days=new Date(y,m,0).getDate();
+  let html='<div class="cal"><div class="cal-head">'+
+    '<button class="cal-nav" data-m="-1">‹</button><b>'+y+' 年 '+m+' 月</b>'+
+    '<button class="cal-nav" data-m="1">›</button>'+
+    '<span class="cal-tip">共 '+rows.length+' 条 · 有记录的日期可点击</span></div><div class="cal-grid">';
+  ['日','一','二','三','四','五','六'].forEach(w=>html+='<div class="cal-dow">'+w+'</div>');
+  for(let i=0;i<firstDow;i++)html+='<div class="cal-cell empty"></div>';
+  for(let d=1;d<=days;d++){
+    const key=REC_CAL_YM+'-'+String(d).padStart(2,'0');
+    const cnt=dayCount[key]||0;
+    const sel=key===REC_CAL_DAY?' sel':'';
+    html+='<div class="cal-cell'+(cnt?' has':'')+sel+'" data-day="'+key+'" title="'+(cnt?cnt+' 条记录':'无记录')+'">'+
+      '<span class="cal-num">'+d+'</span>'+(cnt?'<span class="cal-cnt">'+cnt+'</span>':'')+'</div>';
+  }
+  html+='</div></div>';
+  if(REC_CAL_DAY){
+    const items=rows.filter(r=>recLocalDate(r.recorded_at)===REC_CAL_DAY);
+    html+='<div class="cal-day-title">'+recFmtTime(REC_CAL_DAY+'T00:00:00')+' · '+items.length+' 条记录</div>';
+    html+=items.map(recFileHtml).join('');
+  }else{
+    html+='<div class="empty" style="margin-top:16px">点击日历中有记录的日期，查看当天文件</div>';
+  }
+  box.innerHTML=html;
+  // 月份切换
+  box.querySelectorAll('.cal-nav').forEach(btn=>btn.onclick=()=>{
+    const d=new Date(y,m-1+(Number(btn.dataset.m)),1);
+    REC_CAL_YM=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+    REC_CAL_DAY='';
+    renderCalView(rows);
+  });
+  // 日期点击
+  box.querySelectorAll('.cal-cell.has').forEach(cell=>cell.onclick=()=>{
+    REC_CAL_DAY=cell.dataset.day;
+    renderCalView(rows);
+  });
+  recBindFiles(box,rows);
+}
+function renderListView(rows){
+  const box=$('recFileList');
+  const groups=[]; const gmap={};
+  rows.forEach(r=>{const k=recGroupKey(r.recorded_at);if(!gmap[k]){gmap[k]=[];groups.push(k);}gmap[k].push(r);});
+  box.innerHTML=groups.map(k=>{
+    const items=gmap[k];
+    return '<div class="rec-group"><div class="rec-group-head">'+esc(recGroupLabel(k))+' <span class="rec-group-count">'+items.length+' 条</span></div>'+
+      items.map(recFileHtml).join('')+'</div>';
+  }).join('');
+  recBindFiles(box,rows);
+}
+function renderRecFiles(){
+  const box=$('recFileList');
+  const rows=REC_FILES;
+  if(!rows.length){box.innerHTML='<div class="empty">该设备暂无记录文件</div>';return;}
+  if(REC_VIEW==='calendar')renderCalView(rows);
+  else renderListView(rows);
+}
 async function loadRecFiles(id){
   const box=$('recFileList');
   if(!sb)return;
   try{
     const {data,error}=await sb.from('recorder_records').select('id,recorded_at,file_path,size_bytes,camera_count,has_video,ok,note')
-      .eq('device_id',id).order('recorded_at',{ascending:false}).limit(200);
+      .eq('device_id',id).order('recorded_at',{ascending:false}).limit(500);
     if(error)throw error;
     const rows=data||[];
-    if(!rows.length){
-      const h='<div class="empty">该设备暂无记录文件</div>';
-      if(box._h!==h+id){box._h=h+id;box.innerHTML=h;}
-      return;
-    }
-    const fileHtml=r=>{
-      const tags=[];
-      tags.push(r.ok?'<span class="rec-pill">成功</span>':'<span class="rec-pill off">失败</span>');
-      if(r.has_video)tags.push('<span class="rec-pill">含录像</span>');
-      if(r.camera_count)tags.push('<span class="rec-pill">'+r.camera_count+' 路摄像头</span>');
-      return '<div class="rec-file" data-id="'+r.id+'">'+
-        '<div class="rf-main"><b>'+recFmtTime(r.recorded_at)+'　'+tags.join(' ')+'</b>'+
-        '<small>'+recFmtSize(r.size_bytes)+' · '+esc(r.file_path)+(r.note?' · '+esc(r.note):'')+'</small></div>'+
-        '<div class="rf-acts">'+
-        '<button class="rec-mini" data-act="preview">预览</button>'+
-        '<button class="rec-mini" data-act="download">下载</button>'+
-        '<button class="rec-mini danger" data-act="delete">删除</button>'+
-        '</div></div>';
-    };
-    // 按日/按月分组
-    const groups=[]; const gmap={};
-    rows.forEach(r=>{const k=recGroupKey(r.recorded_at);if(!gmap[k]){gmap[k]=[];groups.push(k);}gmap[k].push(r);});
-    const html=groups.map(k=>{
-      const items=gmap[k];
-      return '<div class="rec-group"><div class="rec-group-head">'+esc(recGroupLabel(k))+' <span class="rec-group-count">'+items.length+' 条</span></div>'+
-        items.map(fileHtml).join('')+'</div>';
-    }).join('');
-    if(box._h===html&&box._for===id&&box._g===REC_GROUP)return;
-    box._h=html;box._for=id;box._g=REC_GROUP;
-    box.innerHTML=html;
-    box.querySelectorAll('.rec-file').forEach(row=>{
-      const rid=row.dataset.id;
-      const rec=rows.find(x=>x.id==rid);
-      row.querySelectorAll('button[data-act]').forEach(btn=>{
-        btn.onclick=()=>recFileAction(btn.dataset.act,rec);
-      });
-    });
+    const sig=JSON.stringify(rows);
+    // 数据未变则不重绘（避免每 5 秒自动刷新打断日历/列表交互）
+    if(box._sig===sig&&box._for===id&&box._view===REC_VIEW&&box._g===REC_GROUP)return;
+    box._sig=sig;box._for=id;box._view=REC_VIEW;box._g=REC_GROUP;
+    REC_FILES=rows;
+    renderRecFiles();
   }catch(e){box.innerHTML='<div class="empty">加载失败：'+esc(e.message)+'</div>';}
 }
 
@@ -1361,8 +1494,17 @@ $('recFilesRefresh').onclick=()=>REC_CUR&&loadRecFiles(REC_CUR.id);
 $('recGroupToggle').onclick=()=>{
   REC_GROUP=REC_GROUP==='day'?'month':'day';
   $('recGroupToggle').textContent=REC_GROUP==='day'?'按日':'按月';
-  if(REC_CUR)loadRecFiles(REC_CUR.id);
+  // 分组只在列表视图有意义：若在日历视图，切过去
+  if(REC_VIEW==='calendar')setRecView('list');
+  else renderRecFiles();
 };
+function setRecView(v){
+  REC_VIEW=v;
+  document.querySelectorAll('.rd-view-tab').forEach(b=>b.classList.toggle('on',b.dataset.view===v));
+  $('recGroupToggle').style.visibility=v==='list'?'visible':'hidden';
+  renderRecFiles();
+}
+document.querySelectorAll('.rd-view-tab').forEach(b=>b.onclick=()=>setRecView(b.dataset.view));
 $('recCmdRecord').onclick=async()=>{
   if(!REC_CUR)return;
   const msg=$('recCmdMsg');
