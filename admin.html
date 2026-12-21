@@ -109,6 +109,14 @@
   .toggle .sl:before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
   .toggle input:checked+.sl{background:var(--ok)}
   .toggle input:checked+.sl:before{transform:translateX(20px)}
+  .dl-mgr{display:flex;gap:16px;align-items:flex-start;border:1px solid var(--line);border-radius:11px;padding:14px;background:var(--panel-2)}
+  .dl-preview{width:180px;height:120px;flex:0 0 auto;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:#fff}
+  .dl-preview img{width:100%;height:100%;object-fit:cover;object-position:center top}
+  .dl-info{flex:1;min-width:0}
+  .dl-info b{font-size:14px;display:block}
+  .dl-meta,.dl-url{font-size:11px;color:var(--muted);margin-top:4px;word-break:break-all}
+  .dl-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .dl-actions .btn{position:relative;overflow:hidden;cursor:pointer}
   .btn{border:0;border-radius:10px;padding:10px 18px;color:#fff;font-weight:600;background:linear-gradient(135deg,var(--brand),var(--brand-2))}
   .btn-sm{padding:7px 12px;font-size:12px;border-radius:8px}
   .btn-outline{background:#fff;color:var(--brand);border:1px solid var(--line)}
@@ -390,6 +398,25 @@
         <div class="desc">开关控制主页是否显示；拖动左侧手柄调整顺序。修改即时生效，刷新主页即可看到。</div>
         <div id="projList"><div class="empty">加载中…</div></div>
         <div class="msg" id="projMsg"></div>
+      </div>
+      <div class="card">
+        <h2>下载安装包管理</h2>
+        <div class="desc">管理主页「下载」分区的 CRS 卡片：上传新安装包替换、替换封面、或开关是否显示。上传后主页刷新即生效。</div>
+        <div class="dl-mgr">
+          <div class="dl-preview"><img id="dlCoverPreview" src="" alt="封面预览"></div>
+          <div class="dl-info">
+            <b id="dlTitle">CRS - 课堂记录系统</b>
+            <div class="dl-meta" id="dlMeta">版本 — · 大小 —</div>
+            <div class="dl-url" id="dlUrl">下载链接 —</div>
+            <div class="dl-actions">
+              <label class="btn btn-outline btn-sm">上传新安装包<input type="file" id="dlExeInput" accept=".exe" hidden></label>
+              <label class="btn btn-outline btn-sm">替换封面<input type="file" id="dlCoverInput" accept="image/*" hidden></label>
+              <button class="btn btn-outline btn-sm" id="dlRefresh">刷新状态</button>
+            </div>
+            <div class="field rd-toggle" style="margin-top:8px"><label>主页显示该安装包</label><label class="toggle"><input type="checkbox" id="dlVisible"><span class="sl"></span></label></div>
+            <div class="msg" id="dlMsg"></div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -737,7 +764,7 @@ async function enterAdmin(){
   await sbReady;
   $('loginCard').classList.add('hidden');
   $('shell').classList.remove('hidden');
-  loadOverview();loadProjects();loadDevices();loadAnnouncements();loadContact(true);
+  loadOverview();loadProjects();loadDownloadCfg();loadDevices();loadAnnouncements();loadContact(true);
   setTimeout(autoFixAnnouncementImages,1500);
 }
 $('logoutBtn').onclick=()=>location.reload();
@@ -823,6 +850,81 @@ function renderProjects(){
   });
   bindDrag();
 }
+
+/* ===== 下载安装包管理 ===== */
+const DL_BUCKET='app-downloads';
+let DL_CFG=null;
+function dlMsg(text,cls){const el=$('dlMsg');if(!el)return;el.textContent=text;el.className='msg'+(cls?' '+cls:'');}
+async function loadDownloadCfg(){
+  if(!sb){dlMsg('服务未就绪','err');return;}
+  try{
+    const {data,error}=await sb.from('site_downloads').select('*').eq('id','crs').maybeSingle();
+    if(error)throw error;
+    DL_CFG=data||null;
+    renderDownloadCfg();
+  }catch(e){dlMsg('加载失败：'+e.message,'err');}
+}
+function renderDownloadCfg(){
+  const c=DL_CFG;if(!c)return;
+  $('dlCoverPreview').src=c.cover_url||'/assets/crs-cover.svg';
+  $('dlTitle').textContent=c.title||'CRS - 课堂记录系统';
+  $('dlMeta').textContent='版本 '+(c.version||'—')+' · 大小 '+(c.file_size_mb||'—');
+  $('dlUrl').textContent='下载链接：'+(c.download_url||'—');
+  $('dlVisible').checked=c.visible!==false;
+}
+/* 上传文件到公开桶：返回公开 URL */
+async function dlUpload(file,path,contentType){
+  const r=await fetch(SB+'/storage/v1/object/'+DL_BUCKET+'/'+path,{
+    method:'POST',
+    headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':contentType,'x-upsert':'true'},
+    body:file
+  });
+  if(!r.ok){let t='';try{t=await r.text();}catch(_){}throw new Error((t||('HTTP '+r.status)).slice(0,180));}
+  return SB+'/storage/v1/object/public/'+DL_BUCKET+'/'+path;
+}
+/* 更新配置 */
+async function dlPatch(patch){
+  const {error}=await sb.from('site_downloads').update({...patch,updated_at:new Date().toISOString()}).eq('id','crs');
+  if(error)throw error;
+}
+$('dlVisible').onchange=async function(){
+  const v=this.checked;
+  try{await dlPatch({visible:v});dlMsg(v?'已设为显示（主页刷新生效）':'已隐藏（主页刷新生效）','ok');}
+  catch(e){this.checked=!v;dlMsg('保存失败：'+e.message,'err');}
+};
+$('dlExeInput').onchange=async function(){
+  const f=this.files&&this.files[0];if(!f)return;
+  if(!/\.exe$/i.test(f.name)){dlMsg('请选择 .exe 安装包','err');return;}
+  if(f.size>200*1024*1024){dlMsg('安装包超过 200 MB 上限','err');return;}
+  dlMsg('正在上传安装包，请稍候…');
+  try{
+    const url=await dlUpload(f,'CRS-Setup.exe','application/octet-stream');
+    const mb=(f.size/1024/1024).toFixed(1)+' MB';
+    const ver='v'+new Date().toISOString().slice(0,10).replace(/-/g,'');
+    await dlPatch({download_url:url,file_size_mb:mb,version:ver});
+    DL_CFG=Object.assign({},DL_CFG||{},{download_url:url,file_size_mb:mb,version:ver});
+    renderDownloadCfg();
+    dlMsg('✅ 安装包已替换（'+mb+'），主页刷新生效','ok');
+  }catch(e){dlMsg('上传失败：'+e.message,'err');}
+  this.value='';
+};
+$('dlCoverInput').onchange=async function(){
+  const f=this.files&&this.files[0];if(!f)return;
+  if(!/^image\//.test(f.type)){dlMsg('请选择图片文件','err');return;}
+  if(f.size>5*1024*1024){dlMsg('封面图片请小于 5 MB','err');return;}
+  dlMsg('正在上传封面…');
+  try{
+    const ext=(f.name.split('.').pop()||'png').toLowerCase().replace(/[^a-z0-9]/g,'')||'png';
+    const url=await dlUpload(f,'crs-cover.'+ext,f.type);
+    await dlPatch({cover_url:url});
+    DL_CFG=Object.assign({},DL_CFG||{},{cover_url:url});
+    renderDownloadCfg();
+    dlMsg('✅ 封面已替换，主页刷新生效','ok');
+  }catch(e){dlMsg('上传失败：'+e.message,'err');}
+  this.value='';
+};
+$('dlRefresh').onclick=()=>loadDownloadCfg();
+
 function bindDrag(){
   const rows=[...document.querySelectorAll('.proj-row')];
   let dragEl=null;
