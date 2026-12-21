@@ -204,6 +204,12 @@
   .diag-row .d-ic.warn{color:#b26a00}
   .diag-row .d-ic.fail{color:var(--danger)}
   .diag-row .d-detail{color:var(--muted);word-break:break-all}
+  .diag-row .d-log{margin-top:8px}
+  .diag-row .d-log summary{cursor:pointer;color:var(--brand);font-size:11px;font-weight:600;list-style:none;display:inline-flex;align-items:center;gap:4px}
+  .diag-row .d-log summary::-webkit-details-marker{display:none}
+  .diag-row .d-log summary::before{content:'▸';display:inline-block;transition:transform .15s}
+  .diag-row .d-log[open] summary::before{transform:rotate(90deg)}
+  .diag-row .d-log pre{margin:6px 0 0;padding:10px;background:var(--panel);border:1px solid var(--line);border-radius:8px;white-space:pre-wrap;word-break:break-all;font-size:10px;line-height:1.5;max-height:360px;overflow:auto;color:var(--muted)}
   #recDiagEmpty{padding:26px 8px;text-align:center;color:var(--muted);font-size:13px}
 
   /* 设备详情全屏层 */
@@ -1618,7 +1624,7 @@ async function loadRecDiag(id){
   const box=$('recDiagList');
   if(!sb){box.innerHTML='<div id="recDiagEmpty">未连接</div>';return;}
   try{
-    const {data,error}=await sb.from('recorder_diagnostics').select('id,created_at,trigger,summary,passed,warned,failed,results')
+    const {data,error}=await sb.from('recorder_diagnostics').select('id,created_at,trigger,summary,passed,warned,failed,results,log')
       .eq('device_id',id).order('created_at',{ascending:false}).limit(50);
     if(error)throw error;
     const rows=data||[];
@@ -1629,11 +1635,12 @@ async function loadRecDiag(id){
         const ic=it.status==='pass'?'✓':it.status==='warn'?'!':'✕';
         return '<div class="d-item"><span class="d-ic '+esc(it.status||'')+'">'+ic+'</span><span><b>'+esc(it.name||'')+'</b> <span class="d-detail">'+esc(it.detail||'')+'</span></span></div>';
       }).join('');
+      const logHtml=r.log?'<details class="d-log"><summary>查看详细日志</summary><pre>'+esc(r.log)+'</pre></details>':'';
       return '<div class="diag-row"><div class="d-head">'+
         '<span class="d-time">'+recFmtTime(r.created_at)+'</span>'+
         '<span class="d-trigger '+(r.trigger==='remote'?'remote':'')+'">'+(r.trigger==='remote'?'远程检测':'本地检测')+'</span>'+
         '<span class="d-sum">'+esc(r.summary||'')+'</span>'+
-        '</div>'+(rowsHtml?'<div class="d-items">'+rowsHtml+'</div>':'')+'</div>';
+        '</div>'+(rowsHtml?'<div class="d-items">'+rowsHtml+'</div>':'')+logHtml+'</div>';
     }).join('');
   }catch(e){box.innerHTML='<div id="recDiagEmpty">加载失败：'+esc(e.message||e)+'</div>';}
 }
