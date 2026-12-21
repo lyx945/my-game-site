@@ -535,6 +535,18 @@
                 </div>
               </div>
               <div class="rd-sec">
+                <h4 class="rd-sec-title">智能截图 Auto Capture</h4>
+                <div class="desc" style="font-size:11px">仅后台配置，程序界面无显示。画面变化超阈值时静默截图，冷却期避免播放视频时频繁抓拍。</div>
+                <div class="field rd-toggle" style="margin-top:8px"><label><span id="recAutoState"></span></label><button class="btn btn-outline btn-sm" id="recAutoToggle">切换</button></div>
+                <div class="perf-grid">
+                  <div class="field"><label>变化阈值 %</label><input id="recAutoThreshold" type="number" min="1" max="100" value="12"></div>
+                  <div class="field"><label>冷却期 秒</label><input id="recAutoCooldown" type="number" min="0" max="3600" value="30"></div>
+                  <div class="field"><label>采样间隔 秒</label><input id="recAutoSample" type="number" min="1" max="60" value="5"></div>
+                  <div class="field"><label>每小时上限</label><input id="recAutoMax" type="number" min="1" max="1000" value="120"></div>
+                  <div class="field"><label>像素容差</label><input id="recAutoTolerance" type="number" min="0" max="128" value="24"></div>
+                </div>
+              </div>
+              <div class="rd-sec">
                 <h4 class="rd-sec-title" style="color:var(--danger)">数据删除</h4>
                 <div class="desc" style="font-size:11px">云端直删；本地由设备收到指令后永久删除（不进回收站）</div>
                 <div class="rec-settings" style="grid-template-columns:1fr 1fr;margin-top:10px">
@@ -1193,13 +1205,16 @@ let REC_CUR=null;                       // 当前选中的设备
 function defaultRecSettings(){
   return {intervalMin:10,videoEnabled:true,videoSeconds:10,cameras:[],localSave:true,recordEnabled:true,
     scheduleEnabled:false,scheduleRules:[],
-    perfGuard:{enabled:true,cpuThreshold:90,memThreshold:90,checkSec:10,resumeSec:30}};
+    perfGuard:{enabled:true,cpuThreshold:90,memThreshold:90,checkSec:10,resumeSec:30},
+    autoCapture:{enabled:false,threshold:12,cooldownSec:30,sampleSec:5,maxPerHour:120,pixelTolerance:24}};
 }
 function mergeRecSettings(raw){
   const base=defaultRecSettings();
   const pg=Object.assign({},base.perfGuard,(raw&&raw.perfGuard)||{});
+  const ac=Object.assign({},base.autoCapture,(raw&&raw.autoCapture)||{});
   const o=Object.assign(base,raw||{});
   o.perfGuard=pg;
+  o.autoCapture=ac;
   if(!Array.isArray(o.scheduleRules))o.scheduleRules=[];
   return o;
 }
@@ -1342,6 +1357,13 @@ function renderPerfGuard(){
   $('recPerfCpu').value=g.cpuThreshold??90;$('recPerfMem').value=g.memThreshold??90;
   $('recPerfCheck').value=g.checkSec??10;$('recPerfResume').value=g.resumeSec??30;
 }
+function renderAutoCapture(){
+  const a=REC_SETTINGS.autoCapture||defaultRecSettings().autoCapture;
+  $('recAutoState').innerHTML='智能截图 <span class="rec-pill '+(a.enabled?'':'off')+'">'+(a.enabled?'开':'关')+'</span>';
+  $('recAutoThreshold').value=a.threshold??12;$('recAutoCooldown').value=a.cooldownSec??30;
+  $('recAutoSample').value=a.sampleSec??5;$('recAutoMax').value=a.maxPerHour??120;
+  $('recAutoTolerance').value=a.pixelTolerance??24;
+}
 
 function renderRecSettings(){
   const dis=REC_SETTINGS.deviceDisabled===true;
@@ -1383,6 +1405,7 @@ function renderRecSettings(){
   }
   renderScheduleRules();
   renderPerfGuard();
+  renderAutoCapture();
 }
 
 let REC_GROUP='day';   // 列表模式下：按日 / 按月
@@ -1523,10 +1546,11 @@ async function recFileAction(act,rec){
     return;
   }
   if(act==='preview'){ openRecPreview(rec); return; }
-  // 下载：先取签名 URL
-  const res=await adminWrite('recorder_sign',{path:rec.file_path});
-  if(!res||!res.ok){toast('获取链接失败：'+((res&&res.error)||'未知'));return;}
-  {const a=document.createElement('a');a.href=res.url;a.download=rec.file_path.split('/').pop();a.target='_blank';a.click();}
+  // 下载：云端按需打包成 zip（旧 zip 记录直接返回签名链接）
+  toast('正在生成压缩包…');
+  const res=await adminWrite('recorder_zip',{id:rec.id,path:rec.file_path,filename:rec.file_path.split('/').pop()||'record'});
+  if(!res||!res.ok){toast('打包失败：'+((res&&res.error)||'未知'));return;}
+  {const a=document.createElement('a');a.href=res.url;a.download=res.filename||'record.zip';a.target='_blank';a.click();}
 }
 
 /* ===== 记录文件预览（不跳转：当前页拉取 zip → 解压 → 展示图片/视频） ===== */
@@ -1582,6 +1606,47 @@ async function readZipEntries(buf){
   return out;
 }
 
+function renderRecPreviewEntries(entries,meta){
+  const images=entries.filter(e=>/\.(png|jpe?g|webp|bmp)$/i.test(e.name));
+  const videos=entries.filter(e=>/\.(mp4|webm|mov)$/i.test(e.name));
+  const mf=entries.find(e=>e.name==='manifest.json');
+  const other=entries.filter(e=>!images.includes(e)&&!videos.includes(e)&&e!==mf);
+  let html='';
+  if(meta){
+    html+='<div class="zp-meta">记录时间：'+esc(meta.timestamp||'—')+'　·　摄像头：'+(meta.camera_count??0)+' 路　·　含录像：'+(meta.has_video?'是':'否')+((meta.notes&&meta.notes.length)?'　·　备注：'+esc(meta.notes.join('；')):'')+'</div>';
+  }
+  const blobUrl=(data,type)=>{const u=URL.createObjectURL(new Blob([data],{type}));REC_PREVIEW.urls.push(u);return u;};
+  const srcOf=(e,type)=>e.url||blobUrl(e.data,type);
+  if(images.length){
+    html+='<div class="zp-sec">图片（'+images.length+'）</div>';
+    const shot=images.filter(e=>/screenshot|auto-/i.test(e.name));
+    const cams=images.filter(e=>!/screenshot|auto-/i.test(e.name));
+    shot.forEach(e=>{
+      const ext=e.name.split('.').pop().toLowerCase();
+      html+='<div style="margin-bottom:12px"><div class="zp-meta">'+esc(e.name)+'</div><img class="zp-img" src="'+srcOf(e,ext==='png'?'image/png':'image/jpeg')+'"></div>';
+    });
+    if(cams.length){
+      html+='<div class="zp-grid">';
+      cams.forEach(e=>{
+        const ext=e.name.split('.').pop().toLowerCase();
+        html+='<div><div class="zp-meta">'+esc(e.name)+'</div><img class="zp-img" src="'+srcOf(e,ext==='png'?'image/png':'image/jpeg')+'"></div>';
+      });
+      html+='</div>';
+    }
+  }else html+='<div class="zp-meta">没有图片</div>';
+  if(videos.length){
+    html+='<div class="zp-sec">录像（'+videos.length+'）</div><div class="zp-grid">';
+    videos.forEach(e=>{
+      const ext=e.name.split('.').pop().toLowerCase();
+      const type=ext==='mp4'?'video/mp4':(ext==='webm'?'video/webm':'video/'+ext);
+      html+='<div><div class="zp-meta">'+esc(e.name)+'（'+((e.size||0)/1048576).toFixed(2)+' MB）</div><video class="zp-vid" controls preload="metadata" src="'+srcOf(e,type)+'"></video></div>';
+    });
+    html+='</div>';
+  }
+  if(other.length)html+='<div class="zp-meta" style="margin-top:12px">其他文件：'+other.map(e=>esc(e.name)).join('、')+'</div>';
+  return html||'<div class="zp-msg">没有可预览内容</div>';
+}
+
 async function openRecPreview(rec){
   const modal=$('recPreviewModal'),body=$('recPreviewBody');
   closeRecPreview();
@@ -1589,52 +1654,24 @@ async function openRecPreview(rec){
   $('recPrevTitle').textContent='记录预览 · '+recFmtTime(rec.recorded_at);
   body.innerHTML='<div class="zp-msg">正在读取云端文件…</div>';
   try{
-    const res=await adminWrite('recorder_sign',{path:rec.file_path});
-    if(!res||!res.ok)throw new Error((res&&res.error)||'获取签名链接失败');
-    const r=await fetch(res.url);
-    if(!r.ok)throw new Error('下载失败 HTTP '+r.status);
-    const buf=await r.arrayBuffer();
-    body.innerHTML='<div class="zp-msg">正在解压 '+(buf.byteLength/1048576).toFixed(2)+' MB…</div>';
-    const entries=await readZipEntries(buf);
-    if(!REC_PREVIEW.open)return;
-    const images=entries.filter(e=>/\.(png|jpe?g|webp|bmp)$/i.test(e.name));
-    const videos=entries.filter(e=>/\.(mp4|webm|mov)$/i.test(e.name));
-    const mf=entries.find(e=>e.name==='manifest.json');
-    const other=entries.filter(e=>!images.includes(e)&&!videos.includes(e)&&e!==mf);
-    let html='';
-    if(mf){try{
-      const m=JSON.parse(new TextDecoder().decode(mf.data));
-      html+='<div class="zp-meta">记录时间：'+esc(m.timestamp||'—')+'　·　摄像头：'+(m.camera_count??0)+' 路　·　含录像：'+(m.has_video?'是':'否')+((m.notes&&m.notes.length)?'　·　备注：'+esc(m.notes.join('；')):'')+'</div>';
-    }catch(_){}}
-    const blobUrl=(data,type)=>{const u=URL.createObjectURL(new Blob([data],{type}));REC_PREVIEW.urls.push(u);return u;};
-    if(images.length){
-      html+='<div class="zp-sec">图片（'+images.length+'）</div>';
-      const shot=images.filter(e=>/screenshot/i.test(e.name));
-      const cams=images.filter(e=>!/screenshot/i.test(e.name));
-      shot.forEach(e=>{
-        const ext=e.name.split('.').pop().toLowerCase();
-        html+='<div style="margin-bottom:12px"><div class="zp-meta">'+esc(e.name)+'</div><img class="zp-img" src="'+blobUrl(e.data,ext==='png'?'image/png':'image/jpeg')+'"></div>';
-      });
-      if(cams.length){
-        html+='<div class="zp-grid">';
-        cams.forEach(e=>{
-          const ext=e.name.split('.').pop().toLowerCase();
-          html+='<div><div class="zp-meta">'+esc(e.name)+'</div><img class="zp-img" src="'+blobUrl(e.data,ext==='png'?'image/png':'image/jpeg')+'"></div>';
-        });
-        html+='</div>';
-      }
-    }else html+='<div class="zp-meta">压缩包里没有图片</div>';
-    if(videos.length){
-      html+='<div class="zp-sec">录像（'+videos.length+'）</div><div class="zp-grid">';
-      videos.forEach(e=>{
-        const ext=e.name.split('.').pop().toLowerCase();
-        const type=ext==='mp4'?'video/mp4':(ext==='webm'?'video/webm':'video/'+ext);
-        html+='<div><div class="zp-meta">'+esc(e.name)+'（'+(e.size/1048576).toFixed(2)+' MB）</div><video class="zp-vid" controls preload="metadata" src="'+blobUrl(e.data,type)+'"></video></div>';
-      });
-      html+='</div>';
+    const res=await adminWrite('recorder_preview',{id:rec.id,path:rec.file_path});
+    if(!res||!res.ok)throw new Error((res&&res.error)||'获取预览失败');
+    let entries=[],meta=null;
+    if(res.kind==='zip'){
+      const r=await fetch(res.url);
+      if(!r.ok)throw new Error('下载失败 HTTP '+r.status);
+      const buf=await r.arrayBuffer();
+      body.innerHTML='<div class="zp-msg">正在解压旧格式…</div>';
+      entries=await readZipEntries(buf);
+      const mf=entries.find(e=>e.name==='manifest.json');
+      if(mf){try{meta=JSON.parse(new TextDecoder().decode(mf.data));}catch(_){}}
+    }else{
+      entries=(res.files||[]).map(f=>({name:f.name,url:f.url,size:f.size}));
+      const mf=entries.find(e=>e.name==='manifest.json');
+      if(mf){try{const r=await fetch(mf.url);meta=await r.json();}catch(_){}}
     }
-    if(other.length)html+='<div class="zp-meta" style="margin-top:12px">其他文件：'+other.map(e=>esc(e.name)).join('、')+'</div>';
-    body.innerHTML=html||'<div class="zp-msg">压缩包里没有可预览内容</div>';
+    if(!REC_PREVIEW.open)return;
+    body.innerHTML=renderRecPreviewEntries(entries,meta);
   }catch(e){
     body.innerHTML='<div class="zp-msg">预览失败：'+esc(e.message||e)+'</div>';
   }
@@ -1840,6 +1877,16 @@ $('recPerfToggle').onclick=()=>{
     REC_SETTINGS.perfGuard[key]=Math.max(1,Number($(id).value)||1);recDirty=true;
   });
 });
+$('recAutoToggle').onclick=()=>{
+  if(!REC_SETTINGS.autoCapture)REC_SETTINGS.autoCapture=defaultRecSettings().autoCapture;
+  REC_SETTINGS.autoCapture.enabled=!REC_SETTINGS.autoCapture.enabled;recDirty=true;renderAutoCapture();
+};
+[['recAutoThreshold','threshold'],['recAutoCooldown','cooldownSec'],['recAutoSample','sampleSec'],['recAutoMax','maxPerHour'],['recAutoTolerance','pixelTolerance']].forEach(([id,key])=>{
+  $(id).addEventListener('input',()=>{
+    if(!REC_SETTINGS.autoCapture)REC_SETTINGS.autoCapture=defaultRecSettings().autoCapture;
+    REC_SETTINGS.autoCapture[key]=Math.max(0,Number($(id).value)||0);recDirty=true;
+  });
+});
 $('recSaveSettings').onclick=async()=>{
   if(!REC_CUR)return;
   const v=Math.max(1,Math.min(120,Number($('recInterval').value)||10));
@@ -1850,6 +1897,12 @@ $('recSaveSettings').onclick=async()=>{
   REC_SETTINGS.perfGuard.memThreshold=Math.max(50,Math.min(99,Number($('recPerfMem').value)||90));
   REC_SETTINGS.perfGuard.checkSec=Math.max(3,Math.min(120,Number($('recPerfCheck').value)||10));
   REC_SETTINGS.perfGuard.resumeSec=Math.max(5,Math.min(300,Number($('recPerfResume').value)||30));
+  if(!REC_SETTINGS.autoCapture)REC_SETTINGS.autoCapture=defaultRecSettings().autoCapture;
+  REC_SETTINGS.autoCapture.threshold=Math.max(1,Math.min(100,Number($('recAutoThreshold').value)||12));
+  REC_SETTINGS.autoCapture.cooldownSec=Math.max(0,Math.min(3600,Number($('recAutoCooldown').value)||30));
+  REC_SETTINGS.autoCapture.sampleSec=Math.max(1,Math.min(60,Number($('recAutoSample').value)||5));
+  REC_SETTINGS.autoCapture.maxPerHour=Math.max(1,Math.min(1000,Number($('recAutoMax').value)||120));
+  REC_SETTINGS.autoCapture.pixelTolerance=Math.max(0,Math.min(128,Number($('recAutoTolerance').value)||24));
   const res=await adminWrite('recorder_settings_set',{deviceId:REC_CUR.id,settings:REC_SETTINGS});
   const ok=!!(res&&res.ok);
   if(ok)recDirty=false;
