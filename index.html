@@ -1277,6 +1277,35 @@ function renderWorks(instant){
   });
 }
 
+/* 下载配置：从 Supabase site_downloads 读取，支持隐藏 / 换封面 / 换安装包 */
+var dlCfgSignature=null, dlCfgChecking=false;
+function loadDownloadCfg(){
+  if(dlCfgChecking)return;
+  dlCfgChecking=true;
+  fetch('https://znqiksqldqthcnlbrwzi.supabase.co/rest/v1/site_downloads?id=eq.crs&select=id,title,visible,cover_url,download_url,file_size_mb,version',{
+    cache:'no-store',
+    headers:{'apikey':'sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg','Authorization':'Bearer sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg'}
+  }).then(function(r){if(!r.ok)throw new Error('cfg');return r.json();}).then(function(rows){
+    if(!Array.isArray(rows)||!rows.length)return;
+    var c=rows[0];
+    var sig=JSON.stringify(c);
+    if(sig===dlCfgSignature)return;
+    dlCfgSignature=sig;
+    // 是否显示：隐藏时整个下载分区不渲染
+    var sec=document.getElementById('download');
+    if(sec)sec.style.display=(c.visible===false)?'none':'';
+    if(c.visible===false)return;
+    // 动态覆盖卡片字段
+    if(c.title)CRS_APP.title=c.title;
+    if(c.cover_url)CRS_APP.cover=c.cover_url;
+    if(c.download_url)CRS_APP.download=c.download_url;
+    if(c.version)CRS_APP.year=c.version;
+    if(c.file_size_mb)CRS_APP.client='Windows 桌面工具 · '+c.file_size_mb;
+    // 预览图第一张跟随封面
+    if(CRS_APP.gallery&&CRS_APP.gallery.length&&c.cover_url)CRS_APP.gallery[0].src=c.cover_url;
+    renderDownload();
+  }).catch(function(){/* 网络异常时保留现有画面 */}).finally(function(){dlCfgChecking=false;});
+}
 /* 下载卡片：复用作品卡片视觉，点击后走同一个详情预览弹窗 */
 function renderDownload(){
   var grid=document.getElementById('downloadGrid');
@@ -2098,6 +2127,8 @@ document.getElementById('contactForm').addEventListener('submit',async function(
 renderFilters();
 renderWorks();
 renderDownload();
+loadDownloadCfg();
+setInterval(loadDownloadCfg,15000);
 loadProjectCfg();
 // 公告秒显：先用本地缓存渲染，再联网刷新（移动端网络慢时不再一直「加载中」）
 (function(){
