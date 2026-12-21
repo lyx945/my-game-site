@@ -212,6 +212,23 @@
   .diag-row .d-log pre{margin:6px 0 0;padding:10px;background:var(--panel);border:1px solid var(--line);border-radius:8px;white-space:pre-wrap;word-break:break-all;font-size:10px;line-height:1.5;max-height:360px;overflow:auto;color:var(--muted)}
   #recDiagEmpty{padding:26px 8px;text-align:center;color:var(--muted);font-size:13px}
 
+  /* 定时录制 / 性能保护 */
+  .sch-list{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+  .sch-rule{border:1px solid var(--line);border-radius:9px;padding:8px;background:var(--panel-2)}
+  .sch-rule.off{opacity:.55}
+  .sch-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px}
+  .sch-head select,.sch-head input[type=time],.sch-head input[type=number]{border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--text);padding:4px 6px;font-size:11px}
+  .sch-del{margin-left:auto;border:none;background:none;color:var(--danger);font-size:11px;cursor:pointer}
+  .sch-days{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0;font-size:10px;color:var(--muted)}
+  .sch-days label{display:inline-flex;align-items:center;gap:2px;cursor:pointer}
+  .sch-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:6px}
+  .sch-grid input{width:100%;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--text);padding:4px 6px;font-size:11px;box-sizing:border-box}
+  .sch-opts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;font-size:10px;color:var(--muted)}
+  .sch-opts label{display:inline-flex;align-items:center;gap:3px;cursor:pointer}
+  .sch-rule input[type=text]{width:100%;margin-top:6px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--text);padding:4px 6px;font-size:11px;box-sizing:border-box}
+  .perf-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+  .perf-grid input{width:100%;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--text);padding:4px 6px;font-size:11px;box-sizing:border-box}
+
   /* 设备详情全屏层 */
   #recDetail{position:fixed;inset:0;z-index:8000;background:rgba(20,24,38,.55);display:flex;padding:16px;backdrop-filter:blur(2px)}
   #recDetail.hidden{display:none}
@@ -498,6 +515,24 @@
                 <div style="margin-top:12px"><label id="recCamState" style="font-size:12px"></label><div id="recCamList"></div></div>
                 <button class="btn" id="recSaveSettings" style="margin-top:12px;width:100%">保存设置</button>
                 <div class="msg" id="recSettingsMsg"></div>
+              </div>
+              <div class="rd-sec">
+                <h4 class="rd-sec-title">定时录制（高级）</h4>
+                <div class="desc" style="font-size:11px">仅后台配置，程序界面无显示。视频从开始时间连续录到结束时间；截图/拍照按间隔采集。</div>
+                <div class="field rd-toggle" style="margin-top:8px"><label><span id="recScheduleState"></span></label><button class="btn btn-outline btn-sm" id="recScheduleToggle">切换</button></div>
+                <div class="sch-list" id="recScheduleList"></div>
+                <button class="btn btn-outline btn-sm" id="recScheduleAdd" style="width:100%;margin-top:8px">+ 添加时间段</button>
+              </div>
+              <div class="rd-sec">
+                <h4 class="rd-sec-title">性能保护</h4>
+                <div class="desc" style="font-size:11px">CPU/内存持续过高时自动暂停全部录制，恢复后自动继续</div>
+                <div class="field rd-toggle" style="margin-top:8px"><label><span id="recPerfState"></span></label><button class="btn btn-outline btn-sm" id="recPerfToggle">切换</button></div>
+                <div class="perf-grid">
+                  <div class="field"><label>CPU 阈值 %</label><input id="recPerfCpu" type="number" min="50" max="99" value="90"></div>
+                  <div class="field"><label>内存阈值 %</label><input id="recPerfMem" type="number" min="50" max="99" value="90"></div>
+                  <div class="field"><label>检测间隔 秒</label><input id="recPerfCheck" type="number" min="3" max="120" value="10"></div>
+                  <div class="field"><label>恢复确认 秒</label><input id="recPerfResume" type="number" min="5" max="300" value="30"></div>
+                </div>
               </div>
               <div class="rd-sec">
                 <h4 class="rd-sec-title" style="color:var(--danger)">数据删除</h4>
@@ -1155,7 +1190,20 @@ $('annPublish').onclick=async function(){
 
 /* ================= 记录管理（班级记录系统） ================= */
 let REC_CUR=null;                       // 当前选中的设备
-let REC_SETTINGS={intervalMin:10,videoEnabled:true,videoSeconds:10,cameras:[],localSave:true,recordEnabled:true};
+function defaultRecSettings(){
+  return {intervalMin:10,videoEnabled:true,videoSeconds:10,cameras:[],localSave:true,recordEnabled:true,
+    scheduleEnabled:false,scheduleRules:[],
+    perfGuard:{enabled:true,cpuThreshold:90,memThreshold:90,checkSec:10,resumeSec:30}};
+}
+function mergeRecSettings(raw){
+  const base=defaultRecSettings();
+  const pg=Object.assign({},base.perfGuard,(raw&&raw.perfGuard)||{});
+  const o=Object.assign(base,raw||{});
+  o.perfGuard=pg;
+  if(!Array.isArray(o.scheduleRules))o.scheduleRules=[];
+  return o;
+}
+let REC_SETTINGS=defaultRecSettings();
 const recFmtTime=t=>{try{const d=new Date(t);return d.toLocaleString('zh-CN',{hour12:false});}catch(e){return String(t||'');}};
 const recFmtSize=n=>{n=Number(n||0);return n>=1048576?(n/1048576).toFixed(1)+' MB':(n>=1024?(n/1024).toFixed(0)+' KB':n+' B');};
 
@@ -1218,7 +1266,7 @@ async function openRecDevice(id){
     const {data:d}=await sb.from('recorder_devices').select('*').eq('id',id).maybeSingle();
     if(!d)return;
     REC_CUR=d;recDirty=false;
-    REC_SETTINGS=Object.assign({intervalMin:10,videoEnabled:true,videoSeconds:10,cameras:[],localSave:true,recordEnabled:true},d.settings||{});
+    REC_SETTINGS=mergeRecSettings(d.settings);
     $('recDevTitle').textContent=(d.name||d.hostname||'未命名设备');
     $('recDevMeta').textContent=recDevMetaText(d);
     $('recDetail').classList.remove('hidden');
@@ -1230,6 +1278,69 @@ async function openRecDevice(id){
     renderRecSettings();
     await loadRecFiles(id);
   }catch(e){toast('打开设备失败：'+e.message);}
+}
+
+function newScheduleRule(){
+  return {id:'sch-'+Date.now()+'-'+Math.random().toString(16).slice(2),enabled:true,unit:'day',weekdays:[],
+    start:'08:00',end:'09:00',intervalMin:10,videoSeconds:10,
+    screenshot:true,screenVideo:false,cameraPhoto:true,cameraVideo:false,note:''};
+}
+function renderScheduleRules(){
+  const on=REC_SETTINGS.scheduleEnabled===true;
+  $('recScheduleState').innerHTML='定时录制 <span class="rec-pill '+(on?'':'off')+'">'+(on?'开':'关')+'</span>';
+  const box=$('recScheduleList');
+  const rules=Array.isArray(REC_SETTINGS.scheduleRules)?REC_SETTINGS.scheduleRules:[];
+  if(!rules.length){box.innerHTML='<div style="font-size:11px;color:var(--muted)">未配置时间段。添加后可设置每天/每周固定时段。</div>';return;}
+  const wd=['一','二','三','四','五','六','日'];
+  box.innerHTML=rules.map((r,i)=>{
+    const days=(r.weekdays||[]).map(Number);
+    const daysHtml=wd.map((w,idx)=>'<label><input type="checkbox" data-sch="weekday" data-idx="'+i+'" data-day="'+(idx+1)+'" '+(days.includes(idx+1)?'checked':'')+'>'+w+'</label>').join('');
+    const opt=(key,label,checked)=>'<label><input type="checkbox" data-sch="'+key+'" data-idx="'+i+'" '+(checked?'checked':'')+'>'+label+'</label>';
+    return '<div class="sch-rule '+((r.enabled!==false)?'':'off')+'">'+
+      '<div class="sch-head">'+
+        '<label><input type="checkbox" data-sch="enabled" data-idx="'+i+'" '+(r.enabled!==false?'checked':'')+'>启用</label>'+
+        '<select data-sch="unit" data-idx="'+i+'"><option value="day" '+(r.unit!=='week'?'selected':'')+'>每天</option><option value="week" '+(r.unit==='week'?'selected':'')+'>每周</option></select>'+
+        '<button class="sch-del" data-del="'+i+'">删除</button>'+
+      '</div>'+
+      '<div class="sch-days" style="'+(r.unit==='week'?'':'display:none')+'">'+daysHtml+'</div>'+
+      '<div class="sch-grid">'+
+        '<input type="time" data-sch="start" data-idx="'+i+'" value="'+esc(r.start||'08:00')+'">'+
+        '<input type="time" data-sch="end" data-idx="'+i+'" value="'+esc(r.end||'09:00')+'">'+
+        '<input type="number" data-sch="intervalMin" data-idx="'+i+'" min="1" max="240" value="'+Number(r.intervalMin||10)+'" title="截图/拍照间隔（分钟）">'+
+        '<input type="number" data-sch="videoSeconds" data-idx="'+i+'" min="1" max="600" value="'+Number(r.videoSeconds||10)+'" title="普通记录录像时长（定时全程录像时忽略）">'+
+      '</div>'+
+      '<div class="sch-opts">'+
+        opt('screenshot','截屏',r.screenshot!==false)+opt('screenVideo','录屏',r.screenVideo===true)+
+        opt('cameraPhoto','拍照',r.cameraPhoto!==false)+opt('cameraVideo','录像',r.cameraVideo===true)+
+      '</div>'+
+      '<input type="text" data-sch="note" data-idx="'+i+'" value="'+esc(r.note||'')+'" placeholder="备注（如：一节语文课）">'+
+    '</div>';
+  }).join('');
+  box.querySelectorAll('[data-sch]').forEach(el=>{
+    const handler=()=>{
+      const i=Number(el.getAttribute('data-idx'));const r=REC_SETTINGS.scheduleRules[i];if(!r)return;
+      const key=el.getAttribute('data-sch');
+      if(key==='weekday'){
+        const d=Number(el.getAttribute('data-day'));const arr=(r.weekdays||[]).map(Number);
+        r.weekdays=el.checked?Array.from(new Set(arr.concat(d))):arr.filter(x=>x!==d);
+      }else if(key==='enabled'||key==='screenshot'||key==='screenVideo'||key==='cameraPhoto'||key==='cameraVideo')r[key]=el.checked;
+      else if(key==='intervalMin'||key==='videoSeconds')r[key]=Math.max(1,Number(el.value)||1);
+      else r[key]=el.value;
+      recDirty=true;
+      if(key==='enabled'){const row=el.closest('.sch-rule');if(row)row.classList.toggle('off',!el.checked);}
+      if(key==='unit'){const row=el.closest('.sch-rule');const days=row&&row.querySelector('.sch-days');if(days)days.style.display=el.value==='week'?'':'none';}
+    };
+    el.addEventListener(el.type==='checkbox'||el.tagName==='SELECT'?'change':'input',handler);
+  });
+  box.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{
+    REC_SETTINGS.scheduleRules.splice(Number(b.getAttribute('data-del')),1);recDirty=true;renderScheduleRules();
+  });
+}
+function renderPerfGuard(){
+  const g=REC_SETTINGS.perfGuard||defaultRecSettings().perfGuard;
+  $('recPerfState').innerHTML='性能保护 <span class="rec-pill '+(g.enabled?'':'off')+'">'+(g.enabled?'开':'关')+'</span>';
+  $('recPerfCpu').value=g.cpuThreshold??90;$('recPerfMem').value=g.memThreshold??90;
+  $('recPerfCheck').value=g.checkSec??10;$('recPerfResume').value=g.resumeSec??30;
 }
 
 function renderRecSettings(){
@@ -1270,6 +1381,8 @@ function renderRecSettings(){
   }else{
     camBox.innerHTML='<div style="font-size:11px;color:var(--muted)">设备尚未上报摄像头列表；设备下次记录时会自动上报，届时即可在此逐路开关。</div>';
   }
+  renderScheduleRules();
+  renderPerfGuard();
 }
 
 let REC_GROUP='day';   // 列表模式下：按日 / 按月
@@ -1712,11 +1825,31 @@ document.querySelectorAll('.rec-del-cloud,.rec-del-local').forEach(btn=>{
   };
 });
 ['recInterval','recVideoSec'].forEach(id=>$(id).addEventListener('input',()=>{recDirty=true;}));
+$('recScheduleToggle').onclick=()=>{REC_SETTINGS.scheduleEnabled=!REC_SETTINGS.scheduleEnabled;recDirty=true;renderScheduleRules();};
+$('recScheduleAdd').onclick=()=>{
+  if(!Array.isArray(REC_SETTINGS.scheduleRules))REC_SETTINGS.scheduleRules=[];
+  REC_SETTINGS.scheduleRules.push(newScheduleRule());recDirty=true;renderScheduleRules();
+};
+$('recPerfToggle').onclick=()=>{
+  if(!REC_SETTINGS.perfGuard)REC_SETTINGS.perfGuard=defaultRecSettings().perfGuard;
+  REC_SETTINGS.perfGuard.enabled=!REC_SETTINGS.perfGuard.enabled;recDirty=true;renderPerfGuard();
+};
+[['recPerfCpu','cpuThreshold'],['recPerfMem','memThreshold'],['recPerfCheck','checkSec'],['recPerfResume','resumeSec']].forEach(([id,key])=>{
+  $(id).addEventListener('input',()=>{
+    if(!REC_SETTINGS.perfGuard)REC_SETTINGS.perfGuard=defaultRecSettings().perfGuard;
+    REC_SETTINGS.perfGuard[key]=Math.max(1,Number($(id).value)||1);recDirty=true;
+  });
+});
 $('recSaveSettings').onclick=async()=>{
   if(!REC_CUR)return;
   const v=Math.max(1,Math.min(120,Number($('recInterval').value)||10));
   const vs=Math.max(1,Math.min(600,Number($('recVideoSec').value)||10));
   REC_SETTINGS.intervalMin=v;REC_SETTINGS.videoSeconds=vs;
+  if(!REC_SETTINGS.perfGuard)REC_SETTINGS.perfGuard=defaultRecSettings().perfGuard;
+  REC_SETTINGS.perfGuard.cpuThreshold=Math.max(50,Math.min(99,Number($('recPerfCpu').value)||90));
+  REC_SETTINGS.perfGuard.memThreshold=Math.max(50,Math.min(99,Number($('recPerfMem').value)||90));
+  REC_SETTINGS.perfGuard.checkSec=Math.max(3,Math.min(120,Number($('recPerfCheck').value)||10));
+  REC_SETTINGS.perfGuard.resumeSec=Math.max(5,Math.min(300,Number($('recPerfResume').value)||30));
   const res=await adminWrite('recorder_settings_set',{deviceId:REC_CUR.id,settings:REC_SETTINGS});
   const ok=!!(res&&res.ok);
   if(ok)recDirty=false;
@@ -1738,7 +1871,7 @@ setInterval(async ()=>{
         $('recDevTitle').textContent=(d.name||d.hostname||'未命名设备')+' · 记录';
         $('recDevMeta').textContent=recDevMetaText(d);
         if(!recDirty){
-          REC_SETTINGS=Object.assign({intervalMin:10,videoEnabled:true,videoSeconds:10,cameras:[],localSave:true,recordEnabled:true},d.settings||{});
+          REC_SETTINGS=mergeRecSettings(d.settings);
           renderRecSettings();
         }
       }
