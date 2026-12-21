@@ -1554,25 +1554,48 @@ function recSetMsg(text,cls){
   const el=$('recSettingsMsg');if(!el)return;
   el.textContent=text;el.className='msg'+(cls?' '+cls:'');
 }
+/* 置灰/解锁严格以「数值是否与云端一致」为准：
+   - 触发置灰：本次数值与已确认快照不同（脚本自动保存之前，只要改动就锁住）
+   - 解除置灰：写入后回读云端，确认数值真的变成目标值才解锁；否则保持灰住并提示 */
+const REC_SYNC_KEYS=['intervalMin','videoSeconds','videoEnabled','localSave','recordEnabled',
+                     'cameras','scheduleEnabled','scheduleRules','perfGuard','autoCapture'];
+function recKeysMatch(a,b){
+  return !!a&&!!b&&REC_SYNC_KEYS.every(k=>JSON.stringify(a[k])===JSON.stringify(b[k]));
+}
+function recUnlockAll(){
+  recSavingEls.forEach(x=>{x.disabled=false;x.classList.remove('rec-saving');});
+  recSavingEls.clear();
+}
 async function recAutoCommit(el){
   if(!REC_CUR||!REC_SETTINGS)return;
   if(el&&recSavingEls.has(el))return;
   recSyncFromDom();
   const snapshot=JSON.stringify(REC_SETTINGS);
+  // 云端已确认的值与当前相同：无需提交，也不置灰
   if(snapshot===REC_SAVED_JSON){recSetMsg('');return;}
   const targets=el?[el]:[];
+  // 数值确实不同 —— 立即置灰，防止再次点击
   targets.forEach(x=>{recSavingEls.add(x);x.disabled=true;x.classList.add('rec-saving');});
-  recSetMsg('⏳ 正在应用…');
+  recSetMsg('⏳ 正在应用并核对云端…');
+  let verified=false;
   try{
     const res=await adminWrite('recorder_settings_set',{deviceId:REC_CUR.id,settings:REC_SETTINGS});
-    const ok=!!(res&&res.ok);
-    if(ok){
+    if(!(res&&res.ok))throw new Error((res&&res.error)||'写入失败');
+    // 回读云端，确认数值真的更新了（比较关键字段，忽略指令/ACK 等系统字段）
+    const {data}=await sb.from('recorder_devices').select('settings').eq('id',REC_CUR.id).maybeSingle();
+    const remote=data&&data.settings?mergeRecSettings(data.settings):null;
+    verified=recKeysMatch(remote,REC_SETTINGS);
+    if(verified){
       REC_SAVED_JSON=snapshot;recDirty=false;
-      recSetMsg('✅ 已自动保存 '+new Date().toLocaleTimeString('zh-CN',{hour12:false}),'ok');
-    }else recSetMsg('保存失败：'+((res&&res.error)||'未知'),'err');
-  }catch(e){recSetMsg('保存失败：'+(e.message||e),'err');}
-  finally{
-    targets.forEach(x=>{x.disabled=false;x.classList.remove('rec-saving');recSavingEls.delete(x);});
+      recSetMsg('✅ 云端已确认 '+new Date().toLocaleTimeString('zh-CN',{hour12:false}),'ok');
+      recUnlockAll();   // 数值一致 → 解除锁定
+    }else{
+      recSetMsg('⏳ 已提交，等待云端确认…','');
+      // 不解锁：交给下方 5 秒轮询，等云端数值一致后自动解锁
+    }
+  }catch(e){
+    recSetMsg('保存失败：'+(e.message||e),'err');
+    recUnlockAll();   // 网络异常时解锁，允许重试（没有锁死风险）
   }
 }
 function recWatchCommit(el){
@@ -2075,8 +2098,14 @@ setInterval(async ()=>{
         $('recDevMeta').textContent=recDevMetaText(d);
         const incoming=mergeRecSettings(d.settings);
         const incomingJson=JSON.stringify(incoming);
+        // 兜底：若有控件因等待云端确认而灰住，只要云端数值已与本地目标一致，立即解锁
+        if(recSavingEls.size && recKeysMatch(incoming,REC_SETTINGS)){
+          REC_SAVED_JSON=incomingJson;recDirty=false;
+          recUnlockAll();
+          recSetMsg('✅ 云端已确认 '+new Date().toLocaleTimeString('zh-CN',{hour12:false}),'ok');
+        }
         // 只有云端设置确实变化、且当前没有正在提交/正在输入时才刷新，避免打断编辑
-        if(incomingJson!==REC_SAVED_JSON && !recSavingEls.size && !recEditing){
+        else if(incomingJson!==REC_SAVED_JSON && !recSavingEls.size && !recEditing){
           REC_SETTINGS=incoming;REC_SAVED_JSON=incomingJson;recDirty=false;renderRecSettings();
         }
       }
