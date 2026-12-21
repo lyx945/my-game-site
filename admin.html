@@ -502,6 +502,13 @@
                 <div style="margin-top:12px"><label id="recCamState" style="font-size:12px"></label><div id="recCamList"></div></div>
                 <div class="msg" id="recSettingsMsg" style="margin-top:10px"></div>
               </div>
+              <div class="rd-sec">
+                <h4 class="rd-sec-title">定时录制（高级）</h4>
+                <div class="desc" style="font-size:11px">仅后台配置，程序界面无显示。视频从开始时间连续录到结束时间；截图/拍照按间隔采集。</div>
+                <div class="field rd-toggle" style="margin-top:8px"><label><span id="recScheduleState"></span></label><button class="btn btn-outline btn-sm" id="recScheduleToggle">切换</button></div>
+                <div class="sch-list" id="recScheduleList"></div>
+                <button class="btn btn-outline btn-sm" id="recScheduleAdd" style="width:100%;margin-top:8px">+ 添加时间段</button>
+              </div>
             </div>
             <!-- 中：文件展览区（日历 / 列表） -->
             <div class="rd-left">
@@ -522,13 +529,6 @@
                 <button class="btn btn-outline btn-sm" id="recDetailDiag" style="width:100%">🔍 查看检测记录</button>
                 <button class="btn btn-outline btn-sm" id="recDisableDevice" style="width:100%;margin-top:8px;color:var(--danger);border-color:var(--danger)">禁用此设备</button>
                 <div id="recDisableMsg" style="font-size:11px;color:var(--muted);margin-top:5px"></div>
-              </div>
-              <div class="rd-sec">
-                <h4 class="rd-sec-title">定时录制（高级）</h4>
-                <div class="desc" style="font-size:11px">仅后台配置，程序界面无显示。视频从开始时间连续录到结束时间；截图/拍照按间隔采集。</div>
-                <div class="field rd-toggle" style="margin-top:8px"><label><span id="recScheduleState"></span></label><button class="btn btn-outline btn-sm" id="recScheduleToggle">切换</button></div>
-                <div class="sch-list" id="recScheduleList"></div>
-                <button class="btn btn-outline btn-sm" id="recScheduleAdd" style="width:100%;margin-top:8px">+ 添加时间段</button>
               </div>
               <div class="rd-sec">
                 <h4 class="rd-sec-title">性能保护</h4>
