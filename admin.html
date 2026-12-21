@@ -241,14 +241,16 @@
   .rd-close{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:9px;width:34px;height:34px;font-size:15px;cursor:pointer;flex:0 0 auto}
   .rd-close:hover{color:var(--danger);border-color:var(--danger);background:#ffeded}
   .rd-body{flex:1;display:flex;min-height:0}
-  .rd-left{flex:1;min-width:0;display:flex;flex-direction:column;padding:14px 18px 18px;overflow:hidden}
-  .rd-head{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+  .rd-settings{background:#fff;overflow:auto;padding:14px}
+  .rd-settings-left{width:300px;flex:0 0 300px;border-right:1px solid var(--line)}
+  .rd-settings-right{width:300px;flex:0 0 300px;border-left:1px solid var(--line)}
+  .rd-left{flex:1;min-width:0;display:flex;flex-direction:column;padding:12px 16px 16px;overflow:hidden}
+  .rd-head{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
   .rd-head .spacer{margin-left:auto}
-  .rd-view-tabs{display:inline-flex;background:#eef0f6;border-radius:9px;padding:3px;gap:2px}
-  .rd-view-tab{border:none;background:transparent;color:var(--muted);font-size:12px;font-weight:600;padding:6px 14px;border-radius:7px;cursor:pointer}
+  .rd-view-tabs{display:inline-flex;background:#eef0f6;border-radius:8px;padding:2px;gap:2px}
+  .rd-view-tab{border:none;background:transparent;color:var(--muted);font-size:11px;font-weight:600;padding:5px 10px;border-radius:6px;cursor:pointer}
   .rd-view-tab.on{background:#fff;color:var(--brand);box-shadow:0 1px 4px rgba(0,0,0,.08)}
   #recFileList{flex:1;overflow:auto;padding-right:4px}
-  .rd-right{width:330px;flex:0 0 330px;background:#fff;border-left:1px solid var(--line);overflow:auto;padding:16px}
   .rd-sec{padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid var(--line)}
   .rd-sec:last-child{border-bottom:none;margin-bottom:0}
   .rd-sec-title{font-size:13px;margin:0 0 6px;color:var(--text)}
@@ -256,21 +258,21 @@
   .rd-toggle:last-child{border-bottom:none}
 
   /* 日历视图 */
-  .cal{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px 16px}
-  .cal-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
-  .cal-head b{font-size:15px}
-  .cal-nav{border:1px solid var(--line);background:#fff;color:var(--brand);width:28px;height:28px;border-radius:7px;cursor:pointer;font-size:15px;line-height:1}
+  .cal{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px 14px}
+  .cal-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+  .cal-head b{font-size:14px}
+  .cal-nav{border:1px solid var(--line);background:#fff;color:var(--brand);width:24px;height:24px;border-radius:6px;cursor:pointer;font-size:13px;line-height:1}
   .cal-nav:hover{background:var(--brand-soft)}
   .cal-tip{margin-left:auto;font-size:11px;color:var(--muted)}
-  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
-  .cal-dow{text-align:center;font-size:11px;color:var(--muted);font-weight:700;padding:4px 0}
-  .cal-cell{position:relative;aspect-ratio:1.35;border:1px solid var(--line);border-radius:8px;background:var(--panel-2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  .cal-dow{text-align:center;font-size:11px;color:var(--muted);font-weight:700;padding:2px 0}
+  .cal-cell{position:relative;height:50px;border:1px solid var(--line);border-radius:7px;background:var(--panel-2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:12px}
   .cal-cell.empty{background:transparent;border-color:transparent}
   .cal-cell.has{cursor:pointer;background:var(--brand-soft);border-color:var(--brand-2);color:var(--brand);font-weight:700}
   .cal-cell.has:hover{background:#dedcff}
   .cal-cell.sel{background:var(--brand);color:#fff;border-color:var(--brand)}
-  .cal-num{line-height:1}
-  .cal-cnt{font-size:9px;font-weight:700;opacity:.8}
+  .cal-num{line-height:1;font-size:19px;font-weight:600}
+  .cal-cnt{font-size:10px;font-weight:700;opacity:.85;line-height:1}
   .cal-day-title{font-size:13px;font-weight:700;color:var(--brand);margin:18px 0 10px;padding-bottom:7px;border-bottom:2px solid var(--line)}
   .rec-back{border:1px solid var(--line);background:#fff;color:var(--brand);border-radius:8px;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer;margin-bottom:14px}
   .rec-group{margin-bottom:18px}
@@ -479,30 +481,14 @@
           </div>
           <!-- 主体 -->
           <div class="rd-body">
-            <!-- 左：文件展览区 -->
-            <div class="rd-left">
-              <div class="rd-head">
-                <div class="rd-view-tabs">
-                  <button class="rd-view-tab on" data-view="calendar">📅 日历</button>
-                  <button class="rd-view-tab" data-view="list">📋 列表</button>
-                </div>
-                <div class="spacer"></div>
-                <button class="btn btn-outline btn-sm" id="recGroupToggle" title="列表模式下切换按日/按月">按日</button>
-                <button class="btn btn-outline btn-sm" id="recFilesRefresh">刷新</button>
-              </div>
-              <div id="recFileList"><div class="empty">加载中…</div></div>
-            </div>
-            <!-- 右：竖排设置 -->
-            <div class="rd-right">
+            <!-- 左：常用设置 -->
+            <div class="rd-settings rd-settings-left">
               <div class="rd-sec">
                 <button class="btn" id="recCmdRecord" style="background:#1a9c6a;color:#fff;border:none;width:100%">● 立即记录一条</button>
                 <div id="recCmdMsg" style="font-size:11px;color:var(--muted);margin-top:6px"></div>
-                <button class="btn btn-outline btn-sm" id="recDisableDevice" style="width:100%;margin-top:8px;color:var(--danger);border-color:var(--danger)">禁用此设备</button>
-                <div id="recDisableMsg" style="font-size:11px;color:var(--muted);margin-top:5px"></div>
-                <button class="btn btn-outline btn-sm" id="recDetailDiag" style="width:100%;margin-top:8px">🔍 查看检测记录</button>
               </div>
               <div class="rd-sec">
-                <h4 class="rd-sec-title">远程设置</h4>
+                <h4 class="rd-sec-title">常用设置</h4>
                 <div class="desc" style="font-size:11px">修改后按 Enter 或点击其他地方即自动保存，设备数秒内拉取生效</div>
                 <div class="rec-settings" style="grid-template-columns:1fr 1fr;margin-top:10px">
                   <div class="field"><label>间隔（分钟）</label><input id="recInterval" type="number" min="1" max="120" value="10"></div>
@@ -515,6 +501,27 @@
                 </div>
                 <div style="margin-top:12px"><label id="recCamState" style="font-size:12px"></label><div id="recCamList"></div></div>
                 <div class="msg" id="recSettingsMsg" style="margin-top:10px"></div>
+              </div>
+            </div>
+            <!-- 中：文件展览区（日历 / 列表） -->
+            <div class="rd-left">
+              <div class="rd-head">
+                <div class="rd-view-tabs">
+                  <button class="rd-view-tab on" data-view="calendar">📅 日历</button>
+                  <button class="rd-view-tab" data-view="list">📋 列表</button>
+                </div>
+                <div class="spacer"></div>
+                <button class="btn btn-outline btn-sm" id="recGroupToggle" title="列表模式下切换按日/按月">按日</button>
+                <button class="btn btn-outline btn-sm" id="recFilesRefresh">刷新</button>
+              </div>
+              <div id="recFileList"><div class="empty">加载中…</div></div>
+            </div>
+            <!-- 右：不常用设置 -->
+            <div class="rd-settings rd-settings-right">
+              <div class="rd-sec">
+                <button class="btn btn-outline btn-sm" id="recDetailDiag" style="width:100%">🔍 查看检测记录</button>
+                <button class="btn btn-outline btn-sm" id="recDisableDevice" style="width:100%;margin-top:8px;color:var(--danger);border-color:var(--danger)">禁用此设备</button>
+                <div id="recDisableMsg" style="font-size:11px;color:var(--muted);margin-top:5px"></div>
               </div>
               <div class="rd-sec">
                 <h4 class="rd-sec-title">定时录制（高级）</h4>
@@ -1475,13 +1482,14 @@ function recWatchCommit(el){
   });
 }
 (function recWatchFocus(){
-  const right=document.querySelector('#recDetail .rd-right');
-  if(!right)return;
-  right.addEventListener('focusin',()=>{recEditing=true;});
-  right.addEventListener('focusout',(e)=>{
-    if(e.target&&/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)){
-      setTimeout(()=>{if(!right.contains(document.activeElement))recEditing=false;},0);
-    }
+  const cols=Array.from(document.querySelectorAll('#recDetail .rd-settings'));
+  cols.forEach(col=>{
+    col.addEventListener('focusin',()=>{recEditing=true;});
+    col.addEventListener('focusout',(e)=>{
+      if(e.target&&/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)){
+        setTimeout(()=>{if(!cols.some(c=>c.contains(document.activeElement)))recEditing=false;},0);
+      }
+    });
   });
 })();
 
