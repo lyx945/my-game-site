@@ -1291,10 +1291,18 @@ function loadDownloadCfg(){
     var sig=JSON.stringify(c);
     if(sig===dlCfgSignature)return;
     dlCfgSignature=sig;
-    // 是否显示：隐藏时整个下载分区不渲染
+    // 是否显示：隐藏时整个下载分区与所有导航入口都不渲染
+    var show=c.visible!==false;
     var sec=document.getElementById('download');
-    if(sec)sec.style.display=(c.visible===false)?'none':'';
-    if(c.visible===false)return;
+    if(sec)sec.style.display=show?'':'none';
+    // 桌面导航、移动菜单、页脚里的「下载」入口一起隐藏/恢复
+    var links=document.querySelectorAll('a[href="#download"]');
+    for(var i=0;i<links.length;i++){
+      var a=links[i], host=a.parentElement;
+      var target=(host&&(host.tagName==='LI'||host.classList.contains('nav-item')||host.classList.contains('story-link-wrap')))?host:a;
+      target.style.display=show?'':'none';
+    }
+    if(!show)return;
     // 动态覆盖卡片字段
     if(c.title)CRS_APP.title=c.title;
     if(c.cover_url)CRS_APP.cover=c.cover_url;
