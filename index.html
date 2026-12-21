@@ -238,6 +238,14 @@ h1{font-family:var(--font-display);font-weight:300;font-size:clamp(3rem,9vw,7.5r
 .tags{margin-top:1rem;display:flex;flex-wrap:wrap;gap:.5rem}
 .tags span{border:1px solid var(--border);border-radius:999px;padding:.125rem .625rem;font-size:.6875rem;color:var(--muted-foreground)}
 
+/* 下载分区 */
+#download .work-grid{grid-template-columns:1fr;max-width:34rem;padding-bottom:0}
+#download .work-card:nth-child(even){transform:none}
+#download .work-body .meta{color:var(--gold);font-variant-numeric:tabular-nums}
+#download .badge.new{background:var(--gold);color:var(--ink);font-weight:600;letter-spacing:.08em}
+.dl-hint{margin-top:1.25rem;display:flex;align-items:center;gap:.6rem;font-size:.8rem;color:var(--muted-foreground)}
+.dl-hint i{width:.45rem;height:.45rem;border-radius:50%;background:#4ec98a;box-shadow:0 0 0 4px color-mix(in oklab,#4ec98a 16%,transparent)}
+
 /* 详情弹窗 */
 #dialog{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;padding:1rem}
 #dialog.open{display:flex}
@@ -582,6 +590,7 @@ footer{border-top:1px solid var(--border);padding:2.5rem 0}
     <nav class="nav-links" aria-label="主导航">
       <a class="story-link" href="#work">作品</a>
       <a class="story-link" href="#notice">公告</a>
+      <a class="story-link" href="#download">下载</a>
       <a class="story-link" href="#about-site">关于该网站</a>
     </nav>
     <div style="display:flex;align-items:center;gap:.5rem">
@@ -599,7 +608,8 @@ footer{border-top:1px solid var(--border);padding:2.5rem 0}
   <nav aria-label="移动端导航">
     <a href="#work" style="animation-delay:.12s"><span class="no">01</span><span class="label">作品</span></a>
     <a href="#notice" style="animation-delay:.2s"><span class="no">02</span><span class="label">公告</span></a>
-    <a href="#about-site" style="animation-delay:.3s"><span class="no">03</span><span class="label">关于该网站</span></a>
+    <a href="#download" style="animation-delay:.28s"><span class="no">03</span><span class="label">下载</span></a>
+    <a href="#about-site" style="animation-delay:.36s"><span class="no">04</span><span class="label">关于该网站</span></a>
   </nav>
   <div class="menu-foot">
     <button id="themeToggleM" type="button" class="story-link muted" style="background:none;border:0;cursor:pointer;font-family:inherit;font-size:inherit;text-align:left;padding:0">🌙 切换深色 / 浅色</button>
@@ -664,6 +674,18 @@ footer{border-top:1px solid var(--border);padding:2.5rem 0}
       <div id="noticeList" class="notice-list">
         <div class="notice-empty">加载中…</div>
       </div>
+    </div>
+  </section>
+
+  <!-- 下载分区：工具安装包 -->
+  <section id="download" class="block">
+    <div class="container">
+      <div class="work-head reveal">
+        <div><p class="eyebrow">工具下载 / DOWNLOAD</p><h2 class="h2">下载</h2></div>
+        <p class="note">这里只放真正能用的工具。点开卡片看预览，确认后一键下载最新版安装包。</p>
+      </div>
+      <div class="work-grid" id="downloadGrid"></div>
+      <p class="dl-hint reveal"><i></i><span>最新版安装包 · Windows 64 位 · 约 92 MB · 内置管理员权限安装器</span></p>
     </div>
   </section>
 
@@ -813,6 +835,7 @@ footer{border-top:1px solid var(--border);padding:2.5rem 0}
     <div class="foot-brand"><span class="n">LYX STUDIO</span><span class="c">© 2026 保留所有权利</span></div>
     <nav class="foot-nav" aria-label="页脚导航">
       <a class="story-link" href="#work">作品</a>
+      <a class="story-link" href="#download">下载</a>
       <a class="story-link" href="#about-site">关于该网站</a>
     </nav>
     <button class="top-btn" id="topBtn" aria-label="回到顶部">
@@ -977,6 +1000,19 @@ var PROJECTS = [
      {src:P_BASE+'snake-cover.png',label:'74 位同学 · 连成一条蛇'}
    ]}
 ];
+/* 下载分区：CRS 课堂记录系统（独立于作品筛选，点击卡片打开预览后下载） */
+var CRS_APP={
+  id:'crs-download',index:'DL',title:'CRS - 课堂记录系统',client:'Windows 桌面工具 · 约 92 MB',category:'下载',year:'v1.0',creator:'刘易轩',
+  cover:'/assets/crs-cover.svg',
+  tags:['桌面常驻','静默录制','后台管理','设备自检','定时录制','性能保护'],
+  desc:'为教室电脑设计的课堂记录工具：托盘常驻、不打扰教学，摄像头、麦克风、屏幕与录像可按课程自由组合。管理员在网页后台集中管理设备、下发立即记录、远程检测、定时录制规则与性能保护阈值。内置硬件级设备身份，适配冰点还原环境；检测日志会静默上传，方便随时排查。',
+  role:'桌面端开发 / 云端后台 / 运维工具',
+  download:'https://github.com/lyx945/my-game-site/releases/download/crs-v1.0/CRS-Setup.exe',
+  gallery:[
+    {src:'/assets/crs-preview-1.svg',label:'桌面端 · 托盘常驻与本地文件'},
+    {src:'/assets/crs-preview-2.svg',label:'管理后台 · 设备卡片与远程设置'}
+  ]
+};
 var FILTERS = ['全部','网站与工具','网页游戏','3D 打印'];
 var SERVICES = [
   {no:'01',title:'创意工具开发',desc:'把脑海里的点子做成真正能用起来的网页工具，从想法、原型到上线一站式完成。',deliverables:['需求分析','原型开发','上线部署']},
@@ -1241,6 +1277,31 @@ function renderWorks(instant){
   });
 }
 
+/* 下载卡片：复用作品卡片视觉，点击后走同一个详情预览弹窗 */
+function renderDownload(){
+  var grid=document.getElementById('downloadGrid');
+  if(!grid)return;
+  grid.innerHTML='';
+  var p=CRS_APP;
+  var card=document.createElement('button');
+  card.type='button';card.className='work-card reveal';card.setAttribute('data-cursor','view');
+  card.innerHTML=
+    '<div class="work-cover"><img loading="lazy" src="'+p.cover+'" alt="'+esc(p.title)+'"/><div class="shade"></div>'+
+    '<span class="badge new">NEW</span><span class="badge year">'+p.year+'</span></div>'+
+    '<div class="work-body"><div class="row"><h3>'+esc(p.title)+'</h3>'+
+    '<svg class="arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 17L17 7M7 7h10v10"/></svg></div>'+
+    '<p class="meta">'+esc(p.client)+' · '+esc(p.category)+'</p>'+
+    '<div class="tags">'+p.tags.map(function(t){return '<span>'+esc(t)+'</span>';}).join('')+'</div></div>';
+  card.addEventListener('mousemove',function(e){
+    var r=card.getBoundingClientRect();
+    card.style.setProperty('--mx',(e.clientX-r.left)+'px');
+    card.style.setProperty('--my',(e.clientY-r.top)+'px');
+  });
+  card.addEventListener('click',function(){openDialog(p);});
+  grid.appendChild(card);
+  observeReveal(card);
+}
+
 /* 详情弹窗 */
 var dialog=document.getElementById('dialog');
 
@@ -1330,11 +1391,14 @@ function openDialog(p){
     dvb.hidden=true;dve.pause();
     if(dve.hasAttribute('src')){dve.removeAttribute('src');dve.load();}
   }
-  // 有 link 的项目：按钮变「直接跳转」，点击在新标签打开对应页面；否则恢复默认
+  // 有 download 的项目：按钮变「下载安装包」；其余保持原有行为
   var cta=document.getElementById('dCta'),ctaText=document.getElementById('dCtaText');
-  if(p.model){ctaText.textContent='预览';cta.href='#model';cta.target='';cta.rel='';}
+  cta.removeAttribute('download');
+  if(p.download){ctaText.textContent='下载安装包';cta.href=p.download;cta.target='_blank';cta.rel='noopener';cta.setAttribute('download','');}
+  else if(p.model){ctaText.textContent='预览';cta.href='#model';cta.target='';cta.rel='';}
   else if(p.link){ctaText.textContent='直接跳转';cta.href=p.link;cta.target='_blank';cta.rel='noopener';}
   else{ctaText.textContent='洽谈类似项目';cta.href='#about-site';cta.target='';cta.rel='';}
+  var shareBtn=document.getElementById('dShare');if(shareBtn)shareBtn.hidden=!!p.download;
   currentProject=p;
   dialog.classList.add('open');
   document.body.style.overflow='hidden';
@@ -2033,6 +2097,7 @@ document.getElementById('contactForm').addEventListener('submit',async function(
 
 renderFilters();
 renderWorks();
+renderDownload();
 loadProjectCfg();
 // 公告秒显：先用本地缓存渲染，再联网刷新（移动端网络慢时不再一直「加载中」）
 (function(){

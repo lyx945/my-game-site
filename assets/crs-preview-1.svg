@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-label="CRS 程序界面预览">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f131a"/><stop offset="1" stop-color="#1a1f28"/></linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f4d98a"/><stop offset="1" stop-color="#b8873c"/></linearGradient>
+    <filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="20" stdDeviation="30" flood-color="#000" flood-opacity=".55"/></filter>
+  </defs>
+  <rect width="1600" height="900" fill="url(#bg)"/>
+  <text x="80" y="98" font-family="Inter, 'Microsoft YaHei', sans-serif" font-size="22" fill="#d6b46a" letter-spacing="4">CRS · LOCAL CONSOLE</text>
+  <text x="80" y="160" font-family="Inter, 'Microsoft YaHei', sans-serif" font-size="52" fill="#f4efe4">桌面端静默运行，托盘随时查看</text>
+
+  <g transform="translate(80 230)" filter="url(#sh)">
+    <rect width="640" height="560" rx="28" fill="#171c24" stroke="#d6b46a" stroke-opacity=".28"/>
+    <rect x="0" y="0" width="640" height="72" rx="28" fill="#20262f"/>
+    <rect x="0" y="48" width="640" height="24" fill="#20262f"/>
+    <circle cx="38" cy="36" r="9" fill="#d6b46a"/><text x="60" y="44" font-family="Inter, 'Microsoft YaHei', sans-serif" font-size="22" fill="#f4efe4">CRS 课堂记录系统</text>
+    <text x="520" y="44" font-family="Inter, sans-serif" font-size="16" fill="#9aa3b2">v1.0</text>
+
+    <rect x="36" y="104" width="568" height="118" rx="18" fill="#212731" stroke="#ffffff" stroke-opacity=".05"/>
+    <text x="64" y="146" font-family="Inter, 'Microsoft YaHei', sans-serif" font-size="18" fill="#9aa3b2">运行状态</text>
+    <circle cx="80" cy="190" r="10" fill="#4ec98a"/><text x="102" y="198" font-family="Inter, 'Microsoft YaHei', sans-serif" font-size="24" fill="#f4efe4">记录中</text>
+    <text x="410" y="198" font-family="Inter, 'Microsoft YaHei', sans-serif" font-size="18" fill="#9aa3b2">下次记录 09:40</text>
+
+    <rect x="36" y="246" width="568" height="120" rx="18" fill="#212731" stroke="#ffffff" stroke-opacity=".05"/>
+    <text x="64" y="288" font-family="Inter, 'Microsoft YaHei', sans-serif" font-size="18" fill="#9aa3b2">今日记录</text>
+    <text x="64" y="340" font-family="Inter, 'Microsoft YaHei', sans-serif" font-size="42" fill="url(#gold)">6</text>
+    <text x="126" y="338" font-family="Inter, 'Microsoft YaHei', sans-serif" font-size="18" fill="#9aa3b2">条 · 上次 09:30</text>
+
+    <rect x="36" y="390" width="568" height="130" rx="18" fill="#212731" stroke="#ffffff" stroke-opacity=".05"/>
+    <text x="64" y="432" font-family="Inter, 'Microsoft YaHei', sans-serif" font-size="18" fill="#9aa3b2">设备检测</text>
+    <text x="64" y="476" font-family="Inter, 'Microsoft YaHei', sans-serif" font-size="22" fill="#4ec98a">✓ 摄像头   ✓ 麦克风   ✓ 网络</text>
+    <rect x="64" y="492" width="180" height="12" rx="6" fill="#d6b46a" opacity=".25"/><rect x="64" y="492" width="128" height="12" rx="6" fill="#d6b46a"/>
+  </g>
+
+  <g transform="translate(790 230)" filter="url(#sh)">
+    <rect width="730" height="560" rx="28" fill="#171c24" stroke="#d6b46a" stroke-opacity=".28"/>
+    <rect x="0" y="0" width="730" height="72" rx="28" fill="#20262f"/><rect x="0" y="48" width="730" height="24" fill="#20262f"/>
+    <text x="36" y="44" font-family="Inter, 'Microsoft YaHei', sans-serif" font-size="22" fill="#f4efe4">本机文件 · 2026-12-21</text>
+    <g font-family="Inter, 'Microsoft YaHei', sans-serif" font-size="18" fill="#d8dde5">
+      <rect x="36" y="104" width="658" height="72" rx="14" fill="#212731"/><text x="62" y="148">09_30_12.zip</text><text x="520" y="148" fill="#9aa3b2">2.4 MB</text>
+      <rect x="36" y="190" width="658" height="72" rx="14" fill="#212731"/><text x="62" y="234">09_20_08.zip</text><text x="520" y="234" fill="#9aa3b2">2.1 MB</text>
+      <rect x="36" y="276" width="658" height="72" rx="14" fill="#212731"/><text x="62" y="320">09_10_05.zip</text><text x="520" y="320" fill="#9aa3b2">2.6 MB</text>
+      <rect x="36" y="362" width="658" height="72" rx="14" fill="#212731"/><text x="62" y="406">09_00_02.zip</text><text x="520" y="406" fill="#9aa3b2">2.3 MB</text>
+    </g>
+    <rect x="36" y="466" width="300" height="60" rx="30" fill="#d6b46a" opacity=".16"/>
+    <text x="86" y="504" font-family="Inter, 'Microsoft YaHei', sans-serif" font-size="20" fill="#f4d98a">打开保存文件夹</text>
+  </g>
+</svg>
