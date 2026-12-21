@@ -304,6 +304,7 @@
   .rec-err .e-time{font-size:11px;color:var(--muted);margin-left:auto}
   .rec-settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
   .rec-settings .field{margin-bottom:0}
+  .rec-saving{opacity:.45!important;filter:grayscale(.5);cursor:not-allowed!important}
   .rec-pill{display:inline-block;font-size:10px;font-weight:700;padding:2px 8px;border-radius:9px;background:#eef7f2;color:#1a9c6a}
   .rec-pill.off{background:#f2f3f6;color:#9198ab}
   .rec-cam-row{display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;margin-top:5px;font-size:12px;transition:opacity .2s}
@@ -502,7 +503,7 @@
               </div>
               <div class="rd-sec">
                 <h4 class="rd-sec-title">远程设置</h4>
-                <div class="desc" style="font-size:11px">保存后设备在数秒内拉取生效</div>
+                <div class="desc" style="font-size:11px">修改后按 Enter 或点击其他地方即自动保存，设备数秒内拉取生效</div>
                 <div class="rec-settings" style="grid-template-columns:1fr 1fr;margin-top:10px">
                   <div class="field"><label>间隔（分钟）</label><input id="recInterval" type="number" min="1" max="120" value="10"></div>
                   <div class="field"><label>录像时长（秒）</label><input id="recVideoSec" type="number" min="1" max="600" value="10"></div>
@@ -513,8 +514,7 @@
                   <div class="field rd-toggle"><label><span id="recLocalState"></span></label><button class="btn btn-outline btn-sm" id="recLocalToggle">切换</button></div>
                 </div>
                 <div style="margin-top:12px"><label id="recCamState" style="font-size:12px"></label><div id="recCamList"></div></div>
-                <button class="btn" id="recSaveSettings" style="margin-top:12px;width:100%">保存设置</button>
-                <div class="msg" id="recSettingsMsg"></div>
+                <div class="msg" id="recSettingsMsg" style="margin-top:10px"></div>
               </div>
               <div class="rd-sec">
                 <h4 class="rd-sec-title">定时录制（高级）</h4>
@@ -1275,6 +1275,9 @@ async function loadRecDevices(){
 }
 
 let recDirty=false;        // 用户正在编辑设置时，自动刷新不覆盖输入框
+let REC_SAVED_JSON='';     // 最近一次成功写入云端的设置快照
+let recSavingEls=new Set(); // 正在提交中、临时禁用的控件
+let recEditing=false;       // 用户正在输入，自动刷新不抢焦点
 async function openRecDevice(id){
   if(!sb)return;
   try{
@@ -1282,6 +1285,8 @@ async function openRecDevice(id){
     if(!d)return;
     REC_CUR=d;recDirty=false;
     REC_SETTINGS=mergeRecSettings(d.settings);
+    REC_SAVED_JSON=JSON.stringify(REC_SETTINGS);
+    recSavingEls.clear();recEditing=false;
     $('recDevTitle').textContent=(d.name||d.hostname||'未命名设备');
     $('recDevMeta').textContent=recDevMetaText(d);
     $('recDetail').classList.remove('hidden');
@@ -1345,10 +1350,13 @@ function renderScheduleRules(){
       if(key==='enabled'){const row=el.closest('.sch-rule');if(row)row.classList.toggle('off',!el.checked);}
       if(key==='unit'){const row=el.closest('.sch-rule');const days=row&&row.querySelector('.sch-days');if(days)days.style.display=el.value==='week'?'':'none';}
     };
-    el.addEventListener(el.type==='checkbox'||el.tagName==='SELECT'?'change':'input',handler);
+    const instant=(el.type==='checkbox'||el.tagName==='SELECT');
+    el.addEventListener(instant?'change':'input',handler);
+    el.addEventListener('change',()=>recAutoCommit(el));
+    if(!instant)el.addEventListener('keydown',(e)=>{if(e.key==='Enter'){e.preventDefault();recAutoCommit(el);}});
   });
   box.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{
-    REC_SETTINGS.scheduleRules.splice(Number(b.getAttribute('data-del')),1);recDirty=true;renderScheduleRules();
+    REC_SETTINGS.scheduleRules.splice(Number(b.getAttribute('data-del')),1);recDirty=true;renderScheduleRules();recAutoCommit();
   });
 }
 function renderPerfGuard(){
@@ -1397,6 +1405,7 @@ function renderRecSettings(){
           if(row)row.style.opacity=inp.checked?'1':'.5';
           const onN=(REC_SETTINGS.cameras||[]).filter(c=>c.enabled!==false).length;
           $('recCamState').innerHTML='摄像头 <span class="rec-pill '+(onN?'':'off')+'">'+onN+' / '+REC_SETTINGS.cameras.length+' 路开启</span>';
+          recAutoCommit(inp);
         }
       };
     });
@@ -1407,6 +1416,74 @@ function renderRecSettings(){
   renderPerfGuard();
   renderAutoCapture();
 }
+
+/* ====== 设置即时自动保存：修改后按 Enter 或失焦即写入云端并下发设备 ====== */
+function recSyncFromDom(){
+  if(!REC_SETTINGS)return;
+  const num=(id,min,max,def)=>{
+    const el=$(id);if(!el)return def;
+    const n=Number(el.value);
+    return Math.max(min,Math.min(max,Number.isFinite(n)?n:def));
+  };
+  REC_SETTINGS.intervalMin=num('recInterval',1,120,10);
+  REC_SETTINGS.videoSeconds=num('recVideoSec',1,600,10);
+  if(!REC_SETTINGS.perfGuard)REC_SETTINGS.perfGuard=defaultRecSettings().perfGuard;
+  const g=REC_SETTINGS.perfGuard;
+  g.cpuThreshold=num('recPerfCpu',50,99,90);
+  g.memThreshold=num('recPerfMem',50,99,90);
+  g.checkSec=num('recPerfCheck',3,120,10);
+  g.resumeSec=num('recPerfResume',5,300,30);
+  if(!REC_SETTINGS.autoCapture)REC_SETTINGS.autoCapture=defaultRecSettings().autoCapture;
+  const a=REC_SETTINGS.autoCapture;
+  a.threshold=num('recAutoThreshold',1,100,12);
+  a.cooldownSec=num('recAutoCooldown',0,3600,30);
+  a.sampleSec=num('recAutoSample',1,60,5);
+  a.maxPerHour=num('recAutoMax',1,1000,120);
+  a.pixelTolerance=num('recAutoTolerance',0,128,24);
+}
+function recSetMsg(text,cls){
+  const el=$('recSettingsMsg');if(!el)return;
+  el.textContent=text;el.className='msg'+(cls?' '+cls:'');
+}
+async function recAutoCommit(el){
+  if(!REC_CUR||!REC_SETTINGS)return;
+  if(el&&recSavingEls.has(el))return;
+  recSyncFromDom();
+  const snapshot=JSON.stringify(REC_SETTINGS);
+  if(snapshot===REC_SAVED_JSON){recSetMsg('');return;}
+  const targets=el?[el]:[];
+  targets.forEach(x=>{recSavingEls.add(x);x.disabled=true;x.classList.add('rec-saving');});
+  recSetMsg('⏳ 正在应用…');
+  try{
+    const res=await adminWrite('recorder_settings_set',{deviceId:REC_CUR.id,settings:REC_SETTINGS});
+    const ok=!!(res&&res.ok);
+    if(ok){
+      REC_SAVED_JSON=snapshot;recDirty=false;
+      recSetMsg('✅ 已自动保存 '+new Date().toLocaleTimeString('zh-CN',{hour12:false}),'ok');
+    }else recSetMsg('保存失败：'+((res&&res.error)||'未知'),'err');
+  }catch(e){recSetMsg('保存失败：'+(e.message||e),'err');}
+  finally{
+    targets.forEach(x=>{x.disabled=false;x.classList.remove('rec-saving');recSavingEls.delete(x);});
+  }
+}
+function recWatchCommit(el){
+  if(!el)return;
+  el.addEventListener('input',()=>{recDirty=true;});
+  el.addEventListener('change',()=>recAutoCommit(el));
+  el.addEventListener('keydown',(e)=>{
+    if(e.key==='Enter'){e.preventDefault();recAutoCommit(el);}
+  });
+}
+(function recWatchFocus(){
+  const right=document.querySelector('#recDetail .rd-right');
+  if(!right)return;
+  right.addEventListener('focusin',()=>{recEditing=true;});
+  right.addEventListener('focusout',(e)=>{
+    if(e.target&&/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)){
+      setTimeout(()=>{if(!right.contains(document.activeElement))recEditing=false;},0);
+    }
+  });
+})();
 
 let REC_GROUP='day';   // 列表模式下：按日 / 按月
 let REC_VIEW='calendar'; // calendar / list
@@ -1822,16 +1899,13 @@ $('recErrResolveAll').onclick=async()=>{
   const res=await adminWrite('recorder_error_resolve',{ids,resolved:true});
   if(res&&res.ok){toast('已全部标记为已解决');loadRecErrors();}else toast('操作失败');
 };
-$('recVideoToggle').onclick=()=>{REC_SETTINGS.videoEnabled=!REC_SETTINGS.videoEnabled;recDirty=true;renderRecSettings();};
-$('recLocalToggle').onclick=()=>{REC_SETTINGS.localSave=!REC_SETTINGS.localSave;recDirty=true;renderRecSettings();};
-$('recMasterToggle').onclick=async()=>{
+$('recVideoToggle').onclick=()=>{REC_SETTINGS.videoEnabled=!REC_SETTINGS.videoEnabled;recDirty=true;renderRecSettings();recAutoCommit($('recVideoToggle'));};
+$('recLocalToggle').onclick=()=>{REC_SETTINGS.localSave=!REC_SETTINGS.localSave;recDirty=true;renderRecSettings();recAutoCommit($('recLocalToggle'));};
+$('recMasterToggle').onclick=()=>{
   if(!REC_CUR)return;
   REC_SETTINGS.recordEnabled=REC_SETTINGS.recordEnabled===false;
   renderRecSettings();
-  // 总开关即时下发（不必等点保存），确保实时生效
-  const res=await adminWrite('recorder_settings_set',{deviceId:REC_CUR.id,settings:{recordEnabled:REC_SETTINGS.recordEnabled}});
-  if(res&&res.ok){toast(REC_SETTINGS.recordEnabled?'已开启记录':'已关闭记录');recDirty=false;}
-  else toast('下发失败：'+((res&&res.error)||'未知'));
+  recAutoCommit($('recMasterToggle'));
 };
 /* 数据删除：云端直删 / 本地下发指令 */
 document.querySelectorAll('.rec-del-cloud,.rec-del-local').forEach(btn=>{
@@ -1861,53 +1935,19 @@ document.querySelectorAll('.rec-del-cloud,.rec-del-local').forEach(btn=>{
     btn.disabled=false;
   };
 });
-['recInterval','recVideoSec'].forEach(id=>$(id).addEventListener('input',()=>{recDirty=true;}));
-$('recScheduleToggle').onclick=()=>{REC_SETTINGS.scheduleEnabled=!REC_SETTINGS.scheduleEnabled;recDirty=true;renderScheduleRules();};
+['recInterval','recVideoSec','recPerfCpu','recPerfMem','recPerfCheck','recPerfResume','recAutoThreshold','recAutoCooldown','recAutoSample','recAutoMax','recAutoTolerance'].forEach(id=>recWatchCommit($(id)));
+$('recScheduleToggle').onclick=()=>{REC_SETTINGS.scheduleEnabled=!REC_SETTINGS.scheduleEnabled;recDirty=true;renderScheduleRules();recAutoCommit($('recScheduleToggle'));};
 $('recScheduleAdd').onclick=()=>{
   if(!Array.isArray(REC_SETTINGS.scheduleRules))REC_SETTINGS.scheduleRules=[];
-  REC_SETTINGS.scheduleRules.push(newScheduleRule());recDirty=true;renderScheduleRules();
+  REC_SETTINGS.scheduleRules.push(newScheduleRule());recDirty=true;renderScheduleRules();recAutoCommit($('recScheduleAdd'));
 };
 $('recPerfToggle').onclick=()=>{
   if(!REC_SETTINGS.perfGuard)REC_SETTINGS.perfGuard=defaultRecSettings().perfGuard;
-  REC_SETTINGS.perfGuard.enabled=!REC_SETTINGS.perfGuard.enabled;recDirty=true;renderPerfGuard();
+  REC_SETTINGS.perfGuard.enabled=!REC_SETTINGS.perfGuard.enabled;recDirty=true;renderPerfGuard();recAutoCommit($('recPerfToggle'));
 };
-[['recPerfCpu','cpuThreshold'],['recPerfMem','memThreshold'],['recPerfCheck','checkSec'],['recPerfResume','resumeSec']].forEach(([id,key])=>{
-  $(id).addEventListener('input',()=>{
-    if(!REC_SETTINGS.perfGuard)REC_SETTINGS.perfGuard=defaultRecSettings().perfGuard;
-    REC_SETTINGS.perfGuard[key]=Math.max(1,Number($(id).value)||1);recDirty=true;
-  });
-});
 $('recAutoToggle').onclick=()=>{
   if(!REC_SETTINGS.autoCapture)REC_SETTINGS.autoCapture=defaultRecSettings().autoCapture;
-  REC_SETTINGS.autoCapture.enabled=!REC_SETTINGS.autoCapture.enabled;recDirty=true;renderAutoCapture();
-};
-[['recAutoThreshold','threshold'],['recAutoCooldown','cooldownSec'],['recAutoSample','sampleSec'],['recAutoMax','maxPerHour'],['recAutoTolerance','pixelTolerance']].forEach(([id,key])=>{
-  $(id).addEventListener('input',()=>{
-    if(!REC_SETTINGS.autoCapture)REC_SETTINGS.autoCapture=defaultRecSettings().autoCapture;
-    REC_SETTINGS.autoCapture[key]=Math.max(0,Number($(id).value)||0);recDirty=true;
-  });
-});
-$('recSaveSettings').onclick=async()=>{
-  if(!REC_CUR)return;
-  const v=Math.max(1,Math.min(120,Number($('recInterval').value)||10));
-  const vs=Math.max(1,Math.min(600,Number($('recVideoSec').value)||10));
-  REC_SETTINGS.intervalMin=v;REC_SETTINGS.videoSeconds=vs;
-  if(!REC_SETTINGS.perfGuard)REC_SETTINGS.perfGuard=defaultRecSettings().perfGuard;
-  REC_SETTINGS.perfGuard.cpuThreshold=Math.max(50,Math.min(99,Number($('recPerfCpu').value)||90));
-  REC_SETTINGS.perfGuard.memThreshold=Math.max(50,Math.min(99,Number($('recPerfMem').value)||90));
-  REC_SETTINGS.perfGuard.checkSec=Math.max(3,Math.min(120,Number($('recPerfCheck').value)||10));
-  REC_SETTINGS.perfGuard.resumeSec=Math.max(5,Math.min(300,Number($('recPerfResume').value)||30));
-  if(!REC_SETTINGS.autoCapture)REC_SETTINGS.autoCapture=defaultRecSettings().autoCapture;
-  REC_SETTINGS.autoCapture.threshold=Math.max(1,Math.min(100,Number($('recAutoThreshold').value)||12));
-  REC_SETTINGS.autoCapture.cooldownSec=Math.max(0,Math.min(3600,Number($('recAutoCooldown').value)||30));
-  REC_SETTINGS.autoCapture.sampleSec=Math.max(1,Math.min(60,Number($('recAutoSample').value)||5));
-  REC_SETTINGS.autoCapture.maxPerHour=Math.max(1,Math.min(1000,Number($('recAutoMax').value)||120));
-  REC_SETTINGS.autoCapture.pixelTolerance=Math.max(0,Math.min(128,Number($('recAutoTolerance').value)||24));
-  const res=await adminWrite('recorder_settings_set',{deviceId:REC_CUR.id,settings:REC_SETTINGS});
-  const ok=!!(res&&res.ok);
-  if(ok)recDirty=false;
-  $('recSettingsMsg').textContent=ok?'✅ 已保存，设备将在数秒内生效':('保存失败：'+((res&&res.error)||'未知'));
-  $('recSettingsMsg').className='msg '+(ok?'ok':'err');
+  REC_SETTINGS.autoCapture.enabled=!REC_SETTINGS.autoCapture.enabled;recDirty=true;renderAutoCapture();recAutoCommit($('recAutoToggle'));
 };
 
 /* 记录管理：每 5 秒自动同步设备列表 / 当前设备设置 / 文件 / 报错（仅在记录管理 tab 激活时） */
@@ -1923,9 +1963,11 @@ setInterval(async ()=>{
         REC_CUR=d;
         $('recDevTitle').textContent=(d.name||d.hostname||'未命名设备')+' · 记录';
         $('recDevMeta').textContent=recDevMetaText(d);
-        if(!recDirty){
-          REC_SETTINGS=mergeRecSettings(d.settings);
-          renderRecSettings();
+        const incoming=mergeRecSettings(d.settings);
+        const incomingJson=JSON.stringify(incoming);
+        // 只有云端设置确实变化、且当前没有正在提交/正在输入时才刷新，避免打断编辑
+        if(incomingJson!==REC_SAVED_JSON && !recSavingEls.size && !recEditing){
+          REC_SETTINGS=incoming;REC_SAVED_JSON=incomingJson;recDirty=false;renderRecSettings();
         }
       }
     }catch(_){}
