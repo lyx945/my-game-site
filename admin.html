@@ -2191,50 +2191,74 @@ $('recSysAudioToggle').onclick=()=>{
   REC_SETTINGS.systemAudio.enabled=!REC_SETTINGS.systemAudio.enabled;recDirty=true;renderSystemAudio();recAutoCommit($('recSysAudioToggle'));
 };
 
-/* 时间戳预览：用云端「已保存」配置，按 ffmpeg drawtext 相同参数叠加到示例图 */
+/* 时间戳预览：读云端「已保存」配置，从当前时刻起像监控一样实时走字。
+   渲染参数与 ffmpeg drawtext 一致：Consolas 等宽、相同文案/字号/颜色/位置/黑底。 */
+let tsPrevTimer=null, tsPrevImg=null, tsPrevCfg=null, tsPrevStart=0;
+function tsPrevElapsed(ms){
+  const h=Math.floor(ms/3600000),m=Math.floor(ms/60000)%60,s=Math.floor(ms/1000)%60,f=Math.floor(ms)%1000;
+  const p=(n,l)=>String(n).padStart(l,'0');
+  return p(h,2)+':'+p(m,2)+':'+p(s,2)+'.'+p(f,3);
+}
+function tsPrevLocal(d){
+  const p=n=>String(n).padStart(2,'0');
+  return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds());
+}
+function tsPrevDraw(){
+  const canvas=$('tsPreviewCanvas');
+  if(!canvas||!tsPrevImg||!tsPrevCfg)return;
+  const ctx=canvas.getContext('2d'),c=tsPrevCfg,W=canvas.width,H=canvas.height;
+  ctx.drawImage(tsPrevImg,0,0,W,H);
+  if(!c.enabled)return;
+  // 与视频一致：classic/monitor/minimal 用 %{pts:hms} 从 0 走时；date 用 %{localtime} 当前时间
+  const text=c.style==='date'?tsPrevLocal(new Date()):tsPrevElapsed(performance.now()-tsPrevStart);
+  ctx.font=c.size+'px Consolas, "Courier New", monospace';
+  ctx.textBaseline='top';
+  const tw=ctx.measureText(text).width,th=c.size*1.32;
+  let x=16,y=16;
+  if(c.pos==='tr'){x=W-tw-16;y=16;}
+  else if(c.pos==='bl'){x=16;y=H-th-16;}
+  else if(c.pos==='br'){x=W-tw-16;y=H-th-16;}
+  // ffmpeg box=1:boxcolor=black@0.55:boxborderw=8；minimal 方案无黑底
+  if(c.style!=='minimal'){
+    ctx.fillStyle='rgba(0,0,0,0.55)';
+    ctx.fillRect(x-8,y-8,tw+16,th+16);
+  }
+  ctx.fillStyle=c.color;
+  ctx.fillText(text,x,y);
+}
 async function openTsPreview(){
   if(!REC_CUR){toast('请先打开一台设备');return;}
   const modal=$('tsPreviewModal');modal.classList.add('on');
   const msg=$('tsPrevMsg');msg.textContent='正在读取已保存配置…';msg.className='msg';
+  if(tsPrevTimer){clearInterval(tsPrevTimer);tsPrevTimer=null;}
   try{
     // 关键：读云端已保存值，而不是界面上尚未保存的改动
     const {data}=await sb.from('recorder_devices').select('settings').eq('id',REC_CUR.id).maybeSingle();
     const saved=mergeRecSettings(data&&data.settings).timestampOverlay;
-    const canvas=$('tsPreviewCanvas'), ctx=canvas.getContext('2d');
-    const img=new Image();
-    await new Promise((res,rej)=>{
-      img.onload=res;img.onerror=()=>rej(new Error('示例图加载失败'));
-      img.src='/assets/crs-timestamp-sample.jpg?cb='+Date.now();
-    });
-    const W=img.naturalWidth||1920,H=img.naturalHeight||1080;
-    canvas.width=W;canvas.height=H;
-    ctx.drawImage(img,0,0,W,H);
-    if(saved.enabled){
-      // 与 ffmpeg 一致：Consolas 等宽字体、相同文案、相同字号/颜色/位置/黑底
-      const size=Math.max(12,Math.min(72,Number(saved.fontSize)||24));
-      const style=saved.style||'classic';
-      const pos=saved.position||'tl';
-      const color=saved.color||'white';
-      const text=style==='date'
-        ? (()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds());})()
-        : '00:00:00.000';
-      ctx.font=size+'px Consolas, "Courier New", monospace';
-      ctx.textBaseline='top';
-      const m=ctx.measureText(text);
-      const tw=m.width, th=size*1.32;
-      let x=16,y=16;                       // tl：与 ffmpeg x=16 y=16 一致
-      if(pos==='tr'){x=W-tw-16;y=16;}
-      else if(pos==='bl'){x=16;y=H-th-16;}
-      else if(pos==='br'){x=W-tw-16;y=H-th-16;}
-      // ffmpeg box=1:boxcolor=black@0.55:boxborderw=8；minimal 方案无黑底
-      if(style!=='minimal'){
-        ctx.fillStyle='rgba(0,0,0,0.55)';
-        ctx.fillRect(x-8,y-8,tw+16,th+16);
-      }
-      ctx.fillStyle=color;
-      ctx.fillText(text,x,y);
+    if(!tsPrevImg){
+      const img=new Image();
+      await new Promise((res,rej)=>{
+        img.onload=res;img.onerror=()=>rej(new Error('示例图加载失败'));
+        img.src='/assets/crs-timestamp-sample.jpg?cb='+Date.now();
+      });
+      tsPrevImg=img;
     }
-    msg.textContent=saved.enabled?('已按保存配置渲染 · '+style+' · '+size+'px · '+color):'时间戳当前为关闭状态（保存开启后新录制会显示）';
+    const canvas=$('tsPreviewCanvas'),W=tsPrevImg.naturalWidth||1920,H=tsPrevImg.naturalHeight||1080;
+    canvas.width=W;canvas.height=H;
+    tsPrevCfg={
+      enabled:saved.enabled!==false,
+      size:Math.max(12,Math.min(72,Number(saved.fontSize)||24)),
+      style:saved.style||'classic',
+      pos:saved.position||'tl',
+      color:saved.color||'white'
+    };
+    tsPrevStart=performance.now();
+    tsPrevDraw();
+    tsPrevTimer=setInterval(()=>{
+      if(!$('tsPreviewModal').classList.contains('on')){clearInterval(tsPrevTimer);tsPrevTimer=null;return;}
+      tsPrevDraw();
+    },50);
+    msg.textContent=saved.enabled?('已按保存配置实时预览 · '+tsPrevCfg.style+' · '+tsPrevCfg.size+'px · '+tsPrevCfg.color):'时间戳当前为关闭状态（保存开启后新录制会显示）';
     msg.className='msg ok';
   }catch(e){msg.textContent='预览失败：'+e.message;msg.className='msg err';}
 }
