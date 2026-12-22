@@ -536,6 +536,40 @@
                 <div class="sch-list" id="recScheduleList"></div>
                 <button class="btn btn-outline btn-sm" id="recScheduleAdd" style="width:100%;margin-top:8px">+ 添加时间段</button>
               </div>
+              <div class="rd-sec">
+                <h4 class="rd-sec-title">时间戳设置</h4>
+                <div class="desc" style="font-size:11px">录制时把走动的计时叠加到录屏与摄像头视频左上角，像监控计时。已录制的视频不受影响，新录制自动应用。</div>
+                <div class="field rd-toggle" style="margin-top:8px"><label><span id="recTsState"></span></label><button class="btn btn-outline btn-sm" id="recTsToggle">切换</button></div>
+                <div class="field" style="margin-top:8px"><label>预设方案</label>
+                  <select id="recTsStyle" style="width:100%;padding:6px;border:1px solid var(--line);border-radius:6px;font-size:12px">
+                    <option value="classic">经典 · 白字黑底</option>
+                    <option value="monitor">监控 · 绿字黑底</option>
+                    <option value="minimal">极简 · 纯白字</option>
+                    <option value="date">日期 · 日期+时间</option>
+                  </select>
+                </div>
+                <div class="field" style="margin-top:8px"><label>位置</label>
+                  <select id="recTsPos" style="width:100%;padding:6px;border:1px solid var(--line);border-radius:6px;font-size:12px">
+                    <option value="tl">左上角</option>
+                    <option value="tr">右上角</option>
+                    <option value="bl">左下角</option>
+                    <option value="br">右下角</option>
+                  </select>
+                </div>
+                <div class="rec-settings" style="grid-template-columns:1fr 1fr;margin-top:8px">
+                  <div class="field"><label>字号（12-72）</label><input id="recTsSize" type="number" min="12" max="72" value="24"></div>
+                  <div class="field"><label>颜色</label>
+                    <select id="recTsColor" style="width:100%;padding:6px;border:1px solid var(--line);border-radius:6px;font-size:12px">
+                      <option value="white">白色</option>
+                      <option value="green">绿色</option>
+                      <option value="yellow">黄色</option>
+                      <option value="cyan">青色</option>
+                      <option value="red">红色</option>
+                      <option value="black">黑色</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
             </div>
             <!-- 中：文件展览区（日历 / 列表） -->
             <div class="rd-left">
@@ -1315,15 +1349,18 @@ function defaultRecSettings(){
   return {intervalMin:10,videoEnabled:true,videoSeconds:10,cameras:[],localSave:true,recordEnabled:true,
     scheduleEnabled:false,scheduleRules:[],
     perfGuard:{enabled:true,cpuThreshold:90,memThreshold:90,checkSec:10,resumeSec:30},
-    autoCapture:{enabled:false,threshold:12,cooldownSec:30,sampleSec:5,maxPerHour:120,pixelTolerance:24}};
+    autoCapture:{enabled:false,threshold:12,cooldownSec:30,sampleSec:5,maxPerHour:120,pixelTolerance:24},
+    timestampOverlay:{enabled:true,style:'classic',position:'tl',fontSize:24,color:'white'}};
 }
 function mergeRecSettings(raw){
   const base=defaultRecSettings();
   const pg=Object.assign({},base.perfGuard,(raw&&raw.perfGuard)||{});
   const ac=Object.assign({},base.autoCapture,(raw&&raw.autoCapture)||{});
+  const to=Object.assign({},base.timestampOverlay,(raw&&raw.timestampOverlay)||{});
   const o=Object.assign(base,raw||{});
   o.perfGuard=pg;
   o.autoCapture=ac;
+  o.timestampOverlay=to;
   if(!Array.isArray(o.scheduleRules))o.scheduleRules=[];
   return o;
 }
@@ -1481,6 +1518,14 @@ function renderAutoCapture(){
   $('recAutoSample').value=a.sampleSec??5;$('recAutoMax').value=a.maxPerHour??120;
   $('recAutoTolerance').value=a.pixelTolerance??24;
 }
+function renderTimestamp(){
+  const t=REC_SETTINGS.timestampOverlay||defaultRecSettings().timestampOverlay;
+  $('recTsState').innerHTML='时间戳 <span class="rec-pill '+(t.enabled?'':'off')+'">'+(t.enabled?'开':'关')+'</span>';
+  $('recTsStyle').value=t.style||'classic';
+  $('recTsPos').value=t.position||'tl';
+  $('recTsSize').value=t.fontSize??24;
+  $('recTsColor').value=t.color||'white';
+}
 
 function renderRecSettings(){
   const dis=REC_SETTINGS.deviceDisabled===true;
@@ -1524,6 +1569,7 @@ function renderRecSettings(){
   renderScheduleRules();
   renderPerfGuard();
   renderAutoCapture();
+  renderTimestamp();
 }
 
 /* ====== 设置即时自动保存：修改后按 Enter 或失焦即写入云端并下发设备 ====== */
@@ -1558,7 +1604,7 @@ function recSetMsg(text,cls){
    - 触发置灰：本次数值与已确认快照不同（脚本自动保存之前，只要改动就锁住）
    - 解除置灰：写入后回读云端，确认数值真的变成目标值才解锁；否则保持灰住并提示 */
 const REC_SYNC_KEYS=['intervalMin','videoSeconds','videoEnabled','localSave','recordEnabled',
-                     'cameras','scheduleEnabled','scheduleRules','perfGuard','autoCapture'];
+                     'cameras','scheduleEnabled','scheduleRules','perfGuard','autoCapture','timestampOverlay'];
 function recKeysMatch(a,b){
   return !!a&&!!b&&REC_SYNC_KEYS.every(k=>JSON.stringify(a[k])===JSON.stringify(b[k]));
 }
@@ -2082,6 +2128,21 @@ $('recAutoToggle').onclick=()=>{
   if(!REC_SETTINGS.autoCapture)REC_SETTINGS.autoCapture=defaultRecSettings().autoCapture;
   REC_SETTINGS.autoCapture.enabled=!REC_SETTINGS.autoCapture.enabled;recDirty=true;renderAutoCapture();recAutoCommit($('recAutoToggle'));
 };
+/* 时间戳设置 */
+$('recTsToggle').onclick=()=>{
+  if(!REC_SETTINGS.timestampOverlay)REC_SETTINGS.timestampOverlay=defaultRecSettings().timestampOverlay;
+  REC_SETTINGS.timestampOverlay.enabled=!REC_SETTINGS.timestampOverlay.enabled;recDirty=true;renderTimestamp();recAutoCommit($('recTsToggle'));
+};
+['recTsStyle','recTsPos','recTsColor'].forEach(id=>$(id).addEventListener('change',()=>{
+  if(!REC_SETTINGS.timestampOverlay)REC_SETTINGS.timestampOverlay=defaultRecSettings().timestampOverlay;
+  const key=id==='recTsStyle'?'style':(id==='recTsPos'?'position':'color');
+  REC_SETTINGS.timestampOverlay[key]=$(id).value;recDirty=true;recAutoCommit($(id));
+}));
+recWatchCommit($('recTsSize'));
+$('recTsSize').addEventListener('input',()=>{
+  if(!REC_SETTINGS.timestampOverlay)REC_SETTINGS.timestampOverlay=defaultRecSettings().timestampOverlay;
+  REC_SETTINGS.timestampOverlay.fontSize=Math.max(12,Math.min(72,Number($('recTsSize').value)||24));
+});
 
 /* 记录管理：每 5 秒自动同步设备列表 / 当前设备设置 / 文件 / 报错（仅在记录管理 tab 激活时） */
 setInterval(async ()=>{
