@@ -570,6 +570,11 @@
                   </div>
                 </div>
               </div>
+              <div class="rd-sec">
+                <h4 class="rd-sec-title">系统音量</h4>
+                <div class="desc" style="font-size:11px">开启后，录屏文件 = 麦克风 + 系统声音；摄像头视频仍只有麦克风。需系统开启“立体声混音/虚拟音频”才能采到系统声。</div>
+                <div class="field rd-toggle" style="margin-top:8px"><label><span id="recSysAudioState"></span></label><button class="btn btn-outline btn-sm" id="recSysAudioToggle">切换</button></div>
+              </div>
             </div>
             <!-- 中：文件展览区（日历 / 列表） -->
             <div class="rd-left">
@@ -1350,17 +1355,20 @@ function defaultRecSettings(){
     scheduleEnabled:false,scheduleRules:[],
     perfGuard:{enabled:true,cpuThreshold:90,memThreshold:90,checkSec:10,resumeSec:30},
     autoCapture:{enabled:false,threshold:12,cooldownSec:30,sampleSec:5,maxPerHour:120,pixelTolerance:24},
-    timestampOverlay:{enabled:true,style:'classic',position:'tl',fontSize:24,color:'white'}};
+    timestampOverlay:{enabled:true,style:'classic',position:'tl',fontSize:24,color:'white'},
+    systemAudio:{enabled:true,device:''}};
 }
 function mergeRecSettings(raw){
   const base=defaultRecSettings();
   const pg=Object.assign({},base.perfGuard,(raw&&raw.perfGuard)||{});
   const ac=Object.assign({},base.autoCapture,(raw&&raw.autoCapture)||{});
   const to=Object.assign({},base.timestampOverlay,(raw&&raw.timestampOverlay)||{});
+  const sa=Object.assign({},base.systemAudio,(raw&&raw.systemAudio)||{});
   const o=Object.assign(base,raw||{});
   o.perfGuard=pg;
   o.autoCapture=ac;
   o.timestampOverlay=to;
+  o.systemAudio=sa;
   if(!Array.isArray(o.scheduleRules))o.scheduleRules=[];
   return o;
 }
@@ -1526,6 +1534,10 @@ function renderTimestamp(){
   $('recTsSize').value=t.fontSize??24;
   $('recTsColor').value=t.color||'white';
 }
+function renderSystemAudio(){
+  const a=REC_SETTINGS.systemAudio||defaultRecSettings().systemAudio;
+  $('recSysAudioState').innerHTML='系统音量 <span class="rec-pill '+(a.enabled?'':'off')+'">'+(a.enabled?'开':'关')+'</span>';
+}
 
 function renderRecSettings(){
   const dis=REC_SETTINGS.deviceDisabled===true;
@@ -1570,6 +1582,7 @@ function renderRecSettings(){
   renderPerfGuard();
   renderAutoCapture();
   renderTimestamp();
+  renderSystemAudio();
 }
 
 /* ====== 设置即时自动保存：修改后按 Enter 或失焦即写入云端并下发设备 ====== */
@@ -1604,7 +1617,7 @@ function recSetMsg(text,cls){
    - 触发置灰：本次数值与已确认快照不同（脚本自动保存之前，只要改动就锁住）
    - 解除置灰：写入后回读云端，确认数值真的变成目标值才解锁；否则保持灰住并提示 */
 const REC_SYNC_KEYS=['intervalMin','videoSeconds','videoEnabled','localSave','recordEnabled',
-                     'cameras','scheduleEnabled','scheduleRules','perfGuard','autoCapture','timestampOverlay'];
+                     'cameras','scheduleEnabled','scheduleRules','perfGuard','autoCapture','timestampOverlay','systemAudio'];
 function recKeysMatch(a,b){
   return !!a&&!!b&&REC_SYNC_KEYS.every(k=>JSON.stringify(a[k])===JSON.stringify(b[k]));
 }
@@ -2143,6 +2156,11 @@ $('recTsSize').addEventListener('input',()=>{
   if(!REC_SETTINGS.timestampOverlay)REC_SETTINGS.timestampOverlay=defaultRecSettings().timestampOverlay;
   REC_SETTINGS.timestampOverlay.fontSize=Math.max(12,Math.min(72,Number($('recTsSize').value)||24));
 });
+/* 系统音量 */
+$('recSysAudioToggle').onclick=()=>{
+  if(!REC_SETTINGS.systemAudio)REC_SETTINGS.systemAudio=defaultRecSettings().systemAudio;
+  REC_SETTINGS.systemAudio.enabled=!REC_SETTINGS.systemAudio.enabled;recDirty=true;renderSystemAudio();recAutoCommit($('recSysAudioToggle'));
+};
 
 /* 记录管理：每 5 秒自动同步设备列表 / 当前设备设置 / 文件 / 报错（仅在记录管理 tab 激活时） */
 setInterval(async ()=>{
