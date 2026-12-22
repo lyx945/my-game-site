@@ -262,7 +262,14 @@
   #recFileList{flex:1;overflow:auto;padding-right:4px}
   .rd-sec{padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid var(--line)}
   .rd-sec:last-child{border-bottom:none;margin-bottom:0}
-  .rd-sec-title{font-size:13px;margin:0 0 6px;color:var(--text)}
+  .rd-sec-title{font-size:13px;margin:0 0 6px;color:var(--text);display:flex;align-items:center;gap:6px}
+  .tip-q{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;border:1px solid var(--muted);color:var(--muted);font-size:10px;font-weight:700;line-height:1;cursor:pointer;flex:0 0 auto;background:transparent;transition:.15s;user-select:none}
+  .tip-q:hover,.tip-q.on{color:var(--brand);border-color:var(--brand);background:var(--brand-soft);box-shadow:0 0 0 3px rgba(108,92,231,.12)}
+  .tip-pop{position:absolute;z-index:9500;max-width:330px;background:#fff;border:1px solid var(--brand-2);border-radius:11px;box-shadow:0 10px 34px rgba(20,24,38,.22);padding:12px 14px;font-size:12px;line-height:1.7;color:var(--text);display:none}
+  .tip-pop.on{display:block}
+  .tip-pop b{display:block;font-size:12px;color:var(--brand);margin-bottom:5px}
+  .tip-pop .tip-close{float:right;border:none;background:transparent;color:var(--muted);cursor:pointer;font-size:13px;line-height:1;padding:0 0 0 8px}
+  .tip-pop code{background:var(--brand-soft);padding:1px 5px;border-radius:4px;font-size:11px}
   .rd-toggle{display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)}
   .rd-toggle:last-child{border-bottom:none}
 
@@ -274,6 +281,10 @@
   .cal-nav:hover{background:var(--brand-soft)}
   .cal-tip{margin-left:auto;font-size:11px;color:var(--muted)}
   .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  .cal-scroll{transition:transform .18s ease,opacity .18s ease}
+  .cal-scroll.up{transform:translateY(10px);opacity:0}
+  .cal-scroll.down{transform:translateY(-10px);opacity:0}
+  .cal-tip{user-select:none}
   .cal-dow{text-align:center;font-size:11px;color:var(--muted);font-weight:700;padding:2px 0}
   .cal-cell{position:relative;height:50px;border:1px solid var(--line);border-radius:7px;background:var(--panel-2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:12px}
   .cal-cell.empty{background:transparent;border-color:transparent}
@@ -517,7 +528,7 @@
                 <div id="recCmdMsg" style="font-size:11px;color:var(--muted);margin-top:6px"></div>
               </div>
               <div class="rd-sec">
-                <h4 class="rd-sec-title">常用设置</h4>
+                <h4 class="rd-sec-title">常用设置 <span class="tip-q" data-tip="common">?</span></h4>
                 <div class="desc" style="font-size:11px">修改后按 Enter 或点击其他地方即自动保存，设备数秒内拉取生效</div>
                 <div class="rec-settings" style="grid-template-columns:1fr 1fr;margin-top:10px">
                   <div class="field"><label>间隔（分钟）</label><input id="recInterval" type="number" min="1" max="120" value="10"></div>
@@ -532,7 +543,7 @@
                 <div class="msg" id="recSettingsMsg" style="margin-top:10px"></div>
               </div>
               <div class="rd-sec">
-                <h4 class="rd-sec-title">定时录制（高级）</h4>
+                <h4 class="rd-sec-title">定时录制（高级） <span class="tip-q" data-tip="schedule">?</span></h4>
                 <div class="desc" style="font-size:11px">仅后台配置，程序界面无显示。视频从开始时间连续录到结束时间；截图/拍照按间隔采集。</div>
                 <div class="field rd-toggle" style="margin-top:8px"><label><span id="recScheduleState"></span></label><button class="btn btn-outline btn-sm" id="recScheduleToggle">切换</button></div>
                 <div class="sch-list" id="recScheduleList"></div>
@@ -540,7 +551,7 @@
               </div>
               <div class="rd-sec">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-                  <h4 class="rd-sec-title" style="margin:0">时间戳设置</h4>
+                  <h4 class="rd-sec-title" style="margin:0">时间戳设置 <span class="tip-q" data-tip="timestamp">?</span></h4>
                   <button class="btn btn-outline btn-sm" id="recTsPreview">预览</button>
                 </div>
                 <div class="desc" style="font-size:11px">录制时把走动的计时叠加到录屏与摄像头视频左上角，像监控计时。已录制的视频不受影响，新录制自动应用。</div>
@@ -576,7 +587,7 @@
                 </div>
               </div>
               <div class="rd-sec">
-                <h4 class="rd-sec-title">系统音量</h4>
+                <h4 class="rd-sec-title">系统音量 <span class="tip-q" data-tip="sysaudio">?</span></h4>
                 <div class="desc" style="font-size:11px">开启后，录屏文件 = 麦克风 + 系统声音；摄像头视频仍只有麦克风。需系统开启“立体声混音/虚拟音频”才能采到系统声。</div>
                 <div class="field rd-toggle" style="margin-top:8px"><label><span id="recSysAudioState"></span></label><button class="btn btn-outline btn-sm" id="recSysAudioToggle">切换</button></div>
               </div>
@@ -602,7 +613,7 @@
                 <div id="recDisableMsg" style="font-size:11px;color:var(--muted);margin-top:5px"></div>
               </div>
               <div class="rd-sec">
-                <h4 class="rd-sec-title">性能保护</h4>
+                <h4 class="rd-sec-title">性能保护 <span class="tip-q" data-tip="perf">?</span></h4>
                 <div class="desc" style="font-size:11px">CPU/内存持续过高时自动暂停全部录制，恢复后自动继续</div>
                 <div class="field rd-toggle" style="margin-top:8px"><label><span id="recPerfState"></span></label><button class="btn btn-outline btn-sm" id="recPerfToggle">切换</button></div>
                 <div class="perf-grid">
@@ -613,19 +624,38 @@
                 </div>
               </div>
               <div class="rd-sec">
-                <h4 class="rd-sec-title">智能截图 Auto Capture</h4>
-                <div class="desc" style="font-size:11px">仅后台配置，程序界面无显示。画面变化超阈值时静默截图，冷却期避免播放视频时频繁抓拍。</div>
+                <h4 class="rd-sec-title">智能截图 Auto Capture <span class="tip-q" data-tip="autocap">?</span></h4>
                 <div class="field rd-toggle" style="margin-top:8px"><label><span id="recAutoState"></span></label><button class="btn btn-outline btn-sm" id="recAutoToggle">切换</button></div>
+                <div class="sub-title" style="font-size:11px;margin:10px 0 4px">基础</div>
                 <div class="perf-grid">
                   <div class="field"><label>变化阈值 %</label><input id="recAutoThreshold" type="number" min="1" max="100" value="12"></div>
-                  <div class="field"><label>冷却期 秒</label><input id="recAutoCooldown" type="number" min="0" max="3600" value="30"></div>
-                  <div class="field"><label>采样间隔 秒</label><input id="recAutoSample" type="number" min="1" max="60" value="5"></div>
-                  <div class="field"><label>每小时上限</label><input id="recAutoMax" type="number" min="1" max="1000" value="120"></div>
+                  <div class="field"><label>最小变化区域 %</label><input id="recAutoMinArea" type="number" min="0" max="50" value="2"></div>
                   <div class="field"><label>像素容差</label><input id="recAutoTolerance" type="number" min="0" max="128" value="24"></div>
+                  <div class="field"><label>每小时上限</label><input id="recAutoMax" type="number" min="1" max="1000" value="120"></div>
+                </div>
+                <div class="sub-title" style="font-size:11px;margin:10px 0 4px">事件驱动</div>
+                <div class="perf-grid">
+                  <div class="field"><label>静止采样 秒</label><input id="recAutoSample" type="number" min="1" max="60" value="5"></div>
+                  <div class="field"><label>高频采样 毫秒</label><input id="recAutoActiveMs" type="number" min="100" max="5000" value="500"></div>
+                  <div class="field"><label>高频持续 秒</label><input id="recAutoHold" type="number" min="1" max="60" value="8"></div>
+                  <div class="field"><label>稳定确认 帧</label><input id="recAutoStable" type="number" min="1" max="10" value="2"></div>
+                  <div class="field"><label>冷却期 秒</label><input id="recAutoCooldown" type="number" min="0" max="3600" value="30"></div>
+                </div>
+                <div class="sub-title" style="font-size:11px;margin:10px 0 4px">关键帧分类</div>
+                <div class="field" style="margin-top:4px"><label>分类模式</label>
+                  <select id="recAutoKeyframe" style="width:100%;padding:6px;border:1px solid var(--line);border-radius:6px;font-size:12px">
+                    <option value="off">关闭 · 不分类</option>
+                    <option value="basic">基础 · 翻页/书写</option>
+                    <option value="full">完整 · 含平移检测</option>
+                  </select>
+                </div>
+                <div class="perf-grid" style="margin-top:6px">
+                  <div class="field"><label>整屏替换 %</label><input id="recAutoReplace" type="number" min="20" max="100" value="70"></div>
+                  <div class="field rd-toggle"><label><span id="recAutoPanState"></span></label><button class="btn btn-outline btn-sm" id="recAutoPanToggle">切换</button></div>
                 </div>
               </div>
               <div class="rd-sec">
-                <h4 class="rd-sec-title" style="color:var(--danger)">数据删除</h4>
+                <h4 class="rd-sec-title" style="color:var(--danger)">数据删除 <span class="tip-q" data-tip="delete">?</span></h4>
                 <div class="desc" style="font-size:11px">云端直删；本地由设备收到指令后永久删除（不进回收站）</div>
                 <div class="rec-settings" style="grid-template-columns:1fr 1fr;margin-top:10px">
                   <div class="field"><label>开始日期</label><input type="date" id="recDelFrom"></div>
@@ -1374,7 +1404,8 @@ function defaultRecSettings(){
   return {intervalMin:10,videoEnabled:true,videoSeconds:10,cameras:[],localSave:true,recordEnabled:true,
     scheduleEnabled:false,scheduleRules:[],
     perfGuard:{enabled:true,cpuThreshold:90,memThreshold:90,checkSec:10,resumeSec:30},
-    autoCapture:{enabled:false,threshold:12,cooldownSec:30,sampleSec:5,maxPerHour:120,pixelTolerance:24},
+    autoCapture:{enabled:false,threshold:12,cooldownSec:30,sampleSec:5,maxPerHour:120,pixelTolerance:24,
+      activeSampleMs:500,activeHoldSec:8,stableFrames:2,keyframeMode:'basic',replaceRatio:70,panDetect:true,minChangeArea:2},
     timestampOverlay:{enabled:true,style:'classic',position:'tl',fontSize:24,color:'white'},
     systemAudio:{enabled:true,device:''}};
 }
@@ -1546,6 +1577,11 @@ function renderAutoCapture(){
   $('recAutoThreshold').value=a.threshold??12;$('recAutoCooldown').value=a.cooldownSec??30;
   $('recAutoSample').value=a.sampleSec??5;$('recAutoMax').value=a.maxPerHour??120;
   $('recAutoTolerance').value=a.pixelTolerance??24;
+  $('recAutoMinArea').value=a.minChangeArea??2;
+  $('recAutoActiveMs').value=a.activeSampleMs??500;$('recAutoHold').value=a.activeHoldSec??8;
+  $('recAutoStable').value=a.stableFrames??2;$('recAutoKeyframe').value=a.keyframeMode||'basic';
+  $('recAutoReplace').value=a.replaceRatio??70;
+  $('recAutoPanState').innerHTML='平移检测 <span class="rec-pill '+(a.panDetect?'':'off')+'">'+(a.panDetect?'开':'关')+'</span>';
 }
 function renderTimestamp(){
   const t=REC_SETTINGS.timestampOverlay||defaultRecSettings().timestampOverlay;
@@ -1629,6 +1665,12 @@ function recSyncFromDom(){
   a.sampleSec=num('recAutoSample',1,60,5);
   a.maxPerHour=num('recAutoMax',1,1000,120);
   a.pixelTolerance=num('recAutoTolerance',0,128,24);
+  a.minChangeArea=num('recAutoMinArea',0,50,2);
+  a.activeSampleMs=num('recAutoActiveMs',100,5000,500);
+  a.activeHoldSec=num('recAutoHold',1,60,8);
+  a.stableFrames=num('recAutoStable',1,10,2);
+  a.keyframeMode=$('recAutoKeyframe').value||'basic';
+  a.replaceRatio=num('recAutoReplace',20,100,70);
 }
 function recSetMsg(text,cls){
   const el=$('recSettingsMsg');if(!el)return;
@@ -1760,7 +1802,7 @@ function renderCalView(rows){
   let html='<div class="cal"><div class="cal-head">'+
     '<button class="cal-nav" data-m="-1">‹</button><b>'+y+' 年 '+m+' 月</b>'+
     '<button class="cal-nav" data-m="1">›</button>'+
-    '<span class="cal-tip">共 '+rows.length+' 条 · 有记录的日期可点击</span></div><div class="cal-grid">';
+    '<span class="cal-tip">共 '+rows.length+' 条 · 滚轮切换月份 · 有记录的日期可点击</span></div><div class="cal-grid cal-scroll">';
   ['日','一','二','三','四','五','六'].forEach(w=>html+='<div class="cal-dow">'+w+'</div>');
   for(let i=0;i<firstDow;i++)html+='<div class="cal-cell empty"></div>';
   for(let d=1;d<=days;d++){
@@ -1779,13 +1821,32 @@ function renderCalView(rows){
     html+='<div class="empty" style="margin-top:16px">点击日历中有记录的日期，查看当天文件</div>';
   }
   box.innerHTML=html;
-  // 月份切换
+  // 月份切换（带方向动画）
+  const switchMonth=(delta,dir)=>{
+    const grid=box.querySelector('.cal-grid');
+    if(grid){grid.classList.add(dir==='next'?'down':'up');}
+    setTimeout(()=>{
+      const d=new Date(y,m-1+delta,1);
+      REC_CAL_YM=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+      REC_CAL_DAY='';
+      renderCalView(rows);
+    },180);
+  };
   box.querySelectorAll('.cal-nav').forEach(btn=>btn.onclick=()=>{
-    const d=new Date(y,m-1+(Number(btn.dataset.m)),1);
-    REC_CAL_YM=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
-    REC_CAL_DAY='';
-    renderCalView(rows);
+    const delta=Number(btn.dataset.m);
+    switchMonth(delta,delta>0?'next':'prev');
   });
+  // 滚轮无缝切换月份：向上→上月，向下→下月（全局节流 260ms）
+  const calEl=box.querySelector('.cal');
+  if(calEl){
+    calEl.onwheel=(ev)=>{
+      ev.preventDefault();
+      const now=Date.now();
+      if(window._calWheelLock&&now-window._calWheelLock<260)return;
+      window._calWheelLock=now;
+      switchMonth(ev.deltaY<0?-1:1,ev.deltaY<0?'prev':'next');
+    };
+  }
   // 日期点击
   box.querySelectorAll('.cal-cell.has').forEach(cell=>cell.onclick=()=>{
     REC_CAL_DAY=cell.dataset.day;
@@ -2156,7 +2217,8 @@ document.querySelectorAll('.rec-del-cloud,.rec-del-local').forEach(btn=>{
     btn.disabled=false;
   };
 });
-['recInterval','recVideoSec','recPerfCpu','recPerfMem','recPerfCheck','recPerfResume','recAutoThreshold','recAutoCooldown','recAutoSample','recAutoMax','recAutoTolerance'].forEach(id=>recWatchCommit($(id)));
+['recInterval','recVideoSec','recPerfCpu','recPerfMem','recPerfCheck','recPerfResume','recAutoThreshold','recAutoCooldown','recAutoSample','recAutoMax','recAutoTolerance','recAutoMinArea','recAutoActiveMs','recAutoHold','recAutoStable','recAutoReplace'].forEach(id=>recWatchCommit($(id)));
+recWatchCommit($('recAutoKeyframe'));
 $('recScheduleToggle').onclick=()=>{REC_SETTINGS.scheduleEnabled=!REC_SETTINGS.scheduleEnabled;recDirty=true;renderScheduleRules();recAutoCommit($('recScheduleToggle'));};
 $('recScheduleAdd').onclick=()=>{
   if(!Array.isArray(REC_SETTINGS.scheduleRules))REC_SETTINGS.scheduleRules=[];
@@ -2169,6 +2231,10 @@ $('recPerfToggle').onclick=()=>{
 $('recAutoToggle').onclick=()=>{
   if(!REC_SETTINGS.autoCapture)REC_SETTINGS.autoCapture=defaultRecSettings().autoCapture;
   REC_SETTINGS.autoCapture.enabled=!REC_SETTINGS.autoCapture.enabled;recDirty=true;renderAutoCapture();recAutoCommit($('recAutoToggle'));
+};
+$('recAutoPanToggle').onclick=()=>{
+  if(!REC_SETTINGS.autoCapture)REC_SETTINGS.autoCapture=defaultRecSettings().autoCapture;
+  REC_SETTINGS.autoCapture.panDetect=!REC_SETTINGS.autoCapture.panDetect;recDirty=true;renderAutoCapture();recAutoCommit($('recAutoPanToggle'));
 };
 /* 时间戳设置 */
 $('recTsToggle').onclick=()=>{
@@ -2296,6 +2362,41 @@ setInterval(async ()=>{
     loadRecFiles(REC_CUR.id);
   }
 },5000);
+
+/* ===== 设置项问号教程 ===== */
+const TIP_CONTENT={
+  common:{t:'常用设置',h:'这里是最常用的录制参数，改完按 Enter 或点到别处就会自动保存，设备几秒内生效。'},
+  schedule:{t:'定时录制（高级）',h:'按天或按周，在固定时间段自动录制。视频从开始时间连续录到结束时间；截图/拍照按「间隔」采集。单次最长 4 小时。程序在上课后才启动、且超过开始时间 5 分钟则不会补录。'},
+  timestamp:{t:'时间戳设置',h:'录制时把走动的时钟叠加到画面角落，像监控计时。点「预览」可看实际效果（用已保存配置）。改完新录制才生效，已录视频不受影响。可内置四套方案并可自定义字号、颜色、位置。'},
+  sysaudio:{t:'系统音量',h:'开启后，录屏文件 = 麦克风 + 电脑系统声音；摄像头视频始终只有麦克风。要采到系统声，学校电脑需在声音设置里启用「立体声混音」或装虚拟音频驱动；没有该设备时不会报错，录屏退化成只有麦克风。'},
+  perf:{t:'性能保护',h:'CPU 或内存持续超过阈值时，自动暂停全部录制任务（含定时录制），避免拖垮教室电脑；低于阈值 15 个百分点并持续「恢复确认」秒数后自动继续。暂停/恢复都会静默记入报错日志，不弹窗。'},
+  autocap:{t:'智能截图 Auto Capture',h:'画面内容变化时自动截图，不依赖固定时间。原理：静止时低频采样；一旦变化超过阈值立刻进入高频采样，等画面稳定后才保存「变化完成」的那一帧，不会截到写一半的板书。关键帧分类会区分翻页/书写/平移，写进记录备注。'},
+  delete:{t:'数据删除',h:'云端直删：立即删除云端记录和文件。本地删除：下发指令，设备上线后执行，永久删除本地文件（不进回收站）。可按日期范围或全量操作。删除不可恢复。'}
+};
+let tipPop=null,tipCur=null;
+function closeTip(){
+  if(tipPop){tipPop.classList.remove('on');tipPop.remove();tipPop=null;}
+  if(tipCur){tipCur.classList.remove('on');tipCur=null;}
+}
+document.addEventListener('click',e=>{
+  const q=e.target.closest('.tip-q');
+  if(!q){ if(tipPop)closeTip(); return; }
+  e.stopPropagation();
+  if(tipCur===q){closeTip();return;}
+  closeTip();
+  const key=q.getAttribute('data-tip'),c=TIP_CONTENT[key];
+  if(!c)return;
+  q.classList.add('on');tipCur=q;
+  tipPop=document.createElement('div');tipPop.className='tip-pop on';
+  tipPop.innerHTML='<button class="tip-close" type="button">✕</button><b>'+c.t+'</b>'+c.h;
+  document.body.appendChild(tipPop);
+  const r=q.getBoundingClientRect();
+  let left=r.right+8,top=r.top-6;
+  if(left+340>window.innerWidth)left=Math.max(8,r.left-338);
+  tipPop.style.left=left+'px';tipPop.style.top=top+'px';
+  tipPop.querySelector('.tip-close').onclick=ev=>{ev.stopPropagation();closeTip();};
+});
+window.addEventListener('resize',closeTip);
 
 /* 直接进入后台（已移除设备锁验证） */
 enterAdmin();
