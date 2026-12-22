@@ -537,7 +537,10 @@
                 <button class="btn btn-outline btn-sm" id="recScheduleAdd" style="width:100%;margin-top:8px">+ 添加时间段</button>
               </div>
               <div class="rd-sec">
-                <h4 class="rd-sec-title">时间戳设置</h4>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                  <h4 class="rd-sec-title" style="margin:0">时间戳设置</h4>
+                  <button class="btn btn-outline btn-sm" id="recTsPreview">预览</button>
+                </div>
                 <div class="desc" style="font-size:11px">录制时把走动的计时叠加到录屏与摄像头视频左上角，像监控计时。已录制的视频不受影响，新录制自动应用。</div>
                 <div class="field rd-toggle" style="margin-top:8px"><label><span id="recTsState"></span></label><button class="btn btn-outline btn-sm" id="recTsToggle">切换</button></div>
                 <div class="field" style="margin-top:8px"><label>预设方案</label>
@@ -688,6 +691,16 @@
     <div class="modal-head"><b id="recPrevTitle">记录预览</b>
       <button type="button" class="btn-icon" id="recPrevClose" aria-label="关闭">✕</button></div>
     <div id="recPreviewBody"></div>
+  </div>
+</div>
+
+<div class="modal-mask" id="tsPreviewModal" style="z-index:12000">
+  <div class="modal-box" style="width:min(1100px,96vw);max-height:92vh;padding:16px 18px;overflow:auto">
+    <div class="modal-head"><b>时间戳预览 · 已保存配置</b>
+      <button type="button" class="btn-icon" id="tsPrevClose" aria-label="关闭">✕</button></div>
+    <div class="desc" style="font-size:11px;margin:6px 0 10px">按云端已保存的时间戳参数叠加到示例画面，与录像中的效果一致。计时从 00:00:00.000 开始，日期方案显示当前时间。</div>
+    <canvas id="tsPreviewCanvas" style="width:100%;height:auto;display:block;border-radius:10px;border:1px solid var(--line)"></canvas>
+    <div class="msg" id="tsPrevMsg"></div>
   </div>
 </div>
 
@@ -2161,6 +2174,57 @@ $('recSysAudioToggle').onclick=()=>{
   if(!REC_SETTINGS.systemAudio)REC_SETTINGS.systemAudio=defaultRecSettings().systemAudio;
   REC_SETTINGS.systemAudio.enabled=!REC_SETTINGS.systemAudio.enabled;recDirty=true;renderSystemAudio();recAutoCommit($('recSysAudioToggle'));
 };
+
+/* 时间戳预览：用云端「已保存」配置，按 ffmpeg drawtext 相同参数叠加到示例图 */
+async function openTsPreview(){
+  if(!REC_CUR){toast('请先打开一台设备');return;}
+  const modal=$('tsPreviewModal');modal.classList.add('on');
+  const msg=$('tsPrevMsg');msg.textContent='正在读取已保存配置…';msg.className='msg';
+  try{
+    // 关键：读云端已保存值，而不是界面上尚未保存的改动
+    const {data}=await sb.from('recorder_devices').select('settings').eq('id',REC_CUR.id).maybeSingle();
+    const saved=mergeRecSettings(data&&data.settings).timestampOverlay;
+    const canvas=$('tsPreviewCanvas'), ctx=canvas.getContext('2d');
+    const img=new Image();
+    await new Promise((res,rej)=>{
+      img.onload=res;img.onerror=()=>rej(new Error('示例图加载失败'));
+      img.src='/assets/crs-timestamp-sample.jpg?cb='+Date.now();
+    });
+    const W=img.naturalWidth||1920,H=img.naturalHeight||1080;
+    canvas.width=W;canvas.height=H;
+    ctx.drawImage(img,0,0,W,H);
+    if(saved.enabled){
+      // 与 ffmpeg 一致：Consolas 等宽字体、相同文案、相同字号/颜色/位置/黑底
+      const size=Math.max(12,Math.min(72,Number(saved.fontSize)||24));
+      const style=saved.style||'classic';
+      const pos=saved.position||'tl';
+      const color=saved.color||'white';
+      const text=style==='date'
+        ? (()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds());})()
+        : '00:00:00.000';
+      ctx.font=size+'px Consolas, "Courier New", monospace';
+      ctx.textBaseline='top';
+      const m=ctx.measureText(text);
+      const tw=m.width, th=size*1.32;
+      let x=16,y=16;                       // tl：与 ffmpeg x=16 y=16 一致
+      if(pos==='tr'){x=W-tw-16;y=16;}
+      else if(pos==='bl'){x=16;y=H-th-16;}
+      else if(pos==='br'){x=W-tw-16;y=H-th-16;}
+      // ffmpeg box=1:boxcolor=black@0.55:boxborderw=8；minimal 方案无黑底
+      if(style!=='minimal'){
+        ctx.fillStyle='rgba(0,0,0,0.55)';
+        ctx.fillRect(x-8,y-8,tw+16,th+16);
+      }
+      ctx.fillStyle=color;
+      ctx.fillText(text,x,y);
+    }
+    msg.textContent=saved.enabled?('已按保存配置渲染 · '+style+' · '+size+'px · '+color):'时间戳当前为关闭状态（保存开启后新录制会显示）';
+    msg.className='msg ok';
+  }catch(e){msg.textContent='预览失败：'+e.message;msg.className='msg err';}
+}
+$('recTsPreview').onclick=openTsPreview;
+$('tsPrevClose').onclick=()=>$('tsPreviewModal').classList.remove('on');
+$('tsPreviewModal').addEventListener('click',e=>{if(e.target===$('tsPreviewModal'))$('tsPreviewModal').classList.remove('on');});
 
 /* 记录管理：每 5 秒自动同步设备列表 / 当前设备设置 / 文件 / 报错（仅在记录管理 tab 激活时） */
 setInterval(async ()=>{
