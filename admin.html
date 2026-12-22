@@ -246,6 +246,7 @@
   .rd-top-main{flex:1;min-width:0;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
   .rd-top-main b{font-size:15px}
   .rd-top-main span{font-size:11px;color:var(--muted)}
+  .rd-top-main .rd-space{margin-left:auto;background:#f3f1fb;border:1px solid #e2dcf7;color:#4b3f8a;border-radius:8px;padding:5px 10px;font-size:11px;font-weight:700;white-space:nowrap}
   .rd-close{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:9px;width:34px;height:34px;font-size:15px;cursor:pointer;flex:0 0 auto}
   .rd-close:hover{color:var(--danger);border-color:var(--danger);background:#ffeded}
   .rd-body{flex:1;display:flex;min-height:0}
@@ -503,6 +504,7 @@
             <div class="rd-top-main">
               <b id="recDevTitle">设备记录</b>
               <span id="recDevMeta"></span>
+              <span id="recDevSpace" class="rd-space"></span>
             </div>
             <button class="rd-close" id="recBack" title="关闭详情">✕</button>
           </div>
@@ -1456,6 +1458,7 @@ async function openRecDevice(id){
     recSavingEls.clear();recEditing=false;
     $('recDevTitle').textContent=(d.name||d.hostname||'未命名设备');
     $('recDevMeta').textContent=recDevMetaText(d);
+    $('recDevSpace').textContent='💾 空间占用 计算中…';
     $('recDetail').classList.remove('hidden');
     $('recSettingsMsg').textContent='';
     // 重置文件区状态
@@ -1803,6 +1806,13 @@ function renderRecFiles(){
   if(REC_VIEW==='calendar')renderCalView(rows);
   else renderListView(rows);
 }
+function renderRecSpace(bytes,count){
+  const el=$('recDevSpace');if(!el)return;
+  const b=Number(bytes||0);
+  const txt=b>=1073741824?(b/1073741824).toFixed(2)+' GB':(b/1048576).toFixed(1)+' MB';
+  el.textContent='💾 空间占用 '+txt+' · '+count+' 条';
+  el.title='该设备云端记录共 '+count+' 条，合计 '+b.toLocaleString()+' 字节（按记录大小统计）';
+}
 async function loadRecFiles(id){
   const box=$('recFileList');
   if(!sb)return;
@@ -1811,6 +1821,7 @@ async function loadRecFiles(id){
       .eq('device_id',id).order('recorded_at',{ascending:false}).limit(500);
     if(error)throw error;
     const rows=data||[];
+    renderRecSpace(rows.reduce((a,r)=>a+Number(r.size_bytes||0),0), rows.length);
     const sig=JSON.stringify(rows);
     // 数据未变则不重绘（避免每 5 秒自动刷新打断日历/列表交互）
     if(box._sig===sig&&box._for===id&&box._view===REC_VIEW&&box._g===REC_GROUP)return;
@@ -2237,7 +2248,7 @@ setInterval(async ()=>{
       const {data:d}=await sb.from('recorder_devices').select('*').eq('id',REC_CUR.id).maybeSingle();
       if(d){
         REC_CUR=d;
-        $('recDevTitle').textContent=(d.name||d.hostname||'未命名设备')+' · 记录';
+        $('recDevTitle').textContent=(d.name||d.hostname||'未命名设备');
         $('recDevMeta').textContent=recDevMetaText(d);
         const incoming=mergeRecSettings(d.settings);
         const incomingJson=JSON.stringify(incoming);
