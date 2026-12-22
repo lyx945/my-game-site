@@ -970,6 +970,11 @@ $('dlCoverInput').onchange=async function(){
   try{
     const ext=(f.name.split('.').pop()||'png').toLowerCase().replace(/[^a-z0-9]/g,'')||'png';
     const url=await dlUpload(f,'crs-cover.'+ext,f.type);
+    // 换封面时若扩展名变化，清理旧扩展名文件，避免残留占位
+    const oldExt=(DL_CFG&&DL_CFG.cover_url||'').match(/crs-cover\.([a-z0-9]+)/);
+    if(oldExt&&oldExt[1]!==ext){
+      try{await fetch(SB+'/storage/v1/object/'+DL_BUCKET+'/crs-cover.'+oldExt[1],{method:'DELETE',headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}});}catch(_){}
+    }
     await dlPatch({cover_url:url});
     DL_CFG=Object.assign({},DL_CFG||{},{cover_url:url});
     renderDownloadCfg();
