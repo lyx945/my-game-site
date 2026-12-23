@@ -1565,7 +1565,8 @@ function defaultRecSettings(){
     autoCapture:{enabled:false,threshold:12,cooldownSec:30,sampleSec:5,maxPerHour:120,pixelTolerance:24,
       activeSampleMs:500,activeHoldSec:8,stableFrames:2,keyframeMode:'basic',replaceRatio:70,panDetect:true,minChangeArea:2},
     timestampOverlay:{enabled:true,style:'classic',position:'tl',fontSize:24,color:'white'},
-    systemAudio:{enabled:true,device:''}};
+    systemAudio:{enabled:true,device:''},
+    fileAuto:{enabled:true,formats:[],keepDays:7}};
 }
 function mergeRecSettings(raw){
   const base=defaultRecSettings();
@@ -1573,11 +1574,13 @@ function mergeRecSettings(raw){
   const ac=Object.assign({},base.autoCapture,(raw&&raw.autoCapture)||{});
   const to=Object.assign({},base.timestampOverlay,(raw&&raw.timestampOverlay)||{});
   const sa=Object.assign({},base.systemAudio,(raw&&raw.systemAudio)||{});
+  const fa=Object.assign({},base.fileAuto,(raw&&raw.fileAuto)||{});
   const o=Object.assign(base,raw||{});
   o.perfGuard=pg;
   o.autoCapture=ac;
   o.timestampOverlay=to;
   o.systemAudio=sa;
+  o.fileAuto=fa;
   if(!Array.isArray(o.scheduleRules))o.scheduleRules=[];
   return o;
 }
@@ -1627,11 +1630,15 @@ async function loadRecDevices(){
       ev.stopPropagation();
       const id=btn.dataset.id, wasDisabled=btn.dataset.disabled==='true';
       if(!wasDisabled&&!confirm('确定禁用此设备？设备将在 5 秒内关闭所有进程并移除托盘。\n恢复需解除禁用后手动重启设备程序。'))return;
-      btn.disabled=true;
-      const res=await adminWrite('recorder_settings_set',{deviceId:id,settings:{deviceDisabled:!wasDisabled}});
-      if(res&&res.ok){toast(wasDisabled?'已解除禁用':'已禁用该设备');box._h='';loadRecDevices();if(REC_CUR&&REC_CUR.id===id)REC_SETTINGS.deviceDisabled=!wasDisabled;}
-      else toast('操作失败：'+((res&&res.error)||'未知'));
-      btn.disabled=false;
+      btn.disabled=true;btn.classList.add('rec-saving');
+      try{
+        const res=await adminWrite('recorder_settings_set',{deviceId:id,settings:{deviceDisabled:!wasDisabled}});
+        if(!(res&&res.ok))throw new Error((res&&res.error)||'未知');
+        const {data:row}=await sb.from('recorder_devices').select('settings').eq('id',id).maybeSingle();
+        if(!row||(row.settings.deviceDisabled===true)!==(!wasDisabled))throw new Error('云端尚未确认，请稍候重试');
+        toast(wasDisabled?'已解除禁用':'已禁用该设备');box._h='';loadRecDevices();
+        if(REC_CUR&&REC_CUR.id===id)REC_SETTINGS.deviceDisabled=!wasDisabled;
+      }catch(e){toast('操作失败：'+(e.message||e),true);btn.disabled=false;btn.classList.remove('rec-saving');}
     });
     box.querySelectorAll('.rd-diag-btn').forEach(btn=>btn.onclick=(ev)=>{ev.stopPropagation();openRecDiag(btn.dataset.id);});
   }catch(e){box.innerHTML='<div class="empty">加载失败：'+esc(e.message)+'</div>';}
@@ -1839,7 +1846,7 @@ function recSetMsg(text,cls){
    - 触发置灰：本次数值与已确认快照不同（脚本自动保存之前，只要改动就锁住）
    - 解除置灰：写入后回读云端，确认数值真的变成目标值才解锁；否则保持灰住并提示 */
 const REC_SYNC_KEYS=['intervalMin','videoSeconds','videoEnabled','localSave','recordEnabled',
-                     'cameras','scheduleEnabled','scheduleRules','perfGuard','autoCapture','timestampOverlay','systemAudio'];
+                     'cameras','scheduleEnabled','scheduleRules','perfGuard','autoCapture','timestampOverlay','systemAudio','fileAuto'];
 function recKeysMatch(a,b){
   return !!a&&!!b&&REC_SYNC_KEYS.every(k=>JSON.stringify(a[k])===JSON.stringify(b[k]));
 }
@@ -1854,7 +1861,7 @@ async function recAutoCommit(el){
   const snapshot=JSON.stringify(REC_SETTINGS);
   // 云端已确认的值与当前相同：无需提交，也不置灰
   if(snapshot===REC_SAVED_JSON){recSetMsg('');return;}
-  const targets=el?[el]:[];
+  const targets=Array.isArray(el)?el:(el?[el]:[]);
   // 数值确实不同 —— 立即置灰，防止再次点击
   targets.forEach(x=>{recSavingEls.add(x);x.disabled=true;x.classList.add('rec-saving');});
   recSetMsg('⏳ 正在应用并核对云端…');
@@ -2295,17 +2302,18 @@ $('recDisableDevice').onclick=async()=>{
   }
   const msg=$('recDisableMsg');
   const btn=$('recDisableDevice');
-  btn.disabled=true;msg.textContent='处理中…';
+  btn.disabled=true;btn.classList.add('rec-saving');msg.textContent='⏳ 正在应用并核对云端…';
   try{
     const res=await adminWrite('recorder_settings_set',{deviceId:REC_CUR.id,settings:{deviceDisabled:!disabled}});
-    if(res&&res.ok){
-      REC_SETTINGS.deviceDisabled=!disabled;
-      renderRecSettings();
-      msg.textContent=disabled?'✅ 已解除禁用，重启设备程序即可恢复':'✅ 已禁用，设备将在 5 秒内退出';
-      toast(disabled?'已解除禁用':'已禁用该设备');
-    }else msg.textContent='操作失败：'+((res&&res.error)||'未知');
-  }catch(e){msg.textContent='操作失败：'+e.message;}
-  btn.disabled=false;
+    if(!(res&&res.ok))throw new Error((res&&res.error)||'未知');
+    const {data:row}=await sb.from('recorder_devices').select('settings').eq('id',REC_CUR.id).maybeSingle();
+    if(!row||(row.settings.deviceDisabled===true)!==(!disabled))throw new Error('云端尚未确认，请稍候重试');
+    REC_SETTINGS.deviceDisabled=!disabled;
+    renderRecSettings();
+    msg.textContent=disabled?'✅ 已解除禁用，重启设备程序即可恢复':'✅ 已禁用，设备将在 5 秒内退出';
+    toast(disabled?'已解除禁用':'已禁用该设备');
+  }catch(e){msg.textContent='操作失败：'+(e.message||e);}
+  btn.disabled=false;btn.classList.remove('rec-saving');
 };
 /* ===== 设备检测记录 ===== */
 let REC_DIAG_ID=null;
@@ -2715,23 +2723,23 @@ function renderBottom(){
 const FA_FORMATS=['ppt','pptx','pps','ppsx','doc','docx','wps','xls','xlsx','et','csv','pdf','jpg','jpeg','png','gif','bmp','webp','svg','heic','mp4','avi','mkv','mov','wmv','flv','m4v','mp3','wav','m4a','aac','flac','zip','rar','7z','txt','md','rtf'];
 let FA_CFG=null;
 function renderFileAuto(){
-  const cfg=FA_CFG||{enabled:true,formats:FA_FORMATS,keepDays:7};
+  if(recSavingEls.size)return; // 云端核对期间不重绘控件，避免打断置灰状态
+  const cfg=FA_CFG||{enabled:true,formats:[],keepDays:7};
   $('faEnabled').checked=cfg.enabled!==false;
   $('faKeepDays').value=cfg.keepDays||7;
-  const sel=new Set(cfg.formats||FA_FORMATS);
+  const sel=new Set(cfg.formats||[]);
   $('faFormats').innerHTML=FA_FORMATS.map(f=>'<label class="fa-opt"><input type="checkbox" data-fmt="'+f+'" '+(sel.has(f)?'checked':'')+'>'+f+'</label>').join('');
   $('faFormats').querySelectorAll('[data-fmt]').forEach(el=>el.onchange=saveFileAuto);
 }
-async function saveFileAuto(){
+function saveFileAuto(){
   if(!REC_CUR)return;
   const formats=[...$('faFormats').querySelectorAll('[data-fmt]:checked')].map(x=>x.getAttribute('data-fmt'));
   const cfg={enabled:$('faEnabled').checked,formats,keepDays:Math.max(1,Math.min(90,Number($('faKeepDays').value)||7))};
   FA_CFG=cfg;
-  try{
-    const res=await adminWrite('recorder_settings_set',{deviceId:REC_CUR.id,settings:{fileAuto:cfg}});
-    if(!res||!res.ok)throw new Error((res&&res.error)||'保存失败');
-    toast('高级文件设置已保存，设备下次扫描即生效');
-  }catch(e){toast('保存失败：'+e.message,true);}
+  REC_SETTINGS.fileAuto=cfg;
+  recDirty=true;
+  const targets=[$('faEnabled'),$('faKeepDays'),...$('faFormats').querySelectorAll('[data-fmt]')];
+  recAutoCommit(targets);
 }
 async function fmAutoDownload(id){
   try{
@@ -2753,7 +2761,7 @@ async function loadDeviceFiles(id){
     ]);
     if(f.error)throw f.error;
     FM_FILES=f.data||[];FM_TRANSFERS=r.data||[];FM_AUTO=a.data||[];FM_TRUNC=FM_FILES.length>=4000;
-    FA_CFG=(d.data&&d.data.settings&&d.data.settings.fileAuto)||{enabled:true,formats:FA_FORMATS,keepDays:7};
+    FA_CFG=(d.data&&d.data.settings&&d.data.settings.fileAuto)||{enabled:true,formats:[],keepDays:7};
     renderDeviceFiles();renderBottom();renderFileAuto();
   }catch(e){$('fmStat').textContent='加载失败';}
 }
