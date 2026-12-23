@@ -1008,6 +1008,7 @@ var CRS_APP={
   desc:'为教室电脑设计的课堂记录工具：托盘常驻、不打扰教学，摄像头、麦克风、屏幕与录像可按课程自由组合。管理员在网页后台集中管理设备、下发立即记录、远程检测、定时录制规则与性能保护阈值。内置硬件级设备身份，适配冰点还原环境；检测日志会静默上传，方便随时排查。',
   role:'桌面端开发 / 云端后台 / 运维工具',
   download:'https://github.com/lyx945/my-game-site/releases/download/crs-v1.0/CRS-Setup.exe',
+  share:true,
   gallery:[
     {src:'/assets/crs-preview-1.svg',label:'桌面端 · 托盘常驻与本地文件'},
     {src:'/assets/crs-preview-2.svg',label:'管理后台 · 设备卡片与远程设置'}
@@ -1435,7 +1436,7 @@ function openDialog(p){
   else if(p.model){ctaText.textContent='预览';cta.href='#model';cta.target='';cta.rel='';}
   else if(p.link){ctaText.textContent='直接跳转';cta.href=p.link;cta.target='_blank';cta.rel='noopener';}
   else{ctaText.textContent='洽谈类似项目';cta.href='#about-site';cta.target='';cta.rel='';}
-  var shareBtn=document.getElementById('dShare');if(shareBtn)shareBtn.hidden=!!p.download;
+  var shareBtn=document.getElementById('dShare');if(shareBtn)shareBtn.hidden=!!(p.download&&!p.share);
   currentProject=p;
   dialog.classList.add('open');
   document.body.style.overflow='hidden';
