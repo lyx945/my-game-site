@@ -1972,7 +1972,7 @@ function renderRecPreviewEntries(entries,meta){
   const other=entries.filter(e=>!images.includes(e)&&!videos.includes(e)&&e!==mf);
   let html='';
   if(meta){
-    html+='<div class="zp-meta">记录时间：'+esc(meta.timestamp||'—')+'　·　摄像头：'+(meta.camera_count??0)+' 路　·　含录像：'+(meta.has_video?'是':'否')+((meta.notes&&meta.notes.length)?'　·　备注：'+esc(meta.notes.join('；')):'')+'</div>';
+    html+='<div class="zp-meta">记录时间：'+esc(meta.recorded_at||(typeof meta.timestamp==='string'?meta.timestamp:'—'))+'　·　摄像头：'+(meta.camera_count??0)+' 路　·　含录像：'+(meta.has_video?'是':'否')+((meta.notes&&meta.notes.length)?'　·　备注：'+esc(meta.notes.join('；')):'')+'</div>';
   }
   const blobUrl=(data,type)=>{const u=URL.createObjectURL(new Blob([data],{type}));REC_PREVIEW.urls.push(u);return u;};
   const srcOf=(e,type)=>e.url||blobUrl(e.data,type);
