@@ -265,7 +265,7 @@
   .cal-stream{flex:1;min-height:0;overflow-y:auto;padding:6px 10px 14px}
   .cal-month{margin-bottom:16px}
   .cal-month-head{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:700;color:var(--brand);padding:5px 2px 8px;border-bottom:1px solid var(--line);margin-bottom:7px}
-  #recFileList{height:36%;flex:none;overflow:auto;border-top:1px solid var(--line);padding:8px 10px 14px}
+  #recFileList{padding:6px 0 14px;margin-top:8px;border-top:1px solid var(--line)}
   .cal-cell{height:38px;font-size:11px}
   .cal-num{font-size:15px}
   .cal-cnt{font-size:9px}
@@ -326,7 +326,7 @@
   .cal-nav{border:1px solid var(--line);background:#fff;color:var(--brand);width:24px;height:24px;border-radius:6px;cursor:pointer;font-size:13px;line-height:1}
   .cal-nav:hover{background:var(--brand-soft)}
   .cal-tip{margin-left:auto;font-size:11px;color:var(--muted)}
-  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
   .cal-scroll{transition:transform .18s ease,opacity .18s ease}
   .cal-scroll.up{transform:translateY(10px);opacity:0}
   .cal-scroll.down{transform:translateY(-10px);opacity:0}
@@ -661,12 +661,11 @@
               <div class="rd-head" style="padding:10px 12px 6px;margin:0">
                 <b style="font-size:13px">记录日历</b>
                 <div class="spacer"></div>
-                <button class="btn btn-outline btn-sm" id="recCalToday">本月</button>
+                <button class="btn btn-outline btn-sm" id="recCalToday">最新</button>
                 <button class="btn btn-outline btn-sm" id="recGroupToggle" title="列表模式下切换按日/按月">按日</button>
                 <button class="btn btn-outline btn-sm" id="recFilesRefresh">刷新</button>
               </div>
-              <div id="recCalStream" class="cal-stream"></div>
-              <div id="recFileList"><div class="empty">加载中…</div></div>
+              <div id="recCalStream" class="cal-stream"><div id="recFileList"><div class="empty">加载中…</div></div></div>
             </div>
             <!-- 第三列：上 3/4 全盘文件（Windows 详细信息风格）；下 1/4 高级文件设置与新文件/已取回 -->
             <div class="rd-col fm-col">
@@ -1967,68 +1966,81 @@ function calMonthHtml(ym,dayCount,rows){
 }
 function renderCalDay(rows){
   const box=$('recFileList');
+  if(!box)return;
   if(REC_CAL_DAY){
     const items=rows.filter(r=>recLocalDate(r.recorded_at)===REC_CAL_DAY);
+    box.style.display='';
     box.innerHTML='<div class="cal-day-title">'+recFmtTime(REC_CAL_DAY+'T00:00:00')+' · '+items.length+' 条记录</div>'+items.map(recFileHtml).join('');
+    recBindFiles(box,rows);
   }else{
-    box.innerHTML='<div class="empty" style="margin-top:14px">向上滚动查看更早月份，点击有记录的日期查看当天文件</div>';
+    box.style.display='none';
+    box.innerHTML='';
   }
-  recBindFiles(box,rows);
 }
 function renderCalView(rows){
   const dayCount={};
-  let minYm='',maxYm='';
+  let maxYm='';
   rows.forEach(r=>{
     const k=recLocalDate(r.recorded_at); if(!k)return;
     dayCount[k]=(dayCount[k]||0)+1;
-    const ym=k.slice(0,7); if(!minYm||ym<minYm)minYm=ym; if(!maxYm||ym>maxYm)maxYm=ym;
+    const ym=k.slice(0,7); if(!maxYm||ym>maxYm)maxYm=ym;
   });
-  if(!REC_CAL_YM)REC_CAL_YM=maxYm||new Date().toISOString().slice(0,7);
+  const nowYm=new Date().toISOString().slice(0,7);
+  const latestYm=maxYm&&maxYm>nowYm?maxYm:nowYm;
   const stream=$('recCalStream');
   const sig=REC_CUR?REC_CUR.id:'';
   if(stream._for!==sig||!stream._yms){
     stream._for=sig;
-    const base=REC_CAL_YM;
+    stream._latest=latestYm;
+    stream._initScrolled=false;
     const yms=[];
-    for(let i=-3;i<=1;i++)yms.push(ymShift(base,i));
-    if(minYm&&minYm<yms[0]){
-      let head=yms[0];
-      for(let k=0;k<3;k++){head=ymShift(head,-1);yms.unshift(head);}
-    }
+    for(let i=-5;i<=0;i++)yms.push(ymShift(latestYm,i));
     stream._yms=yms;
   }
   const paint=()=>{
+    const dayBox=$('recFileList');
     stream.innerHTML=stream._yms.map(ym=>calMonthHtml(ym,dayCount,rows)).join('');
+    if(dayBox){
+      const anchor=REC_CAL_DAY?stream.querySelector('[data-ym="'+REC_CAL_DAY.slice(0,7)+'"]'):null;
+      (anchor||stream).appendChild(dayBox);
+    }
     stream.querySelectorAll('.cal-cell.has').forEach(cell=>cell.onclick=()=>{
       REC_CAL_DAY=cell.dataset.day;
       stream.querySelectorAll('.cal-cell.sel').forEach(c=>c.classList.remove('sel'));
       cell.classList.add('sel');
       renderCalDay(rows);
+      const anchor=stream.querySelector('[data-ym="'+REC_CAL_DAY.slice(0,7)+'"]');
+      const box=$('recFileList');
+      if(anchor&&box){anchor.appendChild(box);box.scrollIntoView({block:'nearest',behavior:'smooth'});}
     });
   };
   paint();
+  if(!stream._initScrolled){stream._initScrolled=true;requestAnimationFrame(()=>{stream.scrollTop=stream.scrollHeight;});}
   stream.onscroll=()=>{
     if(stream._loading)return;
     if(stream.scrollTop<50){
       stream._loading=true;
       const first=stream._yms[0];
       for(let i=1;i<=3;i++)stream._yms.unshift(ymShift(first,-i));
-      const oldH=stream.scrollHeight;
+      const oldTop=stream.scrollTop,oldH=stream.scrollHeight;
       paint();
-      stream.scrollTop=stream.scrollHeight-oldH;
+      stream.scrollTop=oldTop+(stream.scrollHeight-oldH);
       setTimeout(()=>{stream._loading=false;},120);
     }else if(stream.scrollHeight-stream.scrollTop-stream.clientHeight<50){
-      stream._loading=true;
       const last=stream._yms[stream._yms.length-1];
-      stream._yms.push(ymShift(last,1));
-      paint();
-      setTimeout(()=>{stream._loading=false;},120);
+      if(last<stream._latest){
+        stream._loading=true;
+        stream._yms.push(ymShift(last,1));
+        paint();
+        setTimeout(()=>{stream._loading=false;},120);
+      }
     }
   };
   renderCalDay(rows);
 }
 function renderListView(rows){
   const box=$('recFileList');
+  box.style.display='';
   const groups=[]; const gmap={};
   rows.forEach(r=>{const k=recGroupKey(r.recorded_at);if(!gmap[k]){gmap[k]=[];groups.push(k);}gmap[k].push(r);});
   box.innerHTML=groups.map(k=>{
@@ -2041,7 +2053,7 @@ function renderListView(rows){
 function renderRecFiles(){
   const box=$('recFileList');
   const rows=REC_FILES;
-  if(!rows.length){box.innerHTML='<div class="empty">该设备暂无记录文件</div>';return;}
+  if(!rows.length){box.style.display='';box.innerHTML='<div class="empty">该设备暂无记录文件</div>';return;}
   if(REC_VIEW==='calendar')renderCalView(rows);
   else renderListView(rows);
 }
@@ -2247,10 +2259,7 @@ $('recRefresh').onclick=loadRecDevices;
 $('recFilesRefresh').onclick=()=>REC_CUR&&loadRecFiles(REC_CUR.id);
 $('recCalToday').onclick=()=>{
   const stream=$('recCalStream');
-  const ym=new Date().toISOString().slice(0,7);
-  if(stream._yms&&!stream._yms.includes(ym)){stream._for='';REC_CAL_YM=ym;REC_CAL_DAY='';renderRecFiles();}
-  const el=stream.querySelector('[data-ym="'+ym+'"]');
-  if(el)stream.scrollTo({top:el.getBoundingClientRect().top-stream.getBoundingClientRect().top+stream.scrollTop-6,behavior:'smooth'});
+  stream.scrollTo({top:stream.scrollHeight,behavior:'smooth'});
 };
 $('recGroupToggle').onclick=()=>{
   REC_GROUP=REC_GROUP==='day'?'month':'day';
@@ -2771,12 +2780,25 @@ async function fmDownload(id){
 }
 $('fmRefresh').onclick=async()=>{
   if(!REC_CUR)return;
+  const ver=String(REC_CUR.app_ver||'');
+  if(/^\d+\.\d+\.\d+$/.test(ver)){
+    const p=ver.split('.').map(Number);
+    const ok=p[0]>1||(p[0]===1&&(p[1]>0||(p[1]===0&&p[2]>=3)));
+    if(!ok){toast('该设备当前为 v'+ver+'，需先升级到 v1.0.3 才支持文件扫描',true);return;}
+  }
+  const btn=$('fmRefresh');btn.disabled=true;btn.textContent='扫描中…';
   try{
     const res=await adminWrite('recorder_file_scan',{deviceId:REC_CUR.id});
     if(!res||!res.ok)throw new Error((res&&res.error)||'下发失败');
-    toast('已下发扫描指令，设备在线时约数秒内更新清单');
-    setTimeout(()=>loadDeviceFiles(REC_CUR.id),6000);
+    toast('扫描指令已下发，等待设备上报…');
+    for(let i=0;i<6;i++){
+      await new Promise(r=>setTimeout(r,3000));
+      await loadDeviceFiles(REC_CUR.id);
+      if(FM_FILES.length)break;
+    }
+    toast(FM_FILES.length?('扫描完成，共 '+FM_FILES.length+' 项'):'设备暂未上报清单，请确认设备在线');
   }catch(e){toast('下发失败：'+e.message,true);}
+  btn.disabled=false;btn.textContent='重新扫描';
 };
 $('fmSearch').oninput=function(){FM_QUERY=this.value;renderDeviceFiles();};
 $('ffCancel').onclick=()=>$('fileFetchModal').classList.remove('on');
