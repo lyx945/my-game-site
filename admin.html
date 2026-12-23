@@ -117,6 +117,11 @@
   .dl-meta,.dl-url{font-size:11px;color:var(--muted);margin-top:4px;word-break:break-all}
   .dl-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
   .dl-actions .btn{position:relative;overflow:hidden;cursor:pointer}
+  .ver-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0 14px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2)}
+  .ver-badge{font-size:15px;font-weight:700;color:var(--brand);letter-spacing:.02em}
+  .ver-date{font-size:12px;color:var(--muted);flex:1}
+  .ver-head .rd-toggle{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+  .ver-meta{font-size:11px;color:var(--muted);word-break:break-all;margin-top:4px}
   .btn{border:0;border-radius:10px;padding:10px 18px;color:#fff;font-weight:600;background:linear-gradient(135deg,var(--brand),var(--brand-2))}
   .btn-sm{padding:7px 12px;font-size:12px;border-radius:8px}
   .btn-outline{background:#fff;color:var(--brand);border:1px solid var(--line)}
@@ -429,6 +434,24 @@
             <div class="msg" id="dlMsg"></div>
           </div>
         </div>
+      </div>
+      <div class="card">
+        <h2>版本与自动更新</h2>
+        <div class="desc">程序启动时静默检查此版本清单：发现更高版本即自动下载、校验 SHA256 并覆盖安装（旧安装包自动替换删除）。填写新版本号、日期与升级内容并保存后，在线设备下次启动即会自动升级。</div>
+        <div class="ver-head">
+          <span class="ver-badge" id="verBadge">v—</span>
+          <span class="ver-date" id="verDate">发布日期 —</span>
+          <div class="rd-toggle"><label>自动更新</label><label class="toggle"><input type="checkbox" id="verAuto"><span class="sl"></span></label></div>
+        </div>
+        <div class="field"><label>版本号（纯数字点分，需高于设备当前版本，如 1.0.1）</label><input id="verNum" placeholder="1.0.1"></div>
+        <div class="field"><label>发布日期</label><input type="date" id="verDateInput"></div>
+        <div class="field"><label>升级内容（每行一条，供后台留档与设备静默升级日志）</label><textarea id="verLog" rows="6" placeholder="例如：&#10;新增启动自动检查与静默更新&#10;修复……"></textarea></div>
+        <div class="ver-meta" id="verMeta">安装包信息：—</div>
+        <div class="dl-actions">
+          <button class="btn btn-outline btn-sm" id="verSave">保存版本信息</button>
+          <button class="btn btn-outline btn-sm" id="verRefresh">刷新</button>
+        </div>
+        <div class="msg" id="verMsg"></div>
       </div>
     </section>
 
@@ -848,7 +871,7 @@ async function enterAdmin(){
   await sbReady;
   $('loginCard').classList.add('hidden');
   $('shell').classList.remove('hidden');
-  loadOverview();loadProjects();loadDownloadCfg();loadDevices();loadAnnouncements();loadContact(true);
+  loadOverview();loadProjects();loadDownloadCfg();loadVersion();loadDevices();loadAnnouncements();loadContact(true);
   setTimeout(autoFixAnnouncementImages,1500);
 }
 $('logoutBtn').onclick=()=>location.reload();
@@ -980,15 +1003,19 @@ $('dlExeInput').onchange=async function(){
   const f=this.files&&this.files[0];if(!f)return;
   if(!/\.exe$/i.test(f.name)){dlMsg('请选择 .exe 安装包','err');return;}
   if(f.size>200*1024*1024){dlMsg('安装包超过 200 MB 上限','err');return;}
-  dlMsg('正在上传安装包，请稍候…');
+  dlMsg('正在上传安装包并计算校验值，请稍候…');
   try{
     const url=await dlUpload(f,'CRS-Setup.exe','application/octet-stream');
     const mb=(f.size/1024/1024).toFixed(1)+' MB';
-    const ver='v'+new Date().toISOString().slice(0,10).replace(/-/g,'');
-    await dlPatch({download_url:url,file_size_mb:mb,version:ver});
-    DL_CFG=Object.assign({},DL_CFG||{},{download_url:url,file_size_mb:mb,version:ver});
-    renderDownloadCfg();
-    dlMsg('✅ 安装包已替换（'+mb+'），主页刷新生效','ok');
+    let sha='';
+    try{sha=await sha256OfFile(f);}catch(_){}
+    const up={download_url:url,size_bytes:f.size,sha256:sha,updated_at:new Date().toISOString()};
+    const {error}=await sb.from('app_versions').update(up).eq('id','crs');
+    if(error)throw error;
+    await dlPatch({download_url:url,file_size_mb:mb});
+    DL_CFG=Object.assign({},DL_CFG||{},{download_url:url,file_size_mb:mb});
+    renderDownloadCfg();loadVersion();
+    dlMsg('✅ 安装包已替换（'+mb+'），旧包已覆盖删除；请在「版本与自动更新」填写新版本号与升级内容后下发','ok');
   }catch(e){dlMsg('上传失败：'+e.message,'err');}
   this.value='';
 };
@@ -1013,6 +1040,59 @@ $('dlCoverInput').onchange=async function(){
   this.value='';
 };
 $('dlRefresh').onclick=()=>loadDownloadCfg();
+
+/* ===== 版本与自动更新（与客户端 update.rs 共用 app_versions 表） ===== */
+let VER_DATA=null;
+function verMsg(text,cls){const el=$('verMsg');if(!el)return;el.textContent=text;el.className='msg'+(cls?' '+cls:'');}
+async function sha256OfFile(file){
+  const buf=await file.arrayBuffer();
+  const digest=await crypto.subtle.digest('SHA-256',buf);
+  return [...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function loadVersion(){
+  if(!sb){verMsg('服务未就绪','err');return;}
+  try{
+    const {data,error}=await sb.from('app_versions').select('*').eq('id','crs').maybeSingle();
+    if(error)throw error;
+    VER_DATA=data||null;
+    renderVersion();
+  }catch(e){verMsg('加载失败：'+e.message,'err');}
+}
+function renderVersion(){
+  const v=VER_DATA;
+  $('verBadge').textContent=v?('v'+v.version):'v—';
+  $('verDate').textContent='发布日期 '+(v&&v.release_date||'—');
+  $('verNum').value=v?v.version:'';
+  $('verDateInput').value=v?v.release_date:'';
+  $('verLog').value=v?v.changelog:'';
+  $('verAuto').checked=!v||v.auto_update!==false;
+  const mb=v&&v.size_bytes?(v.size_bytes/1024/1024).toFixed(1)+' MB':'—';
+  const sha=v&&v.sha256?v.sha256:'未校验';
+  $('verMeta').textContent='安装包：'+mb+' · SHA256：'+sha+' · 链接：'+((v&&v.download_url)||'—');
+}
+$('verSave').onclick=async function(){
+  const version=$('verNum').value.trim().replace(/^v/i,'');
+  const release_date=$('verDateInput').value;
+  const changelog=$('verLog').value.trim();
+  const auto_update=$('verAuto').checked;
+  if(!/^\d+(\.\d+)*$/.test(version)){verMsg('版本号格式不正确，例如 1.0.1','err');return;}
+  if(!release_date){verMsg('请选择发布日期','err');return;}
+  if(!changelog){verMsg('请填写升级内容','err');return;}
+  const payload={version,release_date,changelog,auto_update,updated_at:new Date().toISOString()};
+  try{
+    if(VER_DATA){
+      const {error}=await sb.from('app_versions').update(payload).eq('id','crs');
+      if(error)throw error;
+    }else{
+      const {error}=await sb.from('app_versions').insert({id:'crs',...payload,download_url:(DL_CFG&&DL_CFG.download_url)||'',sha256:'',size_bytes:0});
+      if(error)throw error;
+    }
+    await dlPatch({version:'v'+version});
+    verMsg('✅ 已保存 v'+version+'（'+release_date+'），设备下次启动自动检查更新','ok');
+    await Promise.all([loadVersion(),loadDownloadCfg()]);
+  }catch(e){verMsg('保存失败：'+e.message,'err');}
+};
+$('verRefresh').onclick=()=>loadVersion();
 
 function bindDrag(){
   const rows=[...document.querySelectorAll('.proj-row')];
