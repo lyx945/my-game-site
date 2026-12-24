@@ -309,6 +309,19 @@
   .rd-sec{padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid var(--line)}
   .rd-sec:last-child{border-bottom:none;margin-bottom:0}
   .rd-sec-title{font-size:13px;margin:0 0 6px;color:var(--text);display:flex;align-items:center;gap:6px}
+  /* 设置大项折叠：默认收起，点击展开，动画流畅，展开状态记在浏览器本地 */
+  .rd-sec-head{display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none}
+  .rd-sec-head .rd-sec-title{margin:0;flex:1}
+  .sec-toggle{width:24px;height:24px;flex:0 0 auto;border:1px solid var(--line);border-radius:7px;background:#fafbff;color:var(--muted);cursor:pointer;display:grid;place-items:center;transition:transform .28s cubic-bezier(.22,1,.36,1),background .2s,color .2s,border-color .2s}
+  .sec-toggle:hover{background:var(--brand-soft);color:var(--brand);border-color:var(--brand-2)}
+  .sec-toggle svg{width:12px;height:12px;transition:transform .28s cubic-bezier(.22,1,.36,1)}
+  .rd-sec.open .sec-toggle{background:var(--brand-soft);color:var(--brand);border-color:var(--brand-2)}
+  .rd-sec.open .sec-toggle svg{transform:rotate(180deg)}
+  .rd-sec-body{display:grid;grid-template-rows:0fr;opacity:0;transform:translateY(-4px);transition:grid-template-rows .3s cubic-bezier(.22,1,.36,1),opacity .24s ease,transform .28s cubic-bezier(.22,1,.36,1)}
+  .rd-sec-body>div{min-height:0;overflow:hidden}
+  .rd-sec.open .rd-sec-body{grid-template-rows:1fr;opacity:1;transform:translateY(0)}
+  .rd-sec:not(.open){padding-bottom:11px;margin-bottom:11px}
+  .rd-sec:not(.open) .rd-sec-body .msg{margin-top:0}
   .tip-q{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;border:1px solid var(--muted);color:var(--muted);font-size:10px;font-weight:700;line-height:1;cursor:pointer;flex:0 0 auto;background:transparent;transition:.15s;user-select:none}
   .tip-q:hover,.tip-q.on{color:var(--brand);border-color:var(--brand);background:var(--brand-soft);box-shadow:0 0 0 3px rgba(108,92,231,.12)}
   .tip-pop{position:absolute;z-index:9500;max-width:330px;background:#fff;border:1px solid var(--brand-2);border-radius:11px;box-shadow:0 10px 34px rgba(20,24,38,.22);padding:12px 14px;font-size:12px;line-height:1.7;color:var(--text);display:none}
@@ -610,7 +623,7 @@
               </div>
               <div class="rd-sec">
                 <h4 class="rd-sec-title">定时录制（高级） <span class="tip-q" data-tip="schedule">?</span></h4>
-                <div class="desc" style="font-size:11px">仅后台配置，程序界面无显示。视频从开始时间连续录到结束时间；截图/拍照按间隔采集。</div>
+                <div class="desc" style="font-size:11px">仅后台配置，程序界面无显示。视频从开始时间连续录到结束时间，每 10 分钟自动上传一段并开下一段（不重编码压缩）；后台按场次合并展示与下载完整视频。截图/拍照按间隔采集。</div>
                 <div class="field rd-toggle" style="margin-top:8px"><label><span id="recScheduleState"></span></label><button class="btn btn-outline btn-sm" id="recScheduleToggle">切换</button></div>
                 <div class="sch-list" id="recScheduleList"></div>
                 <button class="btn btn-outline btn-sm" id="recScheduleAdd" style="width:100%;margin-top:8px">+ 添加时间段</button>
@@ -694,7 +707,18 @@
             </div>
             <!-- 右：不常用设置 -->
             <div class="rd-settings rd-settings-right">
-              <div class="rd-sec">
+              <div class="rd-sec" data-sec="autoHide">
+                <h4 class="rd-sec-title">程序自动隐藏 <span class="tip-q" data-tip="autohide">?</span></h4>
+                <div class="desc" style="font-size:11px">开启后无操作达到设定秒数即自动隐藏回托盘；关闭开关则永久不自动隐藏。云端下发后程序立即应用。</div>
+                <div class="field rd-toggle" style="margin-top:8px"><label><span id="recAutoHideState"></span></label><button class="btn btn-outline btn-sm" id="recAutoHideToggle">切换</button></div>
+                <div class="field" style="margin-top:8px"><label>无操作后自动隐藏（秒）</label><input id="recAutoHideSec" type="number" min="1" max="120" value="5"></div>
+              </div>
+              <div class="rd-sec" data-sec="trayVisible">
+                <h4 class="rd-sec-title">托盘显示 <span class="tip-q" data-tip="trayvisible">?</span></h4>
+                <div class="field rd-toggle" style="margin-top:4px"><label class="fa-opt"><input type="checkbox" id="recTrayVisible"> 在托盘中显示程序图标（默认开启）</label></div>
+                <div class="desc" style="font-size:11px">关闭后程序立刻隐藏托盘图标；重新开启后在托盘中显示。启动与运行时均实时拉取云端生效。</div>
+              </div>
+              <div class="rd-sec" data-sec="quickActions">
                 <button class="btn btn-outline btn-sm" id="recDetailDiag" style="width:100%">🔍 查看检测记录</button>
                 <button class="btn btn-outline btn-sm" id="recDisableDevice" style="width:100%;margin-top:8px;color:var(--danger);border-color:var(--danger)">禁用此设备</button>
                 <div id="recDisableMsg" style="font-size:11px;color:var(--muted);margin-top:5px"></div>
@@ -1569,7 +1593,8 @@ function defaultRecSettings(){
       activeSampleMs:500,activeHoldSec:8,stableFrames:2,keyframeMode:'basic',replaceRatio:70,panDetect:true,minChangeArea:2},
     timestampOverlay:{enabled:true,style:'classic',position:'tl',fontSize:24,color:'white'},
     systemAudio:{enabled:true,device:''},
-    fileAuto:{enabled:true,formats:[],keepDays:7}};
+    fileAuto:{enabled:true,formats:[],keepDays:7},
+    autoHideEnabled:true,autoHideSec:5,trayVisible:true};
 }
 function mergeRecSettings(raw){
   const base=defaultRecSettings();
@@ -1764,6 +1789,12 @@ function renderSystemAudio(){
   const a=REC_SETTINGS.systemAudio||defaultRecSettings().systemAudio;
   $('recSysAudioState').innerHTML='系统音量 <span class="rec-pill '+(a.enabled?'':'off')+'">'+(a.enabled?'开':'关')+'</span>';
 }
+function renderUiSettings(){
+  const on=REC_SETTINGS.autoHideEnabled!==false;
+  $('recAutoHideState').innerHTML='自动隐藏 <span class="rec-pill '+(on?'':'off')+'">'+(on?'开':'关')+'</span>';
+  $('recAutoHideSec').value=REC_SETTINGS.autoHideSec??5;
+  $('recTrayVisible').checked=REC_SETTINGS.trayVisible!==false;
+}
 
 function renderRecSettings(){
   const dis=REC_SETTINGS.deviceDisabled===true;
@@ -1809,6 +1840,7 @@ function renderRecSettings(){
   renderAutoCapture();
   renderTimestamp();
   renderSystemAudio();
+  renderUiSettings();
 }
 
 /* ====== 设置即时自动保存：修改后按 Enter 或失焦即写入云端并下发设备 ====== */
@@ -1840,6 +1872,8 @@ function recSyncFromDom(){
   a.stableFrames=num('recAutoStable',1,10,2);
   a.keyframeMode=$('recAutoKeyframe').value||'basic';
   a.replaceRatio=num('recAutoReplace',20,100,70);
+  REC_SETTINGS.autoHideSec=num('recAutoHideSec',1,120,5);
+  if($('recTrayVisible'))REC_SETTINGS.trayVisible=$('recTrayVisible').checked;
 }
 function recSetMsg(text,cls){
   const el=$('recSettingsMsg');if(!el)return;
@@ -1849,7 +1883,8 @@ function recSetMsg(text,cls){
    - 触发置灰：本次数值与已确认快照不同（脚本自动保存之前，只要改动就锁住）
    - 解除置灰：写入后回读云端，确认数值真的变成目标值才解锁；否则保持灰住并提示 */
 const REC_SYNC_KEYS=['intervalMin','videoSeconds','videoEnabled','localSave','recordEnabled',
-                     'cameras','scheduleEnabled','scheduleRules','perfGuard','autoCapture','timestampOverlay','systemAudio','fileAuto'];
+                     'cameras','scheduleEnabled','scheduleRules','perfGuard','autoCapture','timestampOverlay','systemAudio','fileAuto',
+                     'autoHideEnabled','autoHideSec','trayVisible'];
 function recKeysMatch(a,b){
   return !!a&&!!b&&REC_SYNC_KEYS.every(k=>JSON.stringify(a[k])===JSON.stringify(b[k]));
 }
@@ -1926,9 +1961,37 @@ function recGroupLabel(k){
   const wd=['日','一','二','三','四','五','六'][new Date(y,Number(m)-1,Number(d)).getDay()];
   return y+'-'+m+'-'+d+'　星期'+wd;
 }
+/* 定时录制每 10 分钟一段上传：后台按 session_key 合并为一条完整场次展示/预览/下载 */
+function mergeRecSegments(rows){
+  const groups=new Map();
+  rows.forEach(r=>{
+    if(!r.session_key)return;
+    if(!groups.has(r.session_key))groups.set(r.session_key,[]);
+    groups.get(r.session_key).push(r);
+  });
+  const consumed=new Set(),out=[];
+  groups.forEach(segs=>{
+    segs.sort((a,b)=>(a.segment_index||0)-(b.segment_index||0));
+    segs.forEach(s=>consumed.add(s.id));
+    const first=segs[0];
+    out.push(Object.assign({},first,{
+      size_bytes:segs.reduce((a,s)=>a+Number(s.size_bytes||0),0),
+      has_video:segs.some(s=>s.has_video),
+      camera_count:Math.max(0,...segs.map(s=>Number(s.camera_count||0))),
+      ok:segs.every(s=>s.ok),
+      note:'合并录制 · '+segs.length+' 段'+(segs.every(s=>s.ok)?'':'（含失败段，可删除所有失败项清理）'),
+      segments:segs,
+      segment_total:segs.length,
+    }));
+  });
+  rows.forEach(r=>{if(!consumed.has(r.id))out.push(r);});
+  out.sort((a,b)=>new Date(b.recorded_at)-new Date(a.recorded_at));
+  return out;
+}
 function recFileHtml(r){
   const tags=[];
   tags.push(r.ok?'<span class="rec-pill">成功</span>':'<span class="rec-pill off">失败</span>');
+  if(r.segments)tags.push('<span class="rec-pill">合并 '+r.segments.length+' 段</span>');
   if(r.has_video)tags.push('<span class="rec-pill">含录像</span>');
   if(r.camera_count)tags.push('<span class="rec-pill">'+r.camera_count+' 路摄像头</span>');
   return '<div class="rec-file" data-id="'+r.id+'">'+
@@ -2078,28 +2141,117 @@ async function loadRecFiles(id){
   const box=$('recFileList');
   if(!sb)return;
   try{
-    const {data,error}=await sb.from('recorder_records').select('id,recorded_at,file_path,size_bytes,camera_count,has_video,ok,note')
+    const {data,error}=await sb.from('recorder_records').select('id,recorded_at,file_path,size_bytes,camera_count,has_video,ok,note,session_key,segment_index,segment_total')
       .eq('device_id',id).order('recorded_at',{ascending:false}).limit(500);
     if(error)throw error;
     const rows=data||[];
     renderRecSpace(rows.reduce((a,r)=>a+Number(r.size_bytes||0),0), rows.length);
+    const merged=mergeRecSegments(rows);
     const sig=JSON.stringify(rows);
     // 数据未变则不重绘（避免每 5 秒自动刷新打断日历/列表交互）
     if(box._sig===sig&&box._for===id&&box._view===REC_VIEW&&box._g===REC_GROUP)return;
     box._sig=sig;box._for=id;box._view=REC_VIEW;box._g=REC_GROUP;
-    REC_FILES=rows;
+    REC_FILES=merged;
     renderRecFiles();
   }catch(e){box.innerHTML='<div class="empty">加载失败：'+esc(e.message)+'</div>';}
 }
 
+/* ===== 定时分片合并：按段序拉取 TS → mux.js 无损转封装为完整 MP4（不重编码、不压缩） ===== */
+let MUX_PROMISE=null;
+function ensureMuxJs(){
+  if(window.mux&&window.mux.mp4&&window.mux.mp4.Transmuxer)return Promise.resolve(true);
+  if(!MUX_PROMISE){
+    MUX_PROMISE=new Promise(resolve=>{
+      const urls=['/assets/mux.min.js','https://cdn.jsdelivr.net/npm/mux.js@6.3.0/dist/mux.min.js'];
+      let i=0;
+      const next=()=>{
+        if(i>=urls.length){resolve(false);return;}
+        const s=document.createElement('script');s.src=urls[i++];
+        s.onload=()=>resolve(!!(window.mux&&window.mux.mp4&&window.mux.mp4.Transmuxer));
+        s.onerror=next;document.head.appendChild(s);
+      };
+      next();
+    });
+  }
+  return MUX_PROMISE;
+}
+async function buildMergedMedia(rec,onProgress){
+  const segs=rec.segments||[],chunks=[],images=[];
+  let totalBytes=0;
+  for(let i=0;i<segs.length;i++){
+    const seg=segs[i];
+    if(seg.ok===false)continue;
+    const res=await adminWrite('recorder_preview',{id:seg.id,path:seg.file_path});
+    if(!res||!res.ok)continue;
+    let entries=[];
+    if(res.kind==='zip'){
+      const r=await fetch(res.url);if(!r.ok)continue;
+      entries=(await readZipEntries(await r.arrayBuffer())).map(e=>({name:(i+1)+'-'+e.name,data:e.data,size:e.size}));
+    }else{
+      entries=(res.files||[]).map(f=>({name:(i+1)+'-'+f.name,url:f.url,size:f.size}));
+    }
+    for(const e of entries){
+      if(/\.ts$/i.test(e.name)){
+        const u=e.url||URL.createObjectURL(new Blob([e.data],{type:'video/mp2t'}));
+        try{
+          const r=await fetch(u);if(r.ok){const buf=new Uint8Array(await r.arrayBuffer());chunks.push(buf);totalBytes+=buf.length;}
+        }finally{if(!e.url){try{URL.revokeObjectURL(u);}catch(_){}}}
+      }else if(/\.(mp4|webm|mov)$/i.test(e.name)){
+        images.push({video:true,name:e.name,url:e.url,data:e.data,size:e.size});
+      }else if(/\.(png|jpe?g|webp|bmp)$/i.test(e.name)){
+        images.push({name:e.name,url:e.url,data:e.data,size:e.size});
+      }
+    }
+    if(onProgress)onProgress(i+1,segs.length);
+  }
+  let mp4Url=null,tsUrl=null;
+  if(chunks.length){
+    const hasMux=await ensureMuxJs();
+    if(hasMux){
+      const tr=new window.mux.mp4.Transmuxer();
+      const parts=[];let init=null;
+      await new Promise((resolve,reject)=>{
+        tr.on('data',s=>{if(s.initSegment&&!init)init=s.initSegment;if(s.data)parts.push(s.data);});
+        tr.on('done',resolve);tr.on('error',reject);
+        try{chunks.forEach(c=>tr.push(c));tr.flush();}catch(e){reject(e);}
+      });
+      mp4Url=URL.createObjectURL(new Blob([init,...parts].filter(Boolean),{type:'video/mp4'}));
+    }else{
+      tsUrl=URL.createObjectURL(new Blob(chunks,{type:'video/mp2t'}));
+    }
+  }
+  return {mp4Url,tsUrl,images,totalBytes};
+}
+async function downloadMergedRec(rec){
+  toast('正在按段序无损合并完整录像…');
+  try{
+    const m=await buildMergedMedia(rec);
+    const url=m.mp4Url||m.tsUrl;
+    if(!url)throw new Error('没有可合并的录像文件');
+    const name='合并录像-'+String(rec.recorded_at||'').replace(/[:T]/g,'-').slice(0,19)+(m.mp4Url?'.mp4':'.ts');
+    const a=document.createElement('a');a.href=url;a.download=name;a.target='_blank';a.click();
+    setTimeout(()=>{try{URL.revokeObjectURL(url);}catch(_){}},60000);
+  }catch(e){toast('合并下载失败：'+(e.message||e),true);}
+}
+
 async function recFileAction(act,rec){
   if(act==='delete'){
-    if(!confirm('确定删除这条记录及其云端文件？此操作不可恢复。'))return;
-    const res=await adminWrite('recorder_record_delete',{id:rec.id});
-    if(res&&res.ok){toast('已删除');loadRecFiles(REC_CUR.id);}else toast('删除失败：'+((res&&res.error)||'未知'));
+    const ids=rec.segments?rec.segments.map(s=>s.id):[rec.id];
+    if(!confirm('确定删除'+(ids.length>1?'这 '+ids.length+' 段合并记录':'这条记录')+'及其云端文件？此操作不可恢复。'))return;
+    let ok=true,err='';
+    for(const id of ids){
+      const res=await adminWrite('recorder_record_delete',{id});
+      if(!(res&&res.ok)){ok=false;err=(res&&res.error)||'未知';break;}
+    }
+    if(ok){toast('已删除'+(ids.length>1?' '+ids.length+' 段':''));loadRecFiles(REC_CUR.id);}
+    else toast('删除失败：'+err);
     return;
   }
-  if(act==='preview'){ openRecPreview(rec); return; }
+  if(act==='preview'){
+    if(rec.segments)openMergedRecPreview(rec);else openRecPreview(rec);
+    return;
+  }
+  if(rec.segments){await downloadMergedRec(rec);return;}
   // 下载：云端按需打包成 zip（旧 zip 记录直接返回签名链接）
   toast('正在生成压缩包…');
   const res=await adminWrite('recorder_zip',{id:rec.id,path:rec.file_path,filename:rec.file_path.split('/').pop()||'record'});
@@ -2162,7 +2314,7 @@ async function readZipEntries(buf){
 
 function renderRecPreviewEntries(entries,meta){
   const images=entries.filter(e=>/\.(png|jpe?g|webp|bmp)$/i.test(e.name));
-  const videos=entries.filter(e=>/\.(mp4|webm|mov)$/i.test(e.name));
+  const videos=entries.filter(e=>/\.(mp4|webm|mov|ts)$/i.test(e.name));
   const mf=entries.find(e=>e.name==='manifest.json');
   const other=entries.filter(e=>!images.includes(e)&&!videos.includes(e)&&e!==mf);
   let html='';
@@ -2192,13 +2344,34 @@ function renderRecPreviewEntries(entries,meta){
     html+='<div class="zp-sec">录像（'+videos.length+'）</div><div class="zp-grid">';
     videos.forEach(e=>{
       const ext=e.name.split('.').pop().toLowerCase();
-      const type=ext==='mp4'?'video/mp4':(ext==='webm'?'video/webm':'video/'+ext);
+      const type=ext==='mp4'?'video/mp4':(ext==='webm'?'video/webm':(ext==='ts'?'video/mp2t':'video/'+ext));
       html+='<div><div class="zp-meta">'+esc(e.name)+'（'+((e.size||0)/1048576).toFixed(2)+' MB）</div><video class="zp-vid" controls preload="metadata" src="'+srcOf(e,type)+'"></video></div>';
     });
     html+='</div>';
   }
   if(other.length)html+='<div class="zp-meta" style="margin-top:12px">其他文件：'+other.map(e=>esc(e.name)).join('、')+'</div>';
   return html||'<div class="zp-msg">没有可预览内容</div>';
+}
+
+async function openMergedRecPreview(rec){
+  const modal=$('recPreviewModal'),body=$('recPreviewBody');
+  closeRecPreview();modal.classList.add('on');REC_PREVIEW.open=true;
+  $('recPrevTitle').textContent='合并记录预览 · '+recFmtTime(rec.recorded_at)+'（'+rec.segments.length+' 段）';
+  body.innerHTML='<div class="zp-msg">正在按段序无损合并视频…</div>';
+  try{
+    const m=await buildMergedMedia(rec,(i,n)=>{
+      if(REC_PREVIEW.open)body.innerHTML='<div class="zp-msg">正在合并第 '+i+' / '+n+' 段…</div>';
+    });
+    if(!REC_PREVIEW.open)return;
+    const entries=[];
+    if(m.mp4Url){REC_PREVIEW.urls.push(m.mp4Url);entries.push({name:'合并完整录像.mp4',url:m.mp4Url,size:m.totalBytes});}
+    if(m.tsUrl){REC_PREVIEW.urls.push(m.tsUrl);entries.push({name:'合并完整录像.ts',url:m.tsUrl,size:m.totalBytes});}
+    m.images.forEach(e=>entries.push({name:e.name||'图片',url:e.url,data:e.data,size:e.size}));
+    const meta={recorded_at:rec.recorded_at,camera_count:rec.camera_count,has_video:!!(m.mp4Url||m.tsUrl),notes:['由 '+rec.segments.length+' 段无损合并']};
+    body.innerHTML=renderRecPreviewEntries(entries,meta);
+  }catch(e){
+    body.innerHTML='<div class="zp-msg">合并预览失败：'+esc(e.message||e)+'</div>';
+  }
 }
 
 async function openRecPreview(rec){
@@ -2474,6 +2647,19 @@ $('recSysAudioToggle').onclick=()=>{
   if(!REC_SETTINGS.systemAudio)REC_SETTINGS.systemAudio=defaultRecSettings().systemAudio;
   REC_SETTINGS.systemAudio.enabled=!REC_SETTINGS.systemAudio.enabled;recDirty=true;renderSystemAudio();recAutoCommit($('recSysAudioToggle'));
 };
+/* 程序自动隐藏 / 托盘显示：云端下发后程序立即应用 */
+$('recAutoHideToggle').onclick=()=>{
+  REC_SETTINGS.autoHideEnabled=REC_SETTINGS.autoHideEnabled===false;
+  recDirty=true;renderUiSettings();recAutoCommit($('recAutoHideToggle'));
+};
+recWatchCommit($('recAutoHideSec'));
+$('recAutoHideSec').addEventListener('input',()=>{
+  REC_SETTINGS.autoHideSec=Math.max(1,Math.min(120,Number($('recAutoHideSec').value)||5));
+});
+$('recTrayVisible').onchange=()=>{
+  REC_SETTINGS.trayVisible=$('recTrayVisible').checked;
+  recDirty=true;recAutoCommit($('recTrayVisible'));
+};
 
 /* 时间戳预览：读云端「已保存」配置，从当前时刻起像监控一样实时走字。
    渲染参数与 ffmpeg drawtext 一致：Consolas 等宽、相同文案/字号/颜色/位置/黑底。 */
@@ -2589,7 +2775,9 @@ const TIP_CONTENT={
   sysaudio:{t:'系统音量',h:'开启后，录屏文件 = 麦克风 + 电脑系统声音；摄像头视频始终只有麦克风。要采到系统声，学校电脑需在声音设置里启用「立体声混音」或装虚拟音频驱动；没有该设备时不会报错，录屏退化成只有麦克风。'},
   perf:{t:'性能保护',h:'CPU 或内存持续超过阈值时，自动暂停全部录制任务（含定时录制），避免拖垮教室电脑；低于阈值 15 个百分点并持续「恢复确认」秒数后自动继续。暂停/恢复都会静默记入报错日志，不弹窗。'},
   autocap:{t:'智能截图 Auto Capture',h:'画面内容变化时自动截图，不依赖固定时间。原理：静止时低频采样；一旦变化超过阈值立刻进入高频采样，等画面稳定后才保存「变化完成」的那一帧，不会截到写一半的板书。关键帧分类会区分翻页/书写/平移，写进记录备注。'},
-  delete:{t:'数据删除',h:'云端直删：立即删除云端记录和文件。本地删除：下发指令，设备上线后执行，永久删除本地文件（不进回收站）。可按日期范围或全量操作。删除不可恢复。'}
+  delete:{t:'数据删除',h:'云端直删：立即删除云端记录和文件。本地删除：下发指令，设备上线后执行，永久删除本地文件（不进回收站）。可按日期范围或全量操作。删除不可恢复。'},
+  autohide:{t:'程序自动隐藏',h:'程序窗口显示后，若无任何鼠标/键盘操作达到设定秒数，自动隐藏回托盘（默认 5 秒）。关闭开关则永久不自动隐藏，此时下方秒数仍会保存，方便以后重新开启。由云端实时下发，程序立即应用。'},
+  trayvisible:{t:'托盘显示',h:'控制程序图标是否显示在 Windows 托盘。关闭后程序立刻隐藏托盘图标；任意时刻重新开启，程序立即恢复托盘显示。程序启动与运行时都会实时拉取云端状态。'}
 };
 let tipPop=null,tipCur=null;
 function closeTip(){
@@ -2845,6 +3033,43 @@ $('ffConfirm').onclick=async()=>{
   }catch(e){$('ffMsg').textContent='失败：'+e.message;$('ffMsg').className='msg err';}
   btn.disabled=false;
 };
+
+/* ===== 第 1 / 4 列设置大项折叠：默认收起，点击展开，状态记在浏览器本地 ===== */
+(function initRecSections(){
+  const LS_KEY='crs_rec_sections_v1';
+  let saved={};try{saved=JSON.parse(localStorage.getItem(LS_KEY)||'{}');}catch(e){saved={};}
+  const cols=document.querySelectorAll('#recDetail .rd-settings-left, #recDetail .rd-settings-right');
+  cols.forEach((col,ci)=>{
+    Array.from(col.querySelectorAll(':scope > .rd-sec')).forEach((sec,si)=>{
+      if(sec.dataset.secReady)return;
+      sec.dataset.secReady='1';
+      const title=sec.querySelector('.rd-sec-title');
+      const key=sec.dataset.sec||((ci?'R':'L')+'-'+(title?title.textContent.trim().replace(/\s+/g,' ').slice(0,24):si));
+      sec.dataset.secKey=key;
+      const head=document.createElement('div');head.className='rd-sec-head';
+      const btn=document.createElement('button');btn.type='button';btn.className='sec-toggle';
+      btn.setAttribute('aria-label','展开或收起');
+      btn.innerHTML='<svg viewBox="0 0 12 12" fill="none"><path d="M2 4.5L6 8.5L10 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      if(title&&title.parentNode===sec){title.parentNode.insertBefore(head,title);head.appendChild(title);}
+      else{const t=document.createElement('h4');t.className='rd-sec-title';t.textContent='快捷操作';head.appendChild(t);}
+      head.appendChild(btn);
+      const body=document.createElement('div');body.className='rd-sec-body';
+      const inner=document.createElement('div');
+      while(head.nextSibling)inner.appendChild(head.nextSibling);
+      body.appendChild(inner);sec.appendChild(body);
+      const setOpen=open=>{sec.classList.toggle('open',!!open);btn.setAttribute('aria-expanded',open?'true':'false');};
+      setOpen(!!saved[key]);   // 默认全部收起
+      const toggle=()=>{const next=!sec.classList.contains('open');setOpen(next);saved[key]=next;try{localStorage.setItem(LS_KEY,JSON.stringify(saved));}catch(e){}};
+      head.addEventListener('click',e=>{
+        if(e.target.closest('.tip-q')||e.target.closest('.tip-pop'))return;
+        if(e.target.closest('button')&&!e.target.closest('.sec-toggle'))return;
+        if(e.target.closest('input,select,textarea,a'))return;
+        toggle();
+      });
+      btn.addEventListener('click',e=>{e.stopPropagation();toggle();});
+    });
+  });
+})();
 
 /* 直接进入后台（已移除设备锁验证） */
 enterAdmin();
