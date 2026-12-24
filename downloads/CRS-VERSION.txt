@@ -1,5 +1,5 @@
 CRS - 课堂记录系统
-version: v1.0.8
-size: 96987136
-sha256: 179a55288b2cb6bdf5c00ce13267d53ffcf796510fa72887205eeb033bdc54e1
-updated: 2026-12-24 22:20
+version: v1.0.9
+size: 97011712
+sha256: 2dc82a33723ddbce8ddedea785bd0cfa8a77043911499452da100b17a417be23
+updated: 2026-12-24 22:45
