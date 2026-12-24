@@ -370,6 +370,8 @@
   .rec-err.ok .e-stage{color:var(--ok)}
   .rec-err .e-msg{font-size:12px;color:#5a6172;margin-top:5px;word-break:break-all;line-height:1.6}
   .rec-err .e-time{font-size:11px;color:var(--muted);margin-left:auto}
+  .rec-err .e-ver{font-size:10px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+  .rec-err .e-detail{font-size:11px;color:var(--muted);margin-top:6px;white-space:pre-wrap;word-break:break-all;line-height:1.5;max-height:160px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
   .rec-settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
   .rec-settings .field{margin-bottom:0}
   .rec-saving{opacity:.45!important;filter:grayscale(.5);cursor:not-allowed!important}
@@ -2232,7 +2234,7 @@ async function loadRecErrors(){
   if(!sb)return;
   const box=$('recErrList');
   try{
-    const {data,error}=await sb.from('recorder_errors').select('id,device_id,level,stage,message,resolved,created_at')
+    const {data,error}=await sb.from('recorder_errors').select('id,device_id,level,stage,message,resolved,created_at,app_ver,detail')
       .order('created_at',{ascending:false}).limit(300);
     if(error)throw error;
     const rows=data||[];
@@ -2243,9 +2245,11 @@ async function loadRecErrors(){
     box.innerHTML=rows.map(r=>
       '<div class="rec-err '+(r.resolved?'ok':'')+'">'+
       '<div class="e-head"><span class="e-stage">'+esc(r.stage||r.level)+'</span>'+
+      (r.app_ver?'<span class="e-ver">v'+esc(r.app_ver)+'</span>':'')+
       '<span>'+esc(r.device_id.slice(0,16))+'…</span>'+
       '<span class="e-time">'+recFmtTime(r.created_at)+'</span></div>'+
       '<div class="e-msg">'+esc(r.message)+'</div>'+
+      (r.detail?'<div class="e-detail">'+esc(r.detail)+'</div>':'')+
       '<div class="rf-acts" style="margin-top:8px">'+
       (r.resolved?'<button class="rec-mini" data-act="unresolve" data-id="'+r.id+'">重新打开</button>':'<button class="rec-mini" data-act="resolve" data-id="'+r.id+'">标记已解决</button>')+
       '<button class="rec-mini danger" data-act="del" data-id="'+r.id+'">删除</button></div></div>'
