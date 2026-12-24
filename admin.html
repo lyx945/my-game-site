@@ -666,6 +666,7 @@
                 <button class="btn btn-outline btn-sm" id="recCalToday">最新</button>
                 <button class="btn btn-outline btn-sm" id="recGroupToggle" title="列表模式下切换按日/按月">按日</button>
                 <button class="btn btn-outline btn-sm" id="recFilesRefresh">刷新</button>
+                <button class="btn btn-outline btn-sm" id="recDelFailed" style="color:var(--danger)" title="删除当前设备全部失败记录及其云端文件">删除所有失败项</button>
               </div>
               <div id="recCalStream" class="cal-stream"><div id="recFileList"><div class="empty">加载中…</div></div></div>
             </div>
@@ -2268,6 +2269,22 @@ async function loadRecErrors(){
 /* 绑定记录管理事件 */
 $('recRefresh').onclick=loadRecDevices;
 $('recFilesRefresh').onclick=()=>REC_CUR&&loadRecFiles(REC_CUR.id);
+$('recDelFailed').onclick=async()=>{
+  if(!REC_CUR)return;
+  const failed=(REC_FILES||[]).filter(r=>!r.ok);
+  if(!failed.length){toast('当前设备没有失败项');return;}
+  if(!confirm('确定删除当前设备全部 '+failed.length+' 条失败记录及其云端文件？此操作不可恢复。'))return;
+  const btn=$('recDelFailed');btn.disabled=true;
+  try{
+    const res=await adminWrite('recorder_delete_failed',{deviceId:REC_CUR.id});
+    if(res&&res.ok){
+      const box=$('recFileList');box._sig='';
+      toast('已删除 '+res.deleted+' 条失败项');
+      await loadRecFiles(REC_CUR.id);
+    }else toast('删除失败：'+((res&&res.error)||'未知'));
+  }catch(e){toast('删除失败：'+e.message);}
+  btn.disabled=false;
+};
 $('recCalToday').onclick=()=>{
   const stream=$('recCalStream');
   stream.scrollTo({top:stream.scrollHeight,behavior:'smooth'});
