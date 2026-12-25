@@ -668,7 +668,13 @@ input:disabled{opacity:.55}
 
   function mountBell(){ if(window.wbAuth) wbAuth.mountAccountWidget({slot:'#uBellSlot'}); else setTimeout(mountBell,150); }
   mountBell();
-  load();
+  load().then(function(){
+    try{
+      if (new URL(location.href).searchParams.get('share') === '1' && state.data) {
+        setTimeout(openShare, 200);
+      }
+    }catch(e){}
+  });
 })();
 </script>
 </body>
