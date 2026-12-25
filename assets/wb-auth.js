@@ -52,9 +52,34 @@
     if (next) u.searchParams.set('next', next);
     return u.toString();
   }
+  function bindUrl(ticket, next) {
+    var u = new URL(HUB + '/');
+    if (HUB_SHARECODE) u.searchParams.set('sharecode', HUB_SHARECODE);
+    u.searchParams.set('mode', 'bind');
+    u.searchParams.set('ticket', ticket);
+    u.searchParams.set('return_to', location.origin);
+    if (next) u.searchParams.set('next', next);
+    return u.toString();
+  }
+  function goBind(ticket, next) {
+    location.href = bindUrl(ticket, next);
+  }
   function goLogin(next) {
     next = next || (location.pathname.replace(/^\//, '') + location.search);
     location.href = loginUrl(next);
+  }
+  function homePath(acc) {
+    acc = acc || account();
+    return acc && acc.handle ? '/' + acc.handle : null;
+  }
+  function goHome() {
+    var p = homePath();
+    if (p) { location.href = p; return; }
+    if (!isLoggedIn()) { goLogin(''); return; }
+    refresh().then(function (acc) {
+      var path = homePath(acc);
+      if (path) location.href = path; else goLogin('');
+    });
   }
 
   /* ---------- 会话 ---------- */
@@ -150,7 +175,7 @@
     HUB: HUB, BRIDGE: BRIDGE,
     api: api, token: token, account: account, session: session,
     isLoggedIn: isLoggedIn, isAdmin: isAdmin,
-    loginUrl: loginUrl, goLogin: goLogin,
+    loginUrl: loginUrl, goLogin: goLogin, bindUrl: bindUrl, goBind: goBind, homePath: homePath, goHome: goHome,
     exchangeFromUrl: exchangeFromUrl, refresh: refresh,
     signOut: signOut, updateProfile: updateProfile,
     profiles: profiles, profile: profile, searchUsers: searchUsers,
