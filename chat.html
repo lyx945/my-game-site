@@ -1009,6 +1009,7 @@
   }
 })();
 </script>
+<script src="/assets/wb-auth.js"></script>
 <script type="module">
 /* 文件夹打包：fflate 已改本站托管，按需动态 import（见 sendPrivateFolder / sendLobbyFolder），不再阻塞启动 */
 /* ========== 1. Supabase 配置 ========== */
@@ -2509,11 +2510,10 @@ function initPresence(){
 
 /* ========== 5. 已注册账号 / 关注 / 搜索 ========== */
 async function loadRegistered(){
-  if(!sb)return;
-  // 用户选择「全部公开」：已注册列表包含管理员账号
-  const {data,error}=await sb.from('accounts').select('id, username, role, created_at, avatar_url, bio, email, wechat, qq, ip_location')
-    .order('created_at',{ascending:true});
-  if(error){console.error('[loadRegistered]',error.message);return;}
+  if(!window.wbAuth)return;
+  // 账号表已对 anon 关闭：统一走 auth-bridge 的公开列表（不含邮箱/手机号等隐私字段）
+  const res=await wbAuth.api('list_users');
+  const data=(res&&res.ok)?(res.users||[]):[];
   profileAccounts=new Map((data||[]).map(a=>[a.id,a]));
   profileAccounts.set(AI_ID,AI_ACCOUNT); // 确保 AI 资料随时可用
   registered=(data||[]).filter(a=>a.role!=='ai'&&a.id!==AI_ID)
@@ -2531,7 +2531,7 @@ async function loadFollowing(){
   if(error){console.error('[loadFollowing]',error.message);return;}
   const ids=(data||[]).map(r=>r.following_id);
   if(!ids.length){following=[];renderList();return;}
-  const {data:users}=await sb.from('accounts').select('id, username').in('id',ids);
+  const {data:users}=await wbAuth.api('profiles_batch',{ids:ids}).then(r=>({data:(r&&r.ok)?(r.profiles||[]):[]}));
   following=(users||[]).map(u=>({id:u.id,username:u.username}));
   renderList();
 }
@@ -2569,9 +2569,8 @@ $('searchInput').addEventListener('input',e=>{
   if(!kw){searching=false;searchResults=[];renderList();return;}
   searchTimer=setTimeout(async()=>{
     searching=true;
-    const {data,error}=await sb.from('accounts').select('id, username, role').ilike('username',`%${kw}%`).limit(20);
-    if(error){console.error('[search]',error.message);searchResults=[];}
-    else searchResults=(data||[]).map(a=>({id:a.id,username:a.username,role:a.role}));
+    const res=await wbAuth.api('search_users',{q:kw});
+    searchResults=(res&&res.ok)?(res.users||[]).map(a=>({id:a.id,username:a.username,role:a.role})):[];
     renderList();
   },260);
 });
@@ -2873,15 +2872,13 @@ $('announceBtn').onclick=()=>{
 };
 $('annCancel').onclick=()=>$('announceModal').classList.remove('show');
 
-/* ===== 申请账号 ===== */
-$('applyBtn').onclick=()=>{
-  $('applyUser').value='';$('applyPass').value='';$('applyReason').value='';$('applyErr').textContent='';$('applyRole').value='user';
-  $('applyModal').classList.add('show');$('applyUser').focus();
-};
+/* ===== 申请账号（已由统一账号取代：直接跳登录中转页） ===== */
+$('applyBtn').onclick=()=>{ if(window.wbAuth){wbAuth.goLogin('chat.html');} };
 $('applyCancel').onclick=()=>$('applyModal').classList.remove('show');
 let applyBusy=false;
 $('applySubmit').onclick=async()=>{
   if(applyBusy)return;
+  if(window.wbAuth){wbAuth.goLogin('chat.html');return;}
   const u=$('applyUser').value.trim(),p=$('applyPass').value,r=$('applyReason').value.trim(),role=$('applyRole').value;
   const err=$('applyErr');err.textContent='';
   if(!u){err.textContent='请填写账号名称';return;}
@@ -3241,6 +3238,8 @@ function renderPickInto(box,list,isAdminList){
 }
 function openLoginModal(mode){
   loginMode=mode||'user';
+  // 统一账号：账号/管理员登录一律跳 WorkBuddy 登录中转页；仅「大厅昵称」仍走本弹窗
+  if(loginMode!=='guest' && window.wbAuth){ wbAuth.goLogin('chat.html'); return; }
   $('loginErr').textContent='';$('loginPass').value='';
   const manual=$('manualFields'),pick=$('acctPick');
   if(loginMode==='admin'){
@@ -3279,6 +3278,7 @@ $('adminBtn').onclick=()=>{
 $('loginCancel').onclick=()=>$('loginModal').classList.remove('show');
 $('loginOk').onclick=async()=>{
   const err=$('loginErr');err.textContent='';
+  if(loginMode!=='guest'){ if(window.wbAuth)wbAuth.goLogin('chat.html'); return; }
   if(loginMode==='guest'){
     const n=$('loginUser').value.trim();
     if(!n){err.textContent='昵称不能为空';return;}
@@ -3561,9 +3561,9 @@ async function openProfile(peerId){
   profilePeerId=peerId;
   // 总是查库取最新资料，避免缓存导致看不到对方刚换的头像
   let acct=profileAccounts.get(peerId)||null;
-  if(sb){
-    const {data}=await sb.from('accounts').select('id, username, role, created_at, avatar_url, bio, email, wechat, qq, ip_location').eq('id',peerId).maybeSingle();
-    if(data){acct=data;profileAccounts.set(peerId,data);}
+  if(window.wbAuth){
+    const res=await wbAuth.api('profile_detail',{id:peerId});
+    if(res&&res.ok&&res.profile){acct=res.profile;profileAccounts.set(peerId,res.profile);}
   }
   const name=acct?acct.username:'用户';
   profileOrigin={view,currentPeer,currentGroup,groupView}; // B4: 记录来源
@@ -3589,7 +3589,7 @@ async function openProfile(peerId){
     sw.onclick=()=>openLoginModal('user');acts.appendChild(sw);
     const lo=document.createElement('button');lo.textContent='🚪 退出登录';
     lo.onclick=()=>{
-      if(confirm('退出当前账号「'+myNick+'」？')){localStorage.removeItem(LS_SESSION);location.reload();}
+      if(confirm('退出当前账号「'+myNick+'」？')){if(window.wbAuth){wbAuth.signOut().then(()=>location.reload());}else{localStorage.removeItem(LS_SESSION);location.reload();}}
     };acts.appendChild(lo);
     const set=document.createElement('button');set.className='primary';set.textContent='⚙️ 账号设置';
     set.onclick=openSettings;acts.appendChild(set);
@@ -3616,8 +3616,8 @@ async function openProfile(peerId){
 async function changeUserRole(uid,name,currentRole){
   const target=currentRole==='admin'?'普通用户':'管理员';
   if(!confirm('确认将「'+name+'」的角色改为「'+target+'」？'))return;
-  const {error}=await sb.from('accounts').update({role:(currentRole==='admin'?'user':'admin')}).eq('id',uid);
-  if(error){toast('修改失败：'+error.message);return;}
+  const res=await wbAuth.api('admin_set_role',{id:uid,role:(currentRole==='admin'?'user':'admin')});
+  if(!res||!res.ok){toast('修改失败：'+((res&&res.error)||'未知'));return;}
   profileAccounts.set(uid,{...(profileAccounts.get(uid)||{}),role:(currentRole==='admin'?'user':'admin')});
   const ri=registered.findIndex(a=>a.id===uid);if(ri>=0)registered[ri].role=(currentRole==='admin'?'user':'admin');
   toast('已将 '+name+' 设为'+target);
@@ -3627,17 +3627,13 @@ async function changeUserRole(uid,name,currentRole){
 // 管理员：删除账号（二次确认 + 禁删自己 + 禁删最后一个管理员）
 async function deleteUserAccount(uid,name,role){
   if(uid===myId){toast('不能删除当前登录的自己');return;}
-  if(!confirm('⚠️ 确认删除账号「'+name+'」？该账号的所有数据将一并删除，不可恢复！'))return;
+  if(!confirm('⚠️ 确认注销账号「'+name+'」？该账号将无法再登录，其历史消息会保留并显示为「已注销用户」。'))return;
   try{
-    if(role==='admin'){
-      const {data:admins}=await sb.from('accounts').select('id').eq('role','admin');
-      if((admins||[]).length<=1){toast('系统只剩一个管理员，不能删除，否则无人能管理后台');return;}
-    }
-    const {error}=await sb.from('accounts').delete().eq('id',uid);
-    if(error){toast('删除失败：'+error.message);return;}
-    toast('已删除账号「'+name+'」');
+    const res=await wbAuth.api('admin_delete_account',{id:uid});
+    if(!res||!res.ok){toast('注销失败：'+((res&&res.error)||'未知'));return;}
+    toast('已注销账号「'+name+'」');
     restoreFromProfile();
-  }catch(e){toast('删除失败：'+(e.message||'网络异常'));}
+  }catch(e){toast('注销失败：'+(e.message||'网络异常'));}
 }
 function restoreFromProfile(){
   // B4/B9: 恢复到进入个人页前的视图与会话
@@ -3769,6 +3765,7 @@ $('settingsBtn').onclick=openSettings; // 侧栏「设置」入口
 $('setLogoutBtn').onclick=()=>{
   if(!isLoggedIn){toast('当前是游客身份，无需退出');return;}
   if(!confirm('退出当前账号「'+myNick+'」？'))return;
+  if(window.wbAuth){wbAuth.signOut().then(()=>location.reload());return;}
   localStorage.removeItem(LS_SESSION);location.reload();
 };
 $('setAvatarBtn').onclick=()=>{if(!isLoggedIn){toast('请先登录账号');return;}$('setAvatarInput').click();};
@@ -3798,8 +3795,8 @@ async function handleAvatarFile(file){
     const {error}=await sb.storage.from(BUCKET).upload(path,blob,{cacheControl:'3600',upsert:true,contentType:mime});
     if(error)throw new Error(error.message);
     const {data:urlData}=sb.storage.from(BUCKET).getPublicUrl(path);
-    const {error:e2}=await sb.from('accounts').update({avatar_url:urlData.publicUrl}).eq('id',myId);
-    if(e2)throw new Error(e2.message);
+    const up=await wbAuth.updateProfile({avatar_url:urlData.publicUrl});
+    if(!up||!up.ok)throw new Error((up&&up.error)||'头像保存失败');
     // 同步所有缓存与显示点，确保自己这边立即看到新头像
     const newUrl=urlData.publicUrl;
     profileAccounts.set(myId,{...(profileAccounts.get(myId)||{}),avatar_url:newUrl});
@@ -3819,8 +3816,8 @@ $('setSaveBtn').onclick=async()=>{
   try{
     const payload={bio:$('setBio').value.trim(),email:$('setEmail').value.trim(),
       wechat:$('setWechat').value.trim(),qq:$('setQq').value.trim()};
-    const {error}=await sb.from('accounts').update(payload).eq('id',myId);
-    if(error){$('setErr').textContent='保存失败：'+error.message;return;}
+    const res=await wbAuth.updateProfile(payload);
+    if(!res||!res.ok){$('setErr').textContent='保存失败：'+((res&&res.error)||'未知');return;}
     profileAccounts.set(myId,{...(profileAccounts.get(myId)||{}),...payload});
     toast('资料已保存');restoreFromProfile();
   }catch(e){$('setErr').textContent='保存失败：'+(e.message||'网络异常');}
@@ -4668,7 +4665,8 @@ async function loadSpace(){
   const ranked=[...byRoom.entries()].sort((a,b)=>b[1]-a[1]).slice(0,5);
   const totalFile=used||1;
   // 取所有账号名做映射
-  const {data:accts}=await sb.from('accounts').select('id, username');
+  const lu=await wbAuth.api('list_users');
+  const accts=(lu&&lu.ok)?(lu.users||[]):[];
   const nameMap=new Map((accts||[]).map(a=>[a.id,a.username]));
   const box=$('spaceRank');
   if(!ranked.length){box.innerHTML='<div class="list-empty">还没有发送过文件</div>';return;}
@@ -4756,6 +4754,29 @@ if(sb){
 }else{
   $('userList').innerHTML='<div class="list-empty">请先配置 Supabase</div>';
 }
+
+/* ===== 统一账号门禁：未登录时展示登录引导（可点击跳转登录中转页） ===== */
+(function(){
+  var mask=document.createElement('div');
+  mask.id='wbGate';
+  mask.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(12,10,9,.86);backdrop-filter:blur(10px);display:none;align-items:center;justify-content:center;padding:20px';
+  mask.innerHTML='<div style="max-width:360px;width:100%;background:#1d1916;border:1px solid rgba(216,180,108,.25);border-radius:16px;padding:24px;text-align:center;color:#ece7df">'+
+    '<div style="font-size:34px;margin-bottom:8px">🔒</div>'+
+    '<div style="font-size:17px;font-weight:600;margin-bottom:6px">需要登录后才能使用聊天</div>'+
+    '<div style="font-size:12.5px;color:#a59d92;line-height:1.7;margin-bottom:18px">303329.xyz 全站统一账号：手机号 / 邮箱 / 微信 / WorkBuddy 均可登录</div>'+
+    '<button id="wbGateBtn" style="width:100%;border:0;border-radius:10px;padding:12px;background:#d8b46c;color:#1b1612;font-weight:600;font-size:14px;cursor:pointer">去登录 / 注册</button>'+
+    '<a href="/" style="display:block;margin-top:12px;color:#a59d92;font-size:12px;text-decoration:none">返回首页</a>'+
+    '</div>';
+  document.body.appendChild(mask);
+  document.getElementById('wbGateBtn').onclick=function(){ if(window.wbAuth)wbAuth.goLogin('chat.html'); };
+  function apply(logged){
+    mask.style.display=logged?'none':'flex';
+  }
+  apply(isLoggedIn);
+  if(window.wbAuth && wbAuth.isLoggedIn()){
+    wbAuth.refresh().then(function(acc){ apply(!!acc); });
+  }
+})();
 </script>
 </body>
 </html>
