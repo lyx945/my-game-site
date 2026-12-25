@@ -123,18 +123,34 @@
     var next = u.searchParams.get('next') || '';
     u.searchParams.delete('next');
     history.replaceState(null, '', u.pathname + (u.search ? u.search : '') + u.hash);
-    return api('exchange', { code: code }).then(function (res) {
-      dlog('auth_exchange_result', { ok: !!(res && res.ok), error: res && res.error || '' });
-      if (!res || !res.ok || !res.token) { clearSession(); return null; }
+    dlog('exchange_start', { hasNext: !!next });
+    function doExchange(retryLeft) {
+      return api('exchange', { code: code }).then(function (res) {
+        if (res && res.ok && res.token) return res;
+        // 网络/5xx 失败重试一次；若本地其实已有有效会话则不报错
+        if (retryLeft > 0 && (!res || res.error !== '中转码无效或已过期，请重新登录')) {
+          return new Promise(function (r) { setTimeout(r, 600); }).then(function () { return doExchange(retryLeft - 1); });
+        }
+        return res;
+      }).catch(function () {
+        if (retryLeft > 0) return new Promise(function (r) { setTimeout(r, 600); }).then(function () { return doExchange(retryLeft - 1); });
+        return { ok: false };
+      });
+    }
+    return doExchange(1).then(function (res) {
+      if (!res || !res.ok || !res.token) { dlog('exchange_failed', res); clearSession(); return null; }
       saveSession(res.token, res.account);
+      dlog('exchange_ok', { uid: res.account && res.account.id });
       if (next && /^[\w\-./?=&%]+$/.test(next) && next.indexOf('//') !== 0) {
         var target = next.charAt(0) === '/' ? next : '/' + next;
         if (target !== location.pathname + location.search) { location.replace(target); return res.account; }
       }
-      /* 回到本页：重载一次，让各页面模块读到新会话 */
-      location.reload();
+      // 个人主页/首页：无需整页 reload，直接广播登录态软刷新（节省 3~5 秒）
+      var needReload = document.body && document.body.getAttribute('data-wb-reload-on-login') === '1';
+      if (needReload) { location.reload(); return res.account; }
+      try { window.dispatchEvent(new CustomEvent('wb-auth-changed', { detail: res.account })); } catch (e) {}
       return res.account;
-    }).catch(function () { clearSession(); return null; });
+    });
   }
 
   /* 校验当前会话是否仍然有效（账号被注销/令牌过期时清本地） */

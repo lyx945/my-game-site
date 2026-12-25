@@ -1040,6 +1040,10 @@ input:disabled{opacity:.55}
   };
   $('listClose').onclick=function(){$('listMask').classList.remove('on');};
 
+  var loadDebTimer=null;
+  window.addEventListener('wb-auth-changed',function(){
+    clearTimeout(loadDebTimer); loadDebTimer=setTimeout(function(){ load(); },80);
+  });
   function mountBell(){ if(window.wbAuth) wbAuth.mountAccountWidget({slot:'#uBellSlot'}); else setTimeout(mountBell,150); }
   mountBell();
   load();
