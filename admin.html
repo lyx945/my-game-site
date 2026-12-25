@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <script>window.qhAct=window.qhAct||function(){};</script>
 <script defer src="/assets/qh-log.js" data-page="admin" data-ver="2026.11.28.1"></script>
+<script src="/assets/wb-auth.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>LYX STUDIO · 管理后台</title>
 <link rel="stylesheet" href="/assets/quill/quill.snow.css">
@@ -900,29 +901,40 @@ async function devApi(body){const r=await fetch(DEV_URL,{method:'POST',headers:H
 /* 后台写操作统一走此函数：带设备密钥鉴权，服务端用 service_role 绕过 RLS */
 const WRITE_URL=SB+'/functions/v1/admin-write';
 async function adminWrite(op,extra){
-  const r=await fetch(WRITE_URL,{method:'POST',headers:HEAD,body:JSON.stringify(Object.assign({op,deviceKey:localStorage.getItem(DEV_KEY)||''},extra||{}))});
+  const tok=(window.wbAuth&&wbAuth.token())||'';
+  const r=await fetch(WRITE_URL,{method:'POST',headers:Object.assign({},HEAD,{'x-session-token':tok}),body:JSON.stringify(Object.assign({op},extra||{}))});
   return await r.json();
 }
 
-/* ===== 设备锁验证（保留） ===== */
+/* ===== 管理员登录：统一账号（WorkBuddy 四种登录方式）+ 服务端校验 role=admin ===== */
 async function autoVerify(){
   const el=$('fpStatus'),msg=$('loginMsg');
+  const card=$('loginCard');
   try{
-    const key=localStorage.getItem(DEV_KEY)||'';
-    if(!key)throw new Error('no_key');
-    const r=await devApi({action:'check',deviceKey:key});
-    if(!r||!r.allowed)throw new Error('not_allowed');
-    qhAct('admin_login_ok',{method:'device'});
+    if(!window.wbAuth||!wbAuth.isLoggedIn())throw new Error('no_session');
+    const acc=await wbAuth.refresh();
+    if(!acc)throw new Error('no_session');
+    if(acc.role!=='admin')throw new Error('not_admin');
+    qhAct('admin_login_ok',{method:'workbuddy'});
     enterAdmin();
   }catch(e){
-    let bound=false;try{const st=await devApi({action:'status'});bound=!!(st&&st.bound);}catch(_){}
-    if(!bound){
-      $('bindBox').classList.remove('hidden');
-      el.textContent='尚未绑定管理设备';msg.textContent='请在下方输入一次性配对码绑定本机';msg.className='msg';
-      $('loginCard').querySelector('.desc').textContent='首次使用：绑定这台电脑';
+    if(card){
+      const desc=card.querySelector('.desc');
+      if(desc)desc.textContent='管理后台使用 303329.xyz 统一账号登录（手机号 / 邮箱 / 微信 / WorkBuddy）';
+    }
+    if(e&&e.message==='not_admin'){
+      el.textContent='当前账号不是管理员';
+      msg.textContent='请使用管理员账号登录（第一个注册的账号即为管理员）';msg.className='msg err';
     }else{
-      el.textContent='未检测到授权设备';msg.textContent='请寻找指定设备以进入';msg.className='msg err';
-      $('loginCard').querySelector('.desc').textContent='当前设备未获授权';
+      el.textContent='尚未登录';
+      msg.textContent='点击下方按钮前往登录，登录后自动返回后台';msg.className='msg';
+    }
+    const bindBox=$('bindBox');
+    if(bindBox){
+      bindBox.classList.remove('hidden');
+      bindBox.innerHTML='<button class="btn" id="wbAdminLogin" style="width:100%;background:#6c5ce7;color:#fff;border:none">🔐 使用统一账号登录</button>';
+      const b=$('wbAdminLogin');
+      if(b)b.onclick=()=>{ if(window.wbAuth)wbAuth.goLogin('admin.html'); };
     }
   }
 }
@@ -1001,14 +1013,14 @@ async function loadOverview(){
   if(!sb)return;
   try{
     const [u,m,rm,sc,vi,rp]=await Promise.all([
-      sb.from('accounts').select('id',{count:'exact',head:true}),
+      (window.wbAuth?wbAuth.api('admin_stats'):Promise.resolve({ok:false})),
       sb.from('messages').select('id',{count:'exact',head:true}),
       sb.from('live_rooms').select('id',{count:'exact',head:true}),
       sb.from('class12_scores').select('id',{count:'exact',head:true}),
       sb.from('site_visits').select('id',{count:'exact',head:true}),
       sb.from('live_replays').select('id',{count:'exact',head:true})
     ]);
-    $('ovUsers').textContent=(u.count||0).toLocaleString();
+    $('ovUsers').textContent=((u&&u.ok)?(u.total||0):0).toLocaleString();
     $('ovMsgs').textContent=(m.count||0).toLocaleString();
     $('ovRooms').textContent=(rm.count||0).toLocaleString();
     $('ovScores').textContent=(sc.count||0).toLocaleString();
