@@ -292,6 +292,7 @@
     } catch (e) { return null; }
   }
 
+  var _lastPersistDataJson = null, _lastPersistAt = 0;
   function _writeOwnBundleCache(bundle) {
     try {
       var acc = account();
@@ -303,7 +304,17 @@
       var persistData = Object.assign({}, bundle);
       if (bundle.overview) persistData.overview = Object.assign({}, bundle.overview, { sessions: null, _sessionsPending: true });
       persistData.auditLogs = null;
-      ls(_ownCacheLsKey(acc.id), JSON.stringify({ v: 1, uid: acc.id, ts: wrap.ts, data: persistData }));
+      var dataJson = JSON.stringify(persistData);
+      var nowMs = wrap.ts;
+      /* 指纹剔除每次变化的 serverTime 与秒级递减的剩余冷却秒数，数据本体没变就不重复写 localStorage */
+      var fpObj = Object.assign({}, persistData, { serverTime: '' });
+      if (fpObj.overview) fpObj.overview = Object.assign({}, fpObj.overview, { handleCooldownLeft: 0, mergeCooldownLeft: 0 });
+      var fp = JSON.stringify(fpObj);
+      if (_lastPersistDataJson !== fp || nowMs - _lastPersistAt > 60000) {
+        ls(_ownCacheLsKey(acc.id), '{"v":1,"uid":' + JSON.stringify(acc.id) + ',"ts":' + nowMs + ',"data":' + dataJson + '}');
+        _lastPersistDataJson = fp;
+        _lastPersistAt = nowMs;
+      }
       /* 顺手预热头像图片与主页 HTML 文档 */
       var av = bundle && bundle.pub && bundle.pub.profile && bundle.pub.profile.avatar_url;
       if (av) { try { var im = new Image(); im.decoding = 'async'; im.src = av; } catch (e) {} }
@@ -315,6 +326,8 @@
   function clearProfileCaches() {
     _cacheEpoch++;
     _memOwnCache = null;
+    _lastPersistDataJson = null;
+    _lastPersistAt = 0;
     _otherBundleCache = {};
     _bundleInflight = {};
     try {
@@ -529,10 +542,12 @@
     if (m) {
       if (m._onDoc) document.removeEventListener('click', m._onDoc);
       if (m._onKey) document.removeEventListener('keydown', m._onKey);
+      if (m._onResize) window.removeEventListener('resize', m._onResize);
       m.remove();
     }
   }
-  function openAccountMenu(anchorEl) {
+  function openAccountMenu(anchorEl, opts) {
+    opts = opts || {};
     if (!isLoggedIn()) { goLogin(); return; }
     prewarmMyProfile(false);
     var existing = document.getElementById('wbQuickMenu');
@@ -545,30 +560,44 @@
     var menu = document.createElement('div');
     menu.id = 'wbQuickMenu';
     menu._anchor = anchorEl || null;
-    menu.style.cssText = 'position:fixed;z-index:999999;width:238px;background:#1c1814;border:1px solid rgba(216,180,108,.38);border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.55);padding:10px;color:#f0ebe3;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif';
+    menu.style.cssText = 'position:fixed;z-index:999999;width:262px;max-width:calc(100vw - 20px);background:#1c1814;border:1px solid rgba(216,180,108,.38);border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.55);padding:10px;color:#f0ebe3;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;box-sizing:border-box';
+    var avHtml = acc.avatar_url
+      ? '<img src="' + esc(acc.avatar_url) + '" alt="" style="width:100%;height:100%;object-fit:cover">'
+      : esc((acc.username || 'U').slice(0, 1).toUpperCase());
+    var itemBase = 'display:flex;align-items:center;gap:10px;width:100%;text-align:left;border-radius:10px;font-size:13.5px;cursor:pointer;font-family:inherit;min-height:44px;padding:10px 12px;box-sizing:border-box;-webkit-tap-highlight-color:transparent;';
     menu.innerHTML =
-      '<div style="padding:8px 10px 11px;border-bottom:1px solid rgba(216,180,108,.14);margin-bottom:6px">' +
-        '<div style="font-weight:700;font-size:14px;display:flex;align-items:center">' + esc(acc.username || '用户') + roleBadgeHtml(acc.role, true) + '</div>' +
-        '<div style="font-size:11.5px;color:#9e9589;margin-top:3px;font-family:ui-monospace,monospace">303号 ' + esc(acc.handle || '') + '</div>' +
+      '<div style="padding:6px 10px 12px;border-bottom:1px solid rgba(216,180,108,.14);margin-bottom:8px;display:flex;align-items:center;gap:10px">' +
+        '<div style="width:36px;height:36px;border-radius:50%;overflow:hidden;background:linear-gradient(135deg,#e6c57f,#b48b3f);color:#1b1612;font-weight:700;display:grid;place-items:center;flex:0 0 auto;font-size:14px">' + avHtml + '</div>' +
+        '<div style="min-width:0">' +
+          '<div style="font-weight:700;font-size:14px;display:flex;align-items:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px">' + esc(acc.username || '用户') + roleBadgeHtml(acc.role, true) + '</div>' +
+          '<div style="font-size:11.5px;color:#9e9589;margin-top:3px;font-family:ui-monospace,monospace">303号 ' + esc(acc.handle || '') + '</div>' +
+        '</div>' +
       '</div>' +
-      '<button type="button" data-qm="home" style="display:flex;align-items:center;gap:9px;width:100%;text-align:left;border:0;background:rgba(216,180,108,.1);color:#f0ebe3;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:4px;font-family:inherit">🏠 进入个人主页</button>' +
-      '<button type="button" data-qm="settings" style="display:flex;align-items:center;gap:9px;width:100%;text-align:left;border:0;background:transparent;color:#e5ddd0;padding:9px 12px;border-radius:10px;font-size:13px;cursor:pointer;margin-bottom:6px;font-family:inherit">⚙️ 账号设置</button>' +
-      '<div style="height:1px;background:rgba(255,255,255,.08);margin:2px 0 6px"></div>' +
-      '<button type="button" data-qm="logout" style="display:flex;align-items:center;gap:9px;width:100%;text-align:left;border:1px solid rgba(226,104,92,.32);background:rgba(226,104,92,.08);color:#f07b70;padding:9px 12px;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit">⏻ 退出登录</button>';
+      '<button type="button" data-qm="home" style="' + itemBase + 'border:0;background:rgba(216,180,108,.1);color:#f0ebe3;font-weight:600;margin-bottom:4px">🏠 进入个人主页</button>' +
+      '<button type="button" data-qm="settings" style="' + itemBase + 'border:0;background:transparent;color:#e5ddd0;margin-bottom:4px">⚙️ 账号设置</button>' +
+      (opts.chat ? '<button type="button" data-qm="chat" style="' + itemBase + 'border:0;background:transparent;color:#e5ddd0;margin-bottom:4px">💬 去聊天</button>' : '') +
+      '<div style="height:1px;background:rgba(255,255,255,.08);margin:4px 0 8px"></div>' +
+      '<button type="button" data-qm="logout" style="' + itemBase + 'border:1px solid rgba(226,104,92,.32);background:rgba(226,104,92,.08);color:#f07b70;font-weight:600">⏻ 退出登录</button>';
     document.body.appendChild(menu);
     var r = anchorEl && anchorEl.getBoundingClientRect ? anchorEl.getBoundingClientRect() : { right: window.innerWidth - 16, bottom: 52 };
-    var mw = 238;
+    var mw = Math.min(262, window.innerWidth - 20);
     var left = Math.max(10, Math.min(window.innerWidth - mw - 10, r.right - mw));
+    var mh = menu.offsetHeight || 260;
+    var top = r.bottom + 10;
+    if (top + mh > window.innerHeight - 10) top = Math.max(10, window.innerHeight - mh - 10);
     menu.style.left = left + 'px';
-    menu.style.top = Math.min(window.innerHeight - 240, r.bottom + 8) + 'px';
+    menu.style.top = top + 'px';
 
     menu.querySelector('[data-qm="home"]').onclick = function () { closeAccountMenu(); goHome(); };
     menu.querySelector('[data-qm="settings"]').onclick = function () {
       closeAccountMenu();
+      if (typeof opts.onSettings === 'function') { opts.onSettings(); return; }
       var cur = account();
       if (cur && cur.handle) location.href = '/' + cur.handle + '?tab=settings';
       else goHome();
     };
+    var qmChat = menu.querySelector('[data-qm="chat"]');
+    if (qmChat) qmChat.onclick = function () { closeAccountMenu(); location.href = '/chat.html'; };
     menu.querySelector('[data-qm="logout"]').onclick = function (ev) {
       ev.stopPropagation();
       var b = menu.querySelector('[data-qm="logout"]');
@@ -581,8 +610,10 @@
       if (!menu.contains(ev.target) && (!anchorEl || !anchorEl.contains(ev.target))) closeAccountMenu();
     };
     menu._onKey = function (ev) { if (ev.key === 'Escape') closeAccountMenu(); };
+    menu._onResize = function () { closeAccountMenu(); };
     document.addEventListener('click', menu._onDoc);
     document.addEventListener('keydown', menu._onKey);
+    window.addEventListener('resize', menu._onResize, { passive: true });
   }
 
   function mountAccountWidget(opts) {

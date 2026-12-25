@@ -2,6 +2,31 @@
 <html lang="zh-CN" data-wb-no-widget="1">
 <head>
 <link rel="preconnect" href="https://znqiksqldqthcnlbrwzi.supabase.co" crossorigin>
+<link rel="dns-prefetch" href="https://znqiksqldqthcnlbrwzi.supabase.co">
+<script>
+(function(){
+  try{
+    var acc=JSON.parse(localStorage.getItem('wb_account')||'null');
+    if(!acc||!acc.id) return;
+    var wrap=JSON.parse(localStorage.getItem('wb_pcache_v1_'+acc.id)||'null');
+    var prof=wrap&&wrap.data&&wrap.data.pub&&wrap.data.pub.profile;
+    var bn=prof&&prof.banner_url;
+    if(bn&&/^https:\/\//i.test(bn)){
+      var l=document.createElement('link');
+      l.rel='preload'; l.as='image'; l.href=bn;
+      l.setAttribute('fetchpriority','high');
+      (document.head||document.documentElement).appendChild(l);
+    }
+    /* 如果本地缓存有头像也提前预热 */
+    var av=prof&&prof.avatar_url;
+    if(av&&/^https:\/\//i.test(av)){
+      var pl=document.createElement('link');
+      pl.rel='preload'; pl.as='image'; pl.href=av;
+      (document.head||document.documentElement).appendChild(pl);
+    }
+  }catch(e){}
+})();
+</script>
 <script>
 (function(){
   try{
@@ -199,18 +224,41 @@ input:disabled{opacity:.55}
 .cond-t{font-size:13.5px;font-weight:600;margin-bottom:3px}
 .cond-d{font-size:12px;color:var(--muted);line-height:1.6}
 
+/* 骨架屏（尺寸与真实结构一致，防止 CLS 布局跳动） */
+@keyframes skShine{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.sk{background:linear-gradient(90deg,rgba(255,255,255,.045) 25%,rgba(255,255,255,.095) 50%,rgba(255,255,255,.045) 75%);background-size:200% 100%;animation:skShine 1.35s ease-in-out infinite;border-radius:8px}
+@media(prefers-reduced-motion:reduce){.sk{animation:none}}
+.sk-banner{height:190px;border-radius:20px 20px 0 0;background:linear-gradient(120deg,#1e1914,#2a2219 55%,#1d1813)}
+.sk-card{background:var(--card);border:1px solid var(--line);padding:0 26px 24px;border-radius:0 0 20px 20px;margin-bottom:18px}
+.sk-av{width:104px;height:104px;border-radius:50%;margin-top:-52px;border:4px solid var(--card);flex:0 0 auto}
+.sk-bar{height:14px}
+.sk-panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px}
+.sk-tabs{display:flex;gap:12px;border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:16px}
+.top-av-btn{display:none;width:34px;height:34px;border-radius:50%;padding:0;border:2px solid rgba(216,180,108,.55);overflow:hidden;background:linear-gradient(135deg,#e6c57f,#b48b3f);color:#1b1612;font-weight:700;font-size:14px;place-items:center;cursor:pointer;position:relative;flex:0 0 auto;font-family:inherit}
+.top-av-btn img{width:100%;height:100%;object-fit:cover;display:block}
+.top-av-btn::after{content:"";position:absolute;inset:-7px;border-radius:50%}
+.desk-auth{display:inline-flex;gap:8px;align-items:center;flex-wrap:nowrap}
+
 /* ================= 移动端全屏适配（手机 / 微信内置浏览器） ================= */
 .cl-short{display:none}
 @media(max-width:860px){
   html,body{max-width:100%;overflow-x:hidden}
   .top-inner{padding:10px 12px;flex-wrap:nowrap;gap:8px}
   .logo{font-size:17px;white-space:nowrap;flex:0 0 auto;line-height:1}
-  .top-actions{gap:8px;flex-wrap:nowrap;margin-left:auto}
+  .top-actions{gap:12px;flex-wrap:nowrap;margin-left:auto}
   .top-actions .btn{position:relative;height:32px;padding:0 10px;font-size:12px;white-space:nowrap;border-radius:9px;line-height:1}
   .top-actions .btn::after{content:"";position:absolute;left:0;right:0;top:-6px;bottom:-6px}
-  #uBellSlot .wb-uni-bell{width:32px !important;height:32px !important;font-size:14px}
-  #uBellSlot .wb-uni-drop{position:fixed;top:54px;left:10px;right:10px;width:auto;max-width:none}
+  .top-actions .chat-link{display:none}
+  .desk-auth{display:none !important}
+  #topAvatarBtn{display:grid}
+  #topAvatarBtn::after{content:"";position:absolute;inset:-7px;border-radius:50%}
+  #uBellSlot .wb-uni-bell{width:32px !important;height:32px !important;font-size:14px;position:relative}
+  #uBellSlot .wb-uni-bell::after{content:"";position:absolute;inset:-7px;border-radius:50%}
+  #uBellSlot .wb-uni-drop{position:fixed;top:56px;left:10px;right:10px;width:auto;max-width:none}
   #topAcctMenuBtn{display:none}
+  .sk-banner{height:118px;border-radius:18px 18px 0 0}
+  .sk-card{padding:0 14px 16px;border-radius:0 0 18px 18px}
+  .sk-av{width:76px;height:76px;margin-top:-30px;border-width:3px}
   .wrap{padding:14px 12px 48px}
   .banner{height:118px;border-radius:18px 18px 0 0}
   .banner::after{font-size:10px;right:14px;bottom:10px}
@@ -307,8 +355,19 @@ input:disabled{opacity:.55}
   </div>
 </header>
 
-<div class="wrap" id="mainBox">
-  <div class="empty-box">正在加载个人主页…</div>
+<div class="wrap" id="mainBox" aria-busy="true">
+  <div class="sk-banner sk"></div>
+  <div class="sk-card">
+    <div style="display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap">
+      <div class="sk-av sk"></div>
+      <div style="flex:1;min-width:160px;padding-top:56px"><div class="sk sk-bar" style="width:180px;max-width:70%;height:20px;margin-bottom:10px"></div><div class="sk sk-bar" style="width:240px;max-width:90%"></div></div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:16px"><div class="sk" style="width:96px;height:34px;border-radius:9px"></div><div class="sk" style="width:88px;height:34px;border-radius:9px"></div></div>
+  </div>
+  <div class="layout">
+    <div class="sk-panel"><div class="sk sk-bar" style="width:40%;margin-bottom:16px"></div><div class="sk sk-bar" style="margin-bottom:12px"></div><div class="sk sk-bar" style="width:85%;margin-bottom:12px"></div><div class="sk sk-bar" style="width:65%"></div></div>
+    <div class="sk-panel"><div class="sk-tabs"><div class="sk" style="width:56px;height:22px"></div><div class="sk" style="width:76px;height:22px"></div><div class="sk" style="width:76px;height:22px"></div><div class="sk" style="width:86px;height:22px"></div></div><div class="sk" style="width:60%;height:18px;margin-bottom:14px"></div><div class="sk" style="height:110px;border-radius:12px;margin-bottom:12px"></div><div class="sk" style="height:80px;border-radius:12px"></div></div>
+  </div>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -419,19 +478,38 @@ input:disabled{opacity:.55}
 
   function renderTopAuth(){
     if (!window.wbAuth) return;
+    var area = $('topAuthArea');
+    if (!area) return;
     var acc = wbAuth.isLoggedIn() ? wbAuth.account() : null;
     if (!acc) {
-      $('topAuthArea').innerHTML = '<button class="btn sm gold" id="topLogin">登录</button>';
+      area.innerHTML = '<button class="btn sm gold" id="topLogin">登录</button>';
       $('topLogin').onclick = function(){ wbAuth.goLogin(''); };
       return;
     }
     var isOwn = !!(state.data && state.data.isSelf);
-    $('topAuthArea').innerHTML =
-      (isOwn ? '' : '<a class="btn sm gold" id="topMyHomeBtn" href="/' + esc(acc.handle || '') + '">我的主页</a>') +
-      '<button class="btn sm" id="topAcctMenuBtn" title="账号菜单">账号 ▾</button>' +
-      '<button class="btn sm danger" id="topLogoutBtn" title="退出当前账号登录">退出登录</button>';
+    var profAv = (state.data && state.data.profile && state.data.profile.id === acc.id && state.data.profile.avatar_url) || acc.avatar_url || '';
+    var avInner = profAv ? '<img src="' + esc(profAv) + '" alt="账号菜单">' : esc((acc.username || 'U').slice(0, 1).toUpperCase());
+    area.innerHTML =
+      '<button type="button" class="top-av-btn" id="topAvatarBtn" aria-label="账号菜单" title="账号菜单">' + avInner + '</button>' +
+      '<span class="desk-auth">' +
+        (isOwn ? '' : '<a class="btn sm gold" id="topMyHomeBtn" href="/' + esc(acc.handle || '') + '">我的主页</a>') +
+        '<button class="btn sm" id="topAcctMenuBtn" title="账号菜单">账号 ▾</button>' +
+        '<button class="btn sm danger" id="topLogoutBtn" title="退出当前账号登录">退出登录</button>' +
+      '</span>';
     var tl = $('topLogoutBtn'); if (tl) tl.onclick = doLogout;
-    var am = $('topAcctMenuBtn'); if (am) am.onclick = function(ev){ ev.stopPropagation(); wbAuth.openAccountMenu(am); };
+    var onSettings = function(){
+      if (state.data && state.data.isSelf) {
+        state.tab = 'settings';
+        render();
+        renderTabsActive();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else if (acc.handle) {
+        location.href = '/' + acc.handle + '?tab=settings';
+      }
+    };
+    var am = $('topAcctMenuBtn'); if (am) am.onclick = function(ev){ ev.stopPropagation(); wbAuth.openAccountMenu(am, { onSettings: onSettings }); };
+    var tav = $('topAvatarBtn');
+    if (tav) tav.onclick = function(ev){ ev.stopPropagation(); wbAuth.openAccountMenu(tav, { chat: true, onSettings: onSettings }); };
   }
 
   function syncAccountFromBundle(b){
@@ -568,11 +646,12 @@ input:disabled{opacity:.55}
   }
 
   function render(){
+    try{ var mb=$('mainBox'); if(mb) mb.removeAttribute('aria-busy'); }catch(e){}
     var d = state.data, p = d.profile;
     var isSelf = d.isSelf;
     if (!isSelf && ['settings','bind','security'].indexOf(state.tab) >= 0) state.tab = 'home';
     document.title = p.username + ' 的个人主页 · LYX STUDIO';
-    var av = p.avatar_url ? '<img src="'+esc(p.avatar_url)+'" alt="">' : esc((p.username||'L').slice(0,1).toUpperCase());
+    var av = p.avatar_url ? '<img src="'+esc(p.avatar_url)+'" alt="" fetchpriority="high" decoding="async">' : esc((p.username||'L').slice(0,1).toUpperCase());
     var bindTags = (d.bindTags||[]).map(t=>'<span class="tag">已绑'+esc(t)+'</span>').join('');
 
     var headActs = isSelf
@@ -816,7 +895,7 @@ input:disabled{opacity:.55}
   function paintFollowList(list){
     if(!list.length){$('listBody').innerHTML='<div class="empty-box" style="padding:28px">这里空空如也</div>';return;}
     $('listBody').innerHTML=list.map(function(u){
-      var av=u.avatar_url?'<img src="'+esc(u.avatar_url)+'" style="width:100%;height:100%;object-fit:cover">' : esc((u.username||'U').slice(0,1).toUpperCase());
+      var av=u.avatar_url?'<img src="'+esc(u.avatar_url)+'" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover">' : esc((u.username||'U').slice(0,1).toUpperCase());
       return '<a href="/'+esc(u.handle||'')+'" style="display:flex;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)">'+
         '<div style="width:40px;height:40px;border-radius:50%;overflow:hidden;background:var(--gold-soft);display:grid;place-items:center;color:var(--gold);font-weight:700;flex:0 0 auto">'+av+'</div>'+
         '<div style="min-width:0;flex:1"><div style="font-weight:600;font-size:14px">'+esc(u.username)+'</div><div class="hint" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(u.bio||('303号 '+u.handle))+'</div></div></a>';
@@ -1343,7 +1422,7 @@ input:disabled{opacity:.55}
 
   /* ================= 全服成员与管理员申请/退回 ================= */
   function memberCardHtml(u){
-    var av = u.avatar_url ? '<img src="'+esc(u.avatar_url)+'" alt="">' : esc((u.username||'U').slice(0,1).toUpperCase());
+    var av = u.avatar_url ? '<img src="'+esc(u.avatar_url)+'" alt="" loading="lazy" decoding="async" width="38" height="38">' : esc((u.username||'U').slice(0,1).toUpperCase());
     var badge = window.wbAuth ? wbAuth.roleBadgeHtml(u.role, true) : '';
     return '<a class="mem-card" href="/'+esc(u.handle || '')+'">'+
       '<div class="mem-av">'+av+'</div>'+
@@ -1355,7 +1434,7 @@ input:disabled{opacity:.55}
       paintMembers(body,state.membersData);
       return;
     }
-    body.innerHTML='<div class="hint">正在加载全服成员名录…</div>';
+    body.innerHTML='<div class="mem-grid"><div class="mem-col"><div class="sk sk-bar" style="width:50%;margin-bottom:14px"></div><div class="sk" style="height:58px;margin-bottom:8px"></div><div class="sk" style="height:58px"></div></div><div class="mem-col"><div class="sk sk-bar" style="width:50%;margin-bottom:14px"></div><div class="sk" style="height:58px;margin-bottom:8px"></div><div class="sk" style="height:58px"></div></div><div class="mem-col"><div class="sk sk-bar" style="width:50%;margin-bottom:14px"></div><div class="sk" style="height:58px;margin-bottom:8px"></div><div class="sk" style="height:58px"></div></div></div>';
     var r=await wbAuth.api('members_overview',{});
     if(!tabStillOn('members',seq))return;
     if(!r||!r.ok){ body.innerHTML='<div class="empty-box">成员列表加载失败，请重新点击「全服成员」重试</div>'; return; }
