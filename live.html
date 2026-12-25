@@ -323,7 +323,10 @@
   @media(max-width:640px){
     .wrap{padding:16px 12px 40px}
     .topbar{padding:10px 12px}
-    .topbar .brand{font-size:12px}
+    .topbar .brand{font-size:12px;white-space:nowrap}
+    .topbar .right{gap:8px;flex-wrap:nowrap}
+    .topbar a{white-space:nowrap}
+    .topbar .me-chip .nm{max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .pip{width:96px;bottom:96px}
     .viewer-badge{bottom:56px;font-size:10.5px}
     h1{font-size:23px}

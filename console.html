@@ -429,6 +429,59 @@ body.embed-mode{background:transparent !important;}
   };
 })();
 </script>
+
+<style id="mobileAdaptStyle">
+@media(max-width:860px){
+  html,body{overflow-x:hidden;max-width:100%}
+  body:not(.embed-mode) .shell{flex-direction:column}
+  body:not(.embed-mode) .side{width:100%;flex:0 0 auto;height:auto;position:static;padding:8px 6px}
+  body:not(.embed-mode) .side .brand,body:not(.embed-mode) .side .foot{display:none}
+  body:not(.embed-mode) .side nav{display:flex;overflow-x:auto;gap:4px;padding:0;scrollbar-width:none}
+  body:not(.embed-mode) .side nav::-webkit-scrollbar{display:none}
+  body:not(.embed-mode) .side nav button{flex:0 0 auto;width:auto;padding:8px 10px;font-size:12px;margin-bottom:0;white-space:nowrap}
+  body:not(.embed-mode) .main{padding:12px 10px 48px}
+  .main-head{flex-wrap:wrap;gap:8px}
+  .main-head h1{font-size:18px}
+  .card{padding:14px 12px;border-radius:12px;margin-bottom:12px;min-width:0}
+  .grid-2,.grid-3{grid-template-columns:1fr !important}
+  .stat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .stat-box{padding:12px 6px}
+  .st-num{font-size:22px}
+  .proj-row{flex-wrap:wrap;gap:8px;padding:10px}
+  .proj-row .info{min-width:120px}
+  .proj-row .thumb{width:52px;height:40px}
+  .dl-mgr{flex-direction:column}
+  .dl-preview{width:100%;height:auto;aspect-ratio:3/2}
+  .ver-head{gap:8px;padding:10px}
+  #recDeviceList{grid-template-columns:1fr;gap:10px}
+  .rec-file{flex-wrap:wrap}
+  .rec-file .rf-main{flex:1 1 150px}
+  .ct-foot,.ann-item .acts,.dl-actions{gap:6px}
+  .modal-mask{padding:10px}
+  .modal-box{width:100% !important;padding:16px 14px !important;border-radius:14px;max-height:90dvh}
+  input[type="text"],input[type="number"],input[type="password"],input[type="url"],input[type="search"],textarea,select{font-size:16px}
+  .sch-head select,.sch-head input[type=time],.sch-head input[type=number]{font-size:15px;padding:5px 6px}
+  .sch-head input[type=time]{width:104px}
+  .sch-head input[type=number]{width:72px}
+  .rt-wrap .ql-toolbar .ql-formats{margin-right:6px}
+  /* 记录管理详情弹层：手机改为单列纵向滚动 */
+  #recDetail{padding:0}
+  .rd-modal{border-radius:0;height:100dvh}
+  .rd-topbar{height:auto;min-height:50px;padding:6px 10px;gap:8px}
+  .rd-top-main{gap:6px}
+  .rd-body{flex-direction:column;overflow-y:auto;-webkit-overflow-scrolling:touch}
+  .rd-body>*{flex:0 0 auto !important;width:100% !important}
+  .rd-col{overflow:visible;min-height:auto}
+  .rd-left{overflow:visible;padding:12px 10px}
+  .rd-settings{overflow:visible;padding:12px}
+  .cal-stream{overflow:visible}
+  .fm-upper,.fm-lower{overflow:visible}
+  .fm-list{overflow-x:auto}
+  .fm-th,.fm-row{min-width:360px}
+  .tip-pop{max-width:calc(100vw - 24px) !important;left:12px !important}
+}
+</style>
+
 </head>
 <body>
 <div id="toast"></div>
