@@ -334,6 +334,31 @@ try{var __ks=[];for(var __i=0;__i<localStorage.length;__i++){var __k=localStorag
     h1{font-size:23px}
   }
 </style>
+<script>try{document.documentElement.dataset.qhTheme=localStorage.getItem("qh_theme_v1")==="dark"?"dark":"light";}catch(e){}</script>
+<style id="liveThemeStyle">
+:root{--gold:#A8853D;--gold-dim:#C29C50;--bg:#F7F5F0;--panel:#FFFFFF;--panel2:#F2F0E8;--fg:#211C17;--muted:#7A7369;--line:#E8E3D6;--danger:#E5484D;--ok:#1A9C6A}
+html[data-qh-theme="dark"]{--gold:#D9B56B;--gold-dim:#8C6B2B;--bg:#161310;--panel:#1e1a16;--panel2:#241f1a;--fg:#f4eee2;--muted:#a89f8c;--line:rgba(201,169,97,.22);--danger:#e5484d;--ok:#30c48d}
+.topbar{background:var(--panel)}
+.field select option{background:var(--panel2);color:var(--fg)}
+.sw i{background:#d8d2c5}
+html[data-qh-theme="dark"] .sw i{background:#3a342c}
+.code-input input::placeholder{color:var(--muted)}
+.preview-hint{color:var(--muted)}
+#wbUniWidget .wb-uni-pill{display:none!important}
+#wbUniWidget{top:10px!important;right:126px!important;bottom:auto!important}
+#wbUniWidget .wb-uni-bell{width:36px;height:36px;border-color:var(--line);background:var(--panel);color:var(--fg)}
+#wbUniWidget .wb-uni-drop{top:46px!important;bottom:auto!important;right:0!important;left:auto!important}
+.stage:fullscreen .controls{background:var(--panel)}
+@media(max-width:720px){
+  #wbUniWidget{top:56px!important;right:10px!important}
+  #wbUniWidget .wb-uni-drop{left:12px!important;right:12px!important;top:98px!important;width:auto!important}
+  .wrap{padding:16px 12px 36px}
+  .topbar{padding:10px 12px}
+  .topbar .brand{font-size:12px}
+  .share-row{flex-wrap:wrap}
+}
+</style>
+
 </head>
 <body data-wb-reload-on-login="1">
 
@@ -341,6 +366,7 @@ try{var __ks=[];for(var __i=0;__i<localStorage.length;__i++){var __k=localStorag
   <span class="brand">LYX STUDIO · 直播</span>
   <div class="right">
     <div class="me-chip hidden" id="meChip"><div class="av" id="meAv">?</div><span class="nm" id="meNm"></span></div>
+    <button class="tool-btn" id="liveThemeBtn" title="切换浅色 / 深色" type="button" style="width:32px;height:32px">☀️</button>
     <a href="/">← 返回网站</a>
   </div>
 </div>
@@ -353,12 +379,9 @@ try{var __ks=[];for(var __i=0;__i<localStorage.length;__i++){var __k=localStorag
       <div class="lock">🔐</div>
       <h2>先用悄悄话账号登录</h2>
       <p class="desc">直播与「悄悄话」共用同一套账号。在这里登录后，两边身份、头像、个人简介和私聊都是通的。</p>
-      <div class="hint">还没有账号？到 <a href="/chat.html" style="color:var(--gold)">悄悄话</a> 申请，管理员审核通过后即可在这里直接登录。</div>
-      <div class="field"><label>账号</label><input id="lgUser" type="text" placeholder="悄悄话账号名称" autocomplete="off"></div>
-      <div class="field"><label>密码</label><input id="lgPass" type="password" placeholder="登录密码"></div>
-      <div class="err" id="lgErr"></div>
-      <button class="btn btn-gold" id="lgBtn" style="width:100%;margin-top:6px">登录</button>
-      <div style="margin-top:14px;text-align:center"><a href="/chat.html" style="color:var(--muted);font-size:12px;text-decoration:none">去悄悄话 →</a></div>
+      <div class="hint">还没有账号？点下方按钮用手机号验证码或微信一键注册，无需申请审核。登录后与「悄悄话」身份、头像、私聊完全互通。</div>
+      <button class="btn btn-gold" id="lgBtn" style="width:100%;margin-top:6px">手机号 / 微信一键登录注册</button>
+      <div style="margin-top:14px;text-align:center"><a href="/" style="color:var(--muted);font-size:12px;text-decoration:none">返回首页 →</a></div>
     </div>
   </section>
 
@@ -780,28 +803,9 @@ try{var __ks=[];for(var __i=0;__i<localStorage.length;__i++){var __k=localStorag
   }
 
   /* ================= 登录 ================= */
-  async function doLogin(){
-    var u=($('lgUser').value||'').trim(),p=$('lgPass').value||'';
-    var err=$('lgErr');err.textContent='';
-    /* 统一账号：直播页不再使用账号密码登录，直接跳 WorkBuddy 登录中转页 */
+  function doLogin(){
     if(window.wbAuth){wbAuth.goLogin('live.html');return;}
-    if(!u||!p){err.textContent='请填写账号和密码';return;}
-    $('lgBtn').disabled=true;$('lgBtn').textContent='登录中…';
-    qhAct('live_login_try',{});
-    try{
-      var res=await fetch(FUNC,{method:'POST',
-        headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json'},
-        body:JSON.stringify({action:'login',username:u,password:p})});
-      var d=await res.json();
-      if(!d.ok){qhAct('live_login_fail',{err:d.error||'bad_credentials'});err.textContent=(d.error||'账号或密码错误');$('lgBtn').disabled=false;$('lgBtn').textContent='登录';return;}
-      qhAct('live_login_ok',{role:d.role});
-      localStorage.setItem(LS_SESSION,JSON.stringify({id:d.id,username:d.username,role:d.role}));
-      location.reload();
-    }catch(e){
-      qhAct('live_login_error',{msg:(e&&e.message)||''});
-      err.textContent='登录失败：'+(e.message||'网络异常')+'，请重试';
-      $('lgBtn').disabled=false;$('lgBtn').textContent='登录';
-    }
+    toast('登录组件未就绪，请刷新页面重试',true);
   }
 
   /* ================= 设备枚举 ================= */
@@ -2325,8 +2329,6 @@ try{var __ks=[];for(var __i=0;__i<localStorage.length;__i++){var __k=localStorag
 
   /* ================= 事件绑定 ================= */
   $('lgBtn').addEventListener('click',doLogin);
-  $('lgPass').addEventListener('keydown',function(e){if(e.key==='Enter')doLogin();});
-  $('lgUser').addEventListener('keydown',function(e){if(e.key==='Enter')$('lgPass').focus();});
 
   $('meChip').addEventListener('click',function(){ if(isLoggedIn)openProfile(myId); });
   $('hostChip').addEventListener('click',function(){
@@ -2576,14 +2578,612 @@ try{var __ks=[];for(var __i=0;__i<localStorage.length;__i++){var __k=localStorag
     if(state.role!=='host'||!state.room)return;
     try{if(state.channel)state.channel.send({type:'broadcast',event:'ended',payload:{}});}catch(e){}
     try{
-      var url=SB_URL+'/rest/v1/live_rooms?id=eq.'+state.room.id;
-      fetch(url,{method:'PATCH',keepalive:true,
-        headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json','Prefer':'return=minimal'},
-        body:JSON.stringify({status:'ended',ended_at:new Date().toISOString()})});
+      var tok=localStorage.getItem('wb_session_token')||'';
+      var blob=new Blob([JSON.stringify({action:'live_room_action',op:'end',roomId:state.room.id,token:tok})],{type:'application/json'});
+      if(!navigator.sendBeacon||!navigator.sendBeacon(BRIDGE,blob)){
+        fetch(BRIDGE,{method:'POST',keepalive:true,headers:{'apikey':SB_KEY,'Content-Type':'application/json'},body:blob});
+      }
     }catch(e){}
   });
 
-  /* ================= 启动 ================= */
+  /* ================= 直播加固与三档升级覆盖层（2026-12-25） ================= */
+var BRIDGE=SB_URL+'/functions/v1/auth-bridge';
+var LIVE_KEY=SB_KEY;
+function liveApi(action,body){
+  if(!window.wbAuth)return Promise.resolve({ok:false,error:'账号模块未就绪'});
+  return Promise.race([
+    wbAuth.api(action,body||{}),
+    new Promise(function(resolve){setTimeout(function(){resolve({ok:false,error:'请求超时，请重试'});},15000);})
+  ]).catch(function(e){return {ok:false,error:(e&&e.message)||'网络异常'};});
+}
+function liveFetch(input,init){
+  var h=new Headers((init&&init.headers)||(input&&input.headers)||undefined);
+  var tok=localStorage.getItem('wb_session_token')||'';
+  if(tok)h.set('x-crs-session',tok);else h.delete('x-crs-session');
+  return fetch(input,Object.assign({},init||{},{headers:h}));
+}
+if(window.supabase&&window.supabase.createClient){
+  sb=window.supabase.createClient(SB_URL,SB_KEY,{global:{fetch:liveFetch}});
+}
+
+/* 统一账号动态同步（与悄悄话一致） */
+function syncLiveIdentity(){
+  try{
+    var tok=localStorage.getItem('wb_session_token')||'';
+    var acc=(window.wbAuth&&wbAuth.account)?wbAuth.account():null;
+    if(!acc){try{acc=JSON.parse(localStorage.getItem('wb_account')||'null');}catch(e){}}
+    var prevId=myId,prevLogged=isLoggedIn;
+    if(tok&&acc&&acc.id){
+      session={id:acc.id,username:acc.username||'用户',role:acc.role||'user'};
+      localStorage.setItem(LS_SESSION,JSON.stringify(session));
+      isLoggedIn=true;myId=session.id;myNick=session.username;
+      isAdmin=myRoleIsAdmin(session.role);
+    }else if(!tok){
+      session=null;localStorage.removeItem(LS_SESSION);
+      isLoggedIn=false;myId=null;myNick='游客';isAdmin=false;
+    }else return;
+    var chip=$('meChip');
+    if(chip){
+      chip.classList.toggle('hidden',!isLoggedIn);
+      $('meNm').textContent=myNick+(isAdmin?' · 管理员':'');
+      var av=$('meAv');
+      if(acc&&acc.avatar_url)av.innerHTML='<img src="'+esc(acc.avatar_url)+'" alt="">';
+      else av.textContent=(myNick||'?').charAt(0).toUpperCase();
+    }
+    if((prevId!==myId||prevLogged!==isLoggedIn)&&window.__liveStarted){
+      var tag=String(myId||'guest')+'_'+(isLoggedIn?'1':'0');
+      if(sessionStorage.getItem('qh_live_reload_tag')!==tag){
+        try{sessionStorage.setItem('qh_live_reload_tag',tag);}catch(e){}
+        location.reload();
+      }
+    }
+  }catch(e){}
+}
+function myRoleIsAdmin(r){return r==='admin'||r==='super_admin';}
+window.addEventListener('wb-auth-changed',syncLiveIdentity);
+window.addEventListener('storage',function(e){
+  if(e.key==='wb_session_token'||e.key==='wb_account'||e.key==='qiaohua_session')syncLiveIdentity();
+});
+syncLiveIdentity();
+
+/* 主题：与聊天页共用 qh_theme_v1（默认浅色暖金，可切深色） */
+function qhLiveThemeApply(mode){
+  try{localStorage.setItem('qh_theme_v1',mode);}catch(e){}
+  document.documentElement.dataset.qhTheme=mode;
+  var mt=document.querySelector('meta[name="theme-color"]');
+  if(mt)mt.setAttribute('content',mode==='dark'?'#161310':'#F7F5F0');
+  var b=$('liveThemeBtn');if(b)b.textContent=mode==='dark'?'🌙':'☀️';
+}
+function qhLiveThemeToggle(){
+  qhLiveThemeApply((document.documentElement.dataset.qhTheme==='dark')?'light':'dark');
+}
+qhLiveThemeApply((function(){try{return localStorage.getItem('qh_theme_v1')==='dark'?'dark':'light';}catch(e){return 'light';}})());
+(function(){
+  var b=$('liveThemeBtn');
+  if(b)b.addEventListener('click',qhLiveThemeToggle);
+})();
+
+/* 客户端配置：P2P 常开，SFU 在服务端配置凭据后自动启用（WHIP / WHEP） */
+async function loadClientConfig(){
+  try{
+    var r=await liveApi('live_client_config',{});
+    if(r&&r.ok){
+      state.clientConfig=r;
+      state.sfuEnabled=!!r.sfuEnabled;
+      if(r.quota){state.quota=r.quota;renderQuota();}
+      return r;
+    }
+  }catch(e){}
+  return state.clientConfig||null;
+}
+function sfuStream(){
+  var ms=new MediaStream(),a=currentAudioTrack(),v=currentVideoTrack();
+  if(a)ms.addTrack(a);
+  if(v)ms.addTrack(v);
+  return ms;
+}
+async function startWhipPublish(){
+  var cfg=state.clientConfig;
+  if(!cfg||!cfg.sfuEnabled||!cfg.whipUrl)return false;
+  try{
+    var pc=new RTCPeerConnection({iceServers:STUN_SERVERS});
+    var stream=sfuStream();
+    if(!stream.getTracks().length)return false;
+    stream.getTracks().forEach(function(t){pc.addTransceiver(t,{direction:'sendonly'});});
+    var offer=await pc.createOffer();await pc.setLocalDescription(offer);
+    var headers={'Content-Type':'application/sdp'};
+    if(cfg.sfuToken)headers.Authorization='Bearer '+cfg.sfuToken;
+    var res=await fetch(cfg.whipUrl,{method:'POST',headers:headers,body:offer.sdp});
+    if(!res.ok)throw new Error('WHIP '+res.status);
+    var loc=res.headers.get('Location')||'';
+    var ans=await res.text();
+    await pc.setRemoteDescription({type:'answer',sdp:ans});
+    state.sfuPC=pc;state.whipResource=loc;
+    qhAct('sfu_whip_ok',{});
+    return true;
+  }catch(e){
+    qhAct('sfu_whip_fail',{msg:(e&&e.message)||''});
+    return false;
+  }
+}
+function stopWhipPublish(){
+  if(state.whipResource){
+    try{fetch(state.whipResource,{method:'DELETE',keepalive:true});}catch(e){}
+    state.whipResource='';
+  }
+  if(state.sfuPC){try{state.sfuPC.close();}catch(e){}state.sfuPC=null;}
+}
+async function startWhepSubscribe(){
+  var cfg=state.clientConfig;
+  if(!cfg||!cfg.sfuEnabled||!cfg.whepUrl)return false;
+  try{
+    if(state.sfuPC){try{state.sfuPC.close();}catch(e){}state.sfuPC=null;}
+    var pc=new RTCPeerConnection({iceServers:STUN_SERVERS});
+    pc.addTransceiver('video',{direction:'recvonly'});
+    pc.addTransceiver('audio',{direction:'recvonly'});
+    pc.ontrack=function(e){
+      var rv=$('remoteVideo');
+      if(rv.srcObject!==e.streams[0]){rv.srcObject=e.streams[0];tryPlay();}
+      setHint('');
+    };
+    pc.onconnectionstatechange=function(){
+      if(pc.connectionState==='failed'){setHint('SFU 连接中断，正在重连…');setTimeout(startWhepSubscribe,2500);}
+    };
+    var offer=await pc.createOffer();await pc.setLocalDescription(offer);
+    var headers={'Content-Type':'application/sdp'};
+    if(cfg.sfuToken)headers.Authorization='Bearer '+cfg.sfuToken;
+    var res=await fetch(cfg.whepUrl,{method:'POST',headers:headers,body:offer.sdp});
+    if(!res.ok)throw new Error('WHEP '+res.status);
+    var loc=res.headers.get('Location')||'';
+    var ans=await res.text();
+    await pc.setRemoteDescription({type:'answer',sdp:ans});
+    state.sfuPC=pc;state.whepResource=loc;
+    qhAct('sfu_whep_ok',{});
+    return true;
+  }catch(e){
+    qhAct('sfu_whep_fail',{msg:(e&&e.message)||''});
+    return false;
+  }
+}
+function stopWhepSubscribe(){
+  if(state.whepResource){
+    try{fetch(state.whepResource,{method:'DELETE',keepalive:true});}catch(e){}
+    state.whepResource='';
+  }
+  if(state.sfuPC){try{state.sfuPC.close();}catch(e){}state.sfuPC=null;}
+}
+
+/* 额度：来自 live_client_config（公开聚合值），中转字节写入改走服务端验权 */
+async function loadQuota(){
+  var c=await loadClientConfig();
+  if(c&&c.quota){state.quota=c.quota;renderQuota();if(c.quota.blocked)onQuotaExhausted();}
+  return state.quota;
+}
+async function flushRelayBytes(){
+  if(!state.relayPending||!state.room)return;
+  var add=Math.round(state.relayPending);state.relayPending=0;
+  var r=await liveApi('live_relay_add',{roomId:state.room.id,bytes:add});
+  if(r&&r.ok){if(r.quota){state.quota=r.quota;renderQuota();}}
+  else{
+    qhAct('relay_flush_fail',{add:add,err:(r&&r.error)||''});
+    state.relayPending+=add;
+  }
+}
+
+/* 开播：服务端校验额度/僵尸房/并发上限，SFU 优先、失败自动回退 P2P */
+async function goLive(){
+  if(!sb){toast('连接服务失败，请刷新重试',true);return;}
+  if(!isLoggedIn){toast('请先登录账号再开播',true);return;}
+  if(!state.videoStream&&!state.micStream){toast('请先开启摄像头或麦克风',true);return;}
+  qhAct('live_go_start',{mode:state.srcMode,cam:!!state.videoStream,mic:!!state.micStream});
+  await loadClientConfig();
+  var title=($('liveTitle').value||'').trim()||(myNick+' 的直播');
+  $('goLive').disabled=true;$('goLive').textContent='正在开播…';
+  var wantSfu=!!(state.sfuEnabled&&state.clientConfig&&state.clientConfig.sfuEnabled&&state.videoStream);
+  var r=await liveApi('live_room_action',{op:'start',title:title,mode:state.srcMode,transport:wantSfu?'sfu':'p2p'});
+  $('goLive').disabled=false;$('goLive').textContent='开始直播';
+  if(!r||!r.ok){
+    qhAct('live_go_fail',{reason:(r&&r.error)||'api'});
+    toast((r&&r.error)||'开播失败，请重试',true);
+    return;
+  }
+  var room=r.room;
+  state.room=room;state.role='host';state.hostName=myNick;state.transport=room.transport||'p2p';
+  state.sfuViewers=0;
+  if(state.transport==='sfu'){
+    var okSfu=await startWhipPublish();
+    if(!okSfu){state.transport='p2p';toast('SFU 发布失败，已自动切回点对点直播',true);}
+    else toast('已开播（服务器分发模式），直播号 '+room.code);
+  }else{
+    toast('已开播，直播号 '+room.code);
+  }
+  qhAct('live_go_ok',{code:room.code,mode:state.srcMode,title:title,transport:state.transport});
+  enterRoom();
+  subscribeAsHost();
+  startHeartbeat();
+  startRecording();
+}
+async function recordParticipant(role){
+  if(!sb||!state.room||!isLoggedIn||!myId)return;
+  var r=await liveApi('live_room_action',{op:'participant',roomId:state.room.id});
+  if(!r||!r.ok)console.warn('[participant]',r&&r.error);
+}
+
+/* 主播心跳：改走服务端验权 */
+function startHeartbeat(){
+  stopHeartbeat();
+  var beat=function(){
+    if(!sb||!state.room)return;
+    liveApi('live_room_action',{op:'heartbeat',roomId:state.room.id,
+      viewerCount:state.transport==='sfu'?state.sfuViewers:(state.peers?state.peers.size:0),
+      transport:state.transport});
+  };
+  beat();
+  state.hbTimer=setInterval(beat,8000);
+  state.pingTimer=setInterval(pingHost,5000);
+}
+
+/* 观看人数：只统计真正 connected 的 PC（SFU 模式用 WHEP 会话数） */
+function updateViewerCount(){
+  var n=state.transport==='sfu'
+    ? (state.sfuViewers||0)
+    : Array.from(state.peers.values()).filter(function(pc){return pc&&pc.connectionState==='connected';}).length;
+  $('viewerBadge').textContent=n+' 人观看';
+  if(state.role==='host'&&sb&&state.room){
+    try{state.channel&&state.channel.send({type:'broadcast',event:'count',payload:{n:n}});}catch(e){}
+    liveApi('live_room_action',{op:'heartbeat',roomId:state.room.id,viewerCount:n,transport:state.transport});
+  }
+}
+
+/* 主播信令：SFU 模式不再为每个观众建 P2P，只保留人数/通知/结束/封禁广播 */
+function subscribeAsHost(){
+  var ch=sb.channel('live-room-'+state.room.id,{config:{broadcast:{self:false}}});
+  state.channel=ch;
+  ch.on('broadcast',{event:'join'},function(payload){
+    var d=payload&&payload.payload;if(!d||!d.viewerId)return;
+    if(state.transport==='sfu'){
+      state.sfuViewers=(state.sfuViewers||0)+1;updateViewerCount();
+      if(!state.viewerNames)state.viewerNames={};
+      if(!state.viewerNames[d.viewerId]){
+        state.viewerNames[d.viewerId]=d.name||'一位观众';
+        var txt=(d.name||'一位观众')+' 加入了直播间';
+        pushDm(txt,{sys:true,force:true});
+        ch.send({type:'broadcast',event:'notice',payload:{text:txt}});
+      }
+      return;
+    }
+    var vId=d.viewerId,exist=state.peers.get(vId);
+    if(exist){
+      var cs=exist.connectionState;
+      if(cs==='connected')return;
+      if((cs==='connecting'||cs==='new')&&Date.now()-(exist._createdAt||0)<12000)return;
+    }
+    if(!state.viewerNames)state.viewerNames={};
+    if(!state.viewerNames[vId]){
+      state.viewerNames[vId]=d.name||'一位观众';
+      var txt2=d.isAdmin?('管理员 '+(d.name||'管理员')+' 进入直播间监督'):((d.name||'一位观众')+' 加入了直播间');
+      pushDm(txt2,{sys:true,force:true});
+      ch.send({type:'broadcast',event:'notice',payload:{text:txt2}});
+    }
+    makePeerFor(vId);
+  });
+  ch.on('broadcast',{event:'answer'},async function(payload){
+    var d=payload&&payload.payload;if(!d||!d.viewerId||!d.sdp)return;
+    var pc=state.peers.get(d.viewerId);if(!pc)return;
+    try{await pc.setRemoteDescription(new RTCSessionDescription(d.sdp));flushIce(pc);pc._remoteReady=true;}catch(e){}
+  });
+  ch.on('broadcast',{event:'ice-viewer'},function(payload){
+    var d=payload&&payload.payload;if(!d||!d.viewerId||!d.candidate)return;
+    var pc=state.peers.get(d.viewerId);if(!pc)return;
+    if(d.gen&&pc._gen&&d.gen!==pc._gen)return;
+    countCand(state.diag.remote,d.candidate,'');addIceBuf(pc,d.candidate);
+  });
+  ch.on('broadcast',{event:'need-relay'},function(){
+    if(state.transport==='sfu')return;
+    if(!state.relayEnabled){
+      state.relayEnabled=true;
+      Array.from(state.peers.keys()).forEach(function(vId){makePeerFor(vId);});
+      toast('有观众直连失败，已切换为中转模式',true);
+    }
+  });
+  ch.on('broadcast',{event:'leave'},function(payload){
+    var vId=payload&&payload.payload&&payload.payload.viewerId;
+    if(state.transport==='sfu'){
+      state.sfuViewers=Math.max(0,(state.sfuViewers||0)-1);updateViewerCount();
+      if(state.viewerNames)delete state.viewerNames[vId];
+      return;
+    }
+    if(vId&&state.peers.has(vId)){
+      try{state.peers.get(vId).close();}catch(e){}
+      state.peers.delete(vId);
+      if(state.viewerNames)delete state.viewerNames[vId];
+      updateViewerCount();
+    }
+  });
+  ch.on('broadcast',{event:'banned'},function(payload){
+    var d=payload&&payload.payload;
+    onRoomClosed('该直播已被管理员封禁'+(d&&d.by?'（操作人：'+d.by+'）':''),true);
+  });
+  ch.subscribe(function(status){if(status==='SUBSCRIBED'){updateViewerCount();pingHost();}});
+}
+function makePeerFor(viewerId){
+  var old=state.peers.get(viewerId);
+  if(old){try{old.close();}catch(e){}state.peers.delete(viewerId);}
+  var pc=new RTCPeerConnection(iceConfig());
+  pc._createdAt=Date.now();pc._pending=[];
+  state.peers.set(viewerId,pc);
+  qhAct('pc_host_create',{viewerTail:String(viewerId).slice(-4),relay:!!state.relayEnabled});
+  try{
+    var at=currentAudioTrack(),vt2=currentVideoTrack(),ms=new MediaStream();
+    if(at)ms.addTrack(at);
+    if(vt2)ms.addTrack(vt2);
+    if(at)pc._a=pc.addTrack(at,ms);
+    if(vt2)pc._v=pc.addTrack(vt2,ms);
+  }catch(e){}
+  pc.onicecandidate=function(e){
+    if(!e.candidate)return;
+    countCand(state.diag.local,e.candidate);
+    if(state.channel)state.channel.send({type:'broadcast',event:'ice-host',payload:{viewerId:viewerId,candidate:e.candidate,gen:pc._gen}});
+  };
+  pc.onconnectionstatechange=function(){
+    renderDiag();
+    qhAct('pc_host_state',{s:pc.connectionState,viewerTail:String(viewerId).slice(-4)});
+    if(pc.connectionState==='failed'){
+      try{pc.close();}catch(e){}
+      if(state.peers.get(viewerId)===pc){state.peers.delete(viewerId);updateViewerCount();}
+    }else if(pc.connectionState==='connected')updateViewerCount();
+  };
+  var gen=++state.gen;pc._gen=gen;
+  pc.createOffer().then(function(offer){
+    return pc.setLocalDescription(offer).then(function(){
+      state.channel.send({type:'broadcast',event:'offer',payload:{viewerId:viewerId,sdp:pc.localDescription,gen:gen}});
+      updateViewerCount();
+    });
+  }).catch(function(e){qhAct('offer_fail',{msg:(e&&e.message)||''});});
+  return pc;
+}
+
+/* 观众：SFU 优先 WHEP，失败自动回退 P2P；切中转时观众自己重建 PC */
+function subscribeAsViewer(){
+  state.viewerId='v-'+Math.random().toString(36).slice(2,10);
+  createViewerPC();
+  var ch=sb.channel('live-room-'+state.room.id,{config:{broadcast:{self:false}}});
+  state.channel=ch;
+  ch.on('broadcast',{event:'offer'},async function(payload){
+    var d=payload&&payload.payload;
+    if(!d||d.viewerId!==state.viewerId||!d.sdp)return;
+    if(d.gen&&d.gen===state.curGen)return;
+    if(d.gen)state.curGen=d.gen;
+    try{
+      var pc=createViewerPC();
+      await pc.setRemoteDescription(new RTCSessionDescription(d.sdp));
+      flushIce(pc);
+      var ans=await pc.createAnswer();await pc.setLocalDescription(ans);
+      ch.send({type:'broadcast',event:'answer',payload:{viewerId:state.viewerId,sdp:pc.localDescription}});
+    }catch(e){}
+  });
+  ch.on('broadcast',{event:'ice-host'},function(payload){
+    var d=payload&&payload.payload;
+    if(!d||d.viewerId!==state.viewerId||!d.candidate)return;
+    if(d.gen&&state.curGen&&d.gen!==state.curGen)return;
+    countCand(state.diag.remote,d.candidate);addIceBuf(state.pc,d.candidate);
+  });
+  ch.on('broadcast',{event:'notice'},function(payload){var d=payload&&payload.payload;if(d&&d.text)pushDm(d.text,{sys:true,force:true});});
+  ch.on('broadcast',{event:'count'},function(payload){var d=payload&&payload.payload;if(d&&typeof d.n==='number')$('viewerBadge').textContent=d.n+' 人观看';});
+  ch.on('broadcast',{event:'video-idle'},function(){setHint('主播暂时没有共享画面，直播仍在继续');});
+  ch.on('broadcast',{event:'video-resume'},function(){setHint('');});
+  ch.on('broadcast',{event:'host-ping'},function(){state.lastPing=Date.now();if($('videoHint').textContent.indexOf('主播网络')>=0)setHint('');});
+  ch.on('broadcast',{event:'ended'},function(){onRoomClosed('主播已结束直播');});
+  ch.on('broadcast',{event:'banned'},function(payload){var d=payload&&payload.payload;onRoomClosed('该直播已被管理员封禁'+(d&&d.by?'（操作人：'+d.by+'）':''),true);});
+  function sendJoin(){
+    if(!state.channel||state.transport==='sfu')return;
+    state.lastJoin=Date.now();
+    try{ch.send({type:'broadcast',event:'join',payload:{viewerId:state.viewerId,name:myNick,isAdmin:isAdmin}});}catch(e){}
+  }
+  state.sendJoin=sendJoin;
+  ch.subscribe(function(status){
+    if(status!=='SUBSCRIBED')return;
+    if(state.transport==='sfu'){
+      startWhepSubscribe().then(function(ok){
+        if(!ok){state.transport='p2p';setHint('正在通过点对点连接主播…');sendJoin();}
+      });
+    }else sendJoin();
+  });
+  startWatchdog();
+}
+function startWatchdog(){
+  stopWatchdog();
+  state.wdTimer=setInterval(function(){
+    if(state.role!=='viewer')return;
+    if(state.transport==='sfu'){
+      if(state.sfuPC&&state.sfuPC.connectionState==='connected'){state.failCount=0;return;}
+      if(state.failCount>=6)return;
+      state.failCount++;
+      if(state.failCount%2===0)startWhepSubscribe();
+      return;
+    }
+    var pc=state.pc,cs=pc?pc.connectionState:'closed';
+    renderDiag();
+    if(cs==='connected'){state.failCount=0;state.diag.attempts=0;return;}
+    if(state.failCount>=6){setHint('连接不上主播：请点「重新连接」或切换网络。');return;}
+    var wait=state.failCount>=2?14000:5000;
+    if(Date.now()-state.lastJoin<=wait)return;
+    state.failCount++;state.diag.attempts=state.failCount;
+    qhAct('wd_retry',{n:state.failCount,cs:cs,relay:!!state.relayEnabled});
+    if(state.failCount>=2&&!state.relayEnabled){
+      state.relayEnabled=true;
+      try{state.channel&&state.channel.send({type:'broadcast',event:'need-relay',payload:{}});}catch(e){}
+      // 关键修复：观众自己也必须用含 TURN 的新配置重建 PC，否则老连接一直黑屏
+      createViewerPC();state.lastJoin=0;
+    }
+    if(state.failCount===3){reportDiag('connect_timeout');$('retryBtn').classList.remove('hidden');setHint('连接不太顺利，正在通过中转重试…');}
+    if(state.sendJoin)state.sendJoin();
+  },2500);
+}
+
+/* 弹幕：服务端验权+限流+昵称防伪造，客户端 400ms 防抖 */
+async function sendDanmu(){
+  if(!isLoggedIn){toast('请先登录账号再发弹幕',true);return;}
+  var inp=$('dmInput'),v=(inp.value||'').trim();
+  if(!v)return;
+  if(v.length>60){toast('弹幕最多 60 字',true);return;}
+  var now=Date.now();
+  if(now-(state.lastDmAt||0)<400){toast('弹幕稍等一下再发',true);return;}
+  state.lastDmAt=now;
+  var r=await liveApi('live_danmu_send',{roomId:state.room&&state.room.id,content:v,color:palColor(myId)});
+  if(!r||!r.ok){qhAct('dm_fail',{err:(r&&r.error)||''});toast('发送失败：'+((r&&r.error)||'请重试'),true);if(String((r&&r.error)||'').indexOf('太快')>=0)inp.value=v;return;}
+  inp.value='';
+  qhAct('dm_ok',{len:v.length});
+  if(r.message){
+    state.seen.add(r.message.id);
+    pushDm(r.message.content,{who:r.message.sender_name,time:r.message.created_at,color:r.message.color||palColor(myId),self:true});
+  }
+}
+
+/* 下播 / 封禁 / 关闭：全部走服务端验权，保持广播即时通知 */
+async function endLive(){
+  if(state.role!=='host'||!state.room)return;
+  if(!confirm('确认结束这场直播？观众会立即断开。'))return;
+  qhAct('live_end',{code:state.room.code});
+  stopRecording();stopWhipPublish();
+  try{if(state.channel)state.channel.send({type:'broadcast',event:'ended',payload:{}});}catch(e){}
+  var r=await liveApi('live_room_action',{op:'end',roomId:state.room.id});
+  if(!r||!r.ok){toast((r&&r.error)||'结束失败，请重试',true);return;}
+  setTimeout(function(){cleanup();toast('直播已结束');show('landing');},260);
+}
+async function banLive(){
+  if(!isAdmin||!state.room){toast('仅管理员可封禁直播',true);return;}
+  qhAct('live_ban_try',{code:state.room.code});
+  var r=await liveApi('live_room_action',{op:'ban',roomId:state.room.id});
+  if(!r||!r.ok){qhAct('live_ban_fail',{msg:(r&&r.error)||''});toast('封禁失败：'+((r&&r.error)||''),true);return;}
+  try{if(state.channel)state.channel.send({type:'broadcast',event:'banned',payload:{by:myNick}});}catch(e){}
+  qhAct('live_ban_ok',{code:state.room.code});
+  toast('已封禁该直播');
+}
+function cleanup(){
+  stopQuotaTimers();
+  state.peerBytes=new Map();state.relayPending=0;
+  stopRecording();stopWhipPublish();stopWhepSubscribe();
+  stopHeartbeat();stopWatch();stopWatchdog();stopWaveform();
+  if(state.chatCh){try{sb.removeChannel(state.chatCh);}catch(e){}state.chatCh=null;}
+  if(state.channel){try{sb.removeChannel(state.channel);}catch(e){}state.channel=null;}
+  state.peers.forEach(function(pc){try{pc.close();}catch(e){}});
+  state.peers.clear();
+  state.viewerNames={};state.sfuViewers=0;
+  if(state.pc){try{state.pc.close();}catch(e){}state.pc=null;}
+  stopTracks(state.micStream);stopTracks(state.videoStream);
+  state.micStream=null;state.videoStream=null;
+  var rv=$('remoteVideo');if(rv)rv.srcObject=null;
+  var pv=$('pipVideo');if(pv)pv.srcObject=null;
+  var pr=$('preview');if(pr)pr.srcObject=null;
+  $('dmLayer').innerHTML='';
+  $('idleBanner').classList.add('hidden');
+  $('unmuteBtn').classList.add('hidden');
+  $('dmInput').disabled=false;$('dmSend').disabled=false;
+  $('leaveRoom').textContent='离开直播间';
+  var hint=$('videoHint');if(hint){hint.classList.add('hidden');hint.innerHTML='';}
+  state.room=null;state.role=null;state.viewerId=null;state.curGen=0;state.transport='p2p';
+  state.hostName='';state.hostAvatar='';
+  document.title='直播 · LYX STUDIO';
+}
+function onRoomClosed(msg,isBan){
+  qhAct('room_closed',{ban:!!isBan,msg:String(msg||'').slice(0,80),code:state.room&&state.room.code});
+  stopWatchdog();stopWatch();stopHeartbeat();stopWhepSubscribe();stopWhipPublish();
+  $('liveDot').classList.add('hidden');
+  setHint('<span class="big">⏹</span><b>'+esc(msg)+'</b>');
+  $('unmuteBtn').classList.add('hidden');
+  $('dmInput').disabled=true;$('dmSend').disabled=true;
+  $('hostControls').classList.add('hidden');
+  $('banBtn').classList.add('hidden');
+  $('viewerControls').classList.remove('hidden');
+  $('leaveRoom').textContent='返回首页';
+  var rv=$('remoteVideo');if(rv)rv.srcObject=null;
+  if(state.pc){try{state.pc.close();}catch(e){}state.pc=null;}
+  if(state.channel){try{sb.removeChannel(state.channel);}catch(e){}state.channel=null;}
+  if(state.chatCh){try{sb.removeChannel(state.chatCh);}catch(e){}state.chatCh=null;}
+  if(!isBan)toast(msg,true);
+}
+
+/* 回放上传与读取：私有桶 + 服务端签名 URL */
+async function uploadReplayPart(blob,dur,part,room){
+  if(!sb||!room)return;
+  var ext=(blob.type.indexOf('mp4')>=0)?'mp4':'webm';
+  var path=room.id+'/part-'+part+'-'+Date.now()+'.'+ext;
+  try{
+    var su=await liveApi('live_replay_upload',{roomId:room.id,part:part,path:path});
+    if(!su||!su.ok){qhAct('replay_upload_fail',{part:part,size:blob.size,err:(su&&su.error)||''});toast('回放上传失败：'+((su&&su.error)||'无权限'),true);return;}
+    var up=await fetch(su.signedUrl,{method:'PUT',headers:{'Content-Type':blob.type||'video/webm','x-signature':su.token||'', 'cache-control':'3600'},body:blob});
+    if(!up.ok){qhAct('replay_upload_fail',{part:part,size:blob.size,err:'PUT '+up.status});toast('回放片段 '+part+' 上传失败',true);return;}
+    var sv=await liveApi('live_replay_save',{roomId:room.id,part:part,durationSec:dur,sizeBytes:blob.size,fileUrl:su.path});
+    if(sv&&sv.ok){qhAct('replay_ok',{part:part,dur:dur,size:blob.size});toast('回放片段 '+part+' 已保存');}
+    else console.warn('[replay row]',sv&&sv.error);
+  }catch(e){qhAct('replay_error',{part:part,msg:(e&&e.message)||''});console.warn('[replay upload]',e);toast('回放上传异常：'+(e.message||''),true);}
+}
+async function openReplays(){
+  $('replayModal').classList.add('open');
+  $('replayPlayerWrap').classList.add('hidden');
+  $('replayList').innerHTML='<div class="kv"><span>加载中…</span></div>';
+  if(!myId){$('replayList').innerHTML='<div class="kv"><span>请先登录后再查看回放</span></div>';return;}
+  try{
+    var pr=await sb.from('live_participants').select('room_id,title,host_name,joined_at')
+      .eq('user_id',myId).order('joined_at',{ascending:false});
+    var rooms=(pr.data||[]);
+    if(!rooms.length){$('replayList').innerHTML='<div class="kv"><span>还没有参与过直播，暂无回放</span></div>';return;}
+    var ids=rooms.map(function(r){return r.room_id;});
+    var rr=await sb.from('live_replays').select('*').in('room_id',ids).order('created_at',{ascending:true});
+    var parts=rr.data||[];
+    if(!parts.length){$('replayList').innerHTML='<div class="kv"><span>你参与的直播还没有回放片段</span></div>';return;}
+    var su=await liveApi('live_replay_urls',{ids:parts.map(function(p){return p.id;})});
+    var urlMap=(su&&su.ok&&su.urls)?su.urls:{};
+    var byRoom={};
+    parts.forEach(function(p){
+      var k=p.room_id;
+      if(!byRoom[k]){
+        var meta=rooms.find(function(r){return r.room_id===k;})||{};
+        byRoom[k]={title:p.title||meta.title||'未命名直播',host:p.host_name||meta.host_name||'—',code:p.code||'',date:p.created_at,list:[]};
+      }
+      byRoom[k].list.push(p);
+    });
+    var html=Object.keys(byRoom).map(function(k){
+      var g=byRoom[k];
+      var total=g.list.reduce(function(s,p){return s+(p.duration_sec||0);},0);
+      var head='<div class="kv" style="color:var(--gold)"><span>'+esc(g.title)+'</span><span>'+esc(g.host)+' · '+fmtDur(total)+'</span></div>';
+      var items=g.list.map(function(p,i){
+        var u=urlMap[p.id]||'';
+        if(!u)return '<div class="kv"><span>第'+p.part+'段 · 回放链接已过期，请刷新</span></div>';
+        return '<button class="btn btn-sm replay-item" data-url="'+esc(u)+'" data-label="'+esc(g.title)+' · 第'+p.part+'段" style="width:100%;margin:4px 0">▶ 第'+p.part+'段 · '+fmtDur(p.duration_sec)+' · '+fmtBytes(p.size_bytes||0)+'</button>';
+      }).join('');
+      return head+items;
+    }).join('');
+    $('replayList').innerHTML=html;
+    Array.prototype.forEach.call($('replayList').querySelectorAll('.replay-item'),function(btn){
+      btn.addEventListener('click',function(){
+        var v=$('replayVideo');
+        v.src=btn.getAttribute('data-url');
+        $('replayNow').querySelector('span:last-child').textContent=btn.getAttribute('data-label');
+        $('replayList').classList.add('hidden');
+        $('replayPlayerWrap').classList.remove('hidden');
+        v.play().catch(function(){});
+        qhAct('replay_play',{label:btn.getAttribute('data-label')});
+      });
+    });
+  }catch(e){
+    console.warn('[replay list]',e);
+    $('replayList').innerHTML='<div class="kv"><span>回放加载失败：'+esc((e&&e.message)||'未知错误')+'</span></div>';
+  }
+}
+
+/* 录制 60 分钟上限：提前提醒，避免突然停止 */
+(function(){
+  var origStart=startRecording;
+  startRecording=function(){
+    origStart();
+    setTimeout(function(){if(recState.on)toast('回放录制将在 5 分钟后达到 60 分钟上限',true);},55*60*1000);
+  };
+})();
+
+
+/* ================= 启动 ================= */
   (function boot(){
     if(!sb){toast('连接服务失败，请刷新重试',true);}
     if(!isLoggedIn){show('gate');return;}
@@ -2603,6 +3203,7 @@ try{var __ks=[];for(var __i=0;__i<localStorage.length;__i++){var __k=localStorag
     loadDmPrefs();
     show('landing');
     // 公共界面：启动时拉云端 TURN 凭据 + 显示中转流量（未进房也能看）
+    loadClientConfig();
     loadTurnCreds();
     startQuotaTimers();
     var c=cap(),msgs=[];

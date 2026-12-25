@@ -4088,8 +4088,18 @@ async function loadMyReplays(){
       const r=await sb.from('live_replays').select('*').in('room_id',ids).order('created_at',{ascending:false}).limit(200);
       joined=r.data||[];
     }
-    const all=[...(own.data||[]),...joined];
+    const dedup=new Map();
+    [...(own.data||[]),...joined].forEach(r=>dedup.set(r.id,r));
+    const all=[...dedup.values()];
     if(!all.length){box.innerHTML='<div class="list-empty">还没有回放。开一场直播，结束后这里就会出现。</div>';return;}
+    // 回放存于私有桶：向服务端换取本人有权查看的临时播放链接（2 小时有效）
+    if(window.wbAuth){
+      try{
+        const su=await wbAuth.api('live_replay_urls',{ids:all.map(r=>r.id).slice(0,24)});
+        const urls=(su&&su.ok&&su.urls)?su.urls:{};
+        all.forEach(r=>{if(urls[r.id])r.file_url=urls[r.id];else delete r.file_url;});
+      }catch(e){console.warn('[live_replay_urls]',e);}
+    }
     // 按 room_id 合并分段
     const groups=new Map();
     all.forEach(r=>{
