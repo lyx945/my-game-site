@@ -157,6 +157,9 @@
     requireLogin: requireLogin, clearSession: clearSession
   };
 
+  /* 模块就绪时广播一次，让早于 defer 脚本执行的内联脚本刷新登录按钮 */
+  try { window.dispatchEvent(new CustomEvent('wb-auth-changed', { detail: account() })); } catch (e) {}
+
   /* 自动处理回调中转码 */
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', exchangeFromUrl);
