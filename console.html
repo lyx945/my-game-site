@@ -417,6 +417,7 @@ body.embed-mode{background:transparent !important;}
   var EMBED = p.get('embed') === '1';
   window.addEventListener('DOMContentLoaded', function(){
     if (EMBED) document.body.classList.add('embed-mode');
+    if (p.get('chatadmin') === '1') document.body.classList.add('chatadmin-mode');
   });
   window.__setAdminTab = function(tabKey){
     var btn = document.querySelector('.side nav button[data-tab="'+String(tabKey).replace(/"/g,'')+'"]');
@@ -482,6 +483,41 @@ body.embed-mode{background:transparent !important;}
 }
 </style>
 
+
+<style id="chatAdminStyle">
+:root{--brand:#a8853d;--brand-soft:#f5ebd6}
+body.embed-mode.chatadmin-mode .shell{display:flex !important;min-height:100vh !important;background:#f7f5f0;color:#211c17}
+body.embed-mode.chatadmin-mode .side{display:block !important;width:214px !important;flex:0 0 214px !important;position:sticky;top:0;height:100vh;background:#f2f0e8 !important;border-right:1px solid #e8e3d6;padding:14px 12px !important}
+body.embed-mode.chatadmin-mode .side .brand,body.embed-mode.chatadmin-mode .side .foot{display:none !important}
+body.embed-mode.chatadmin-mode .side nav{padding:0 !important;display:block !important}
+body.embed-mode.chatadmin-mode .side nav button{color:#5b5348 !important;padding:11px 12px !important;border-radius:10px;font-size:13px;margin-bottom:5px}
+body.embed-mode.chatadmin-mode .side nav button:hover{background:rgba(168,133,61,.09) !important;color:#211c17 !important}
+body.embed-mode.chatadmin-mode .side nav button.on{background:#f5ebd6 !important;color:#8a6928 !important;font-weight:700;box-shadow:inset 0 0 0 1px rgba(168,133,61,.18)}
+body.embed-mode.chatadmin-mode .main{flex:1;min-width:0;padding:20px 24px !important;background:#f7f5f0;color:#211c17}
+body.embed-mode.chatadmin-mode .card{background:#fff;border:1px solid #e8e3d6;border-radius:14px;padding:18px;box-shadow:0 4px 18px rgba(33,28,23,.03)}
+body.embed-mode.chatadmin-mode .field input,body.embed-mode.chatadmin-mode input,body.embed-mode.chatadmin-mode select{background:#f7f5f0;border:1px solid #e8e3d6;color:#211c17}
+.ca-badge{display:inline-flex;align-items:center;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:700}
+.ca-badge.ok{background:#e7f6ee;color:#1a7f4b}.ca-badge.warn{background:#fff4e0;color:#a36b00}.ca-badge.bad{background:#fdecec;color:#d4380d}.ca-badge.mut{background:#f0efec;color:#7a7369}
+.ca-card{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:10px;background:var(--panel-2,#fafbfe);display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.ca-card.cur{border-color:#a8853d;background:#f5ebd6}
+.ca-tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.ca-tbl th{text-align:left;color:var(--muted);font-weight:600;padding:9px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.ca-tbl td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.ca-tbl tr:hover td{background:rgba(168,133,61,.04)}
+.ca-msg{border:1px solid var(--line);border-radius:9px;padding:8px 10px;margin-bottom:7px;background:#fff;font-size:12px}
+.ca-btn-gold{background:linear-gradient(135deg,#a8853d,#c19a49) !important;color:#fff !important;border:0 !important}
+@media(max-width:760px){
+  body.embed-mode.chatadmin-mode .shell{flex-direction:column !important}
+  body.embed-mode.chatadmin-mode .side{width:100% !important;flex:0 0 auto !important;position:static;height:auto;padding:8px !important}
+  body.embed-mode.chatadmin-mode .side nav{display:flex !important;overflow-x:auto;gap:5px}
+  body.embed-mode.chatadmin-mode .side nav button{flex:0 0 auto !important;width:auto !important;margin-bottom:0;white-space:nowrap;padding:8px 11px !important;font-size:12px}
+  body.embed-mode.chatadmin-mode .main{padding:12px 10px 30px !important;width:100% !important}
+  .ca-tbl th:nth-child(4),.ca-tbl td:nth-child(4){display:none}
+  .ca-tbl-wrap{overflow-x:auto}
+}
+</style>
+
+<style>body.chatadmin-mode .side nav button:not([data-chat-admin="1"]){display:none !important}</style>
 </head>
 <body>
 <div id="toast"></div>
@@ -513,6 +549,10 @@ body.embed-mode{background:transparent !important;}
       <button data-tab="contact" data-title="联系"><span class="ico">✉️</span>联系<span class="nav-badge" id="contactBadge" hidden></span></button>
       <button data-tab="announce" data-title="全站公告"><span class="ico">📢</span>全站公告</button>
       <button data-tab="recorder" data-title="记录管理"><span class="ico">📹</span>记录管理</button>
+      <button data-tab="groupMgmt" data-title="建群记录与设置" data-chat-admin="1"><span class="ico">🛡️</span>建群记录与设置</button>
+      <button data-tab="allGroups" data-title="全服群聊管理" data-chat-admin="1"><span class="ico">👥</span>全服群聊管理</button>
+      <button data-tab="aiAdmin" data-title="AI 模型与用量" data-chat-admin="1"><span class="ico">🤖</span>AI 模型与用量</button>
+      <button data-tab="liveAdmin" data-title="全平台直播监督" data-chat-admin="1"><span class="ico">🎥</span>全平台直播监督</button>
     </nav>
     <div class="foot">LYX STUDIO · 2026<br>仅授权设备可访问</div>
   </aside>
@@ -903,6 +943,79 @@ body.embed-mode{background:transparent !important;}
         <div id="ctList"><div class="empty">加载中…</div></div>
       </div>
     </section>
+    <!-- 聊天悄悄话管理四模块：普管 admin 与超管 super_admin 均可用（服务端逐接口校验角色） -->
+    <section class="panel" id="p-groupMgmt">
+      <div class="card">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">建群模式：人人可直接建群</h2><span class="ca-badge ok">免审批已生效</span></div>
+        <div class="desc">已取消建群申请审批，用户创建群聊后立即成为群主；群号自动生成，群号搜索、分享链接与邀请卡片完全保留。</div>
+        <div class="stat-grid" style="margin-top:14px">
+          <div class="stat-box"><div class="st-num" id="cgTotalGroups">—</div><div class="st-label">全服群聊总数</div></div>
+          <div class="stat-box"><div class="st-num" id="cgTodayGroups">—</div><div class="st-label">今日新建</div></div>
+          <div class="stat-box"><div class="st-num" id="cgPendingLegacy">—</div><div class="st-label">历史待处理旧单</div></div>
+          <div class="stat-box"><div class="st-num" id="cgTotalMembers">—</div><div class="st-label">群成员关系数</div></div>
+        </div>
+        <div class="sub-title">管理操作<div class="spacer"></div>
+          <button class="btn btn-outline btn-sm" id="cgArchiveBtn">归档历史待批旧单</button>
+          <button class="btn btn-outline btn-sm" id="cgRefreshBtn">刷新</button>
+        </div>
+        <div class="ca-card" style="align-items:flex-end">
+          <div style="flex:1;min-width:200px"><label style="font-size:12px;color:var(--muted);display:block;margin-bottom:5px">管理员快捷建群（以当前管理员名义创建，无需审批）</label>
+            <input id="cgAdmName" maxlength="50" placeholder="输入群名称" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 11px"></div>
+          <button class="btn ca-btn-gold" id="cgAdmCreateBtn">立即建群</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>历史建群申请记录</h2>
+        <div class="desc">仅作历史留档查看，不再产生新的审批流程。</div>
+        <div id="cgReqList" class="ca-tbl-wrap" style="margin-top:10px"><div class="empty">加载中…</div></div>
+      </div>
+    </section>
+
+    <section class="panel" id="p-allGroups">
+      <div class="card">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">全服群聊管理</h2><span id="gaCount" style="font-size:12px;color:var(--muted)"></span><div class="spacer" style="flex:1"></div>
+          <input id="gaSearch" placeholder="搜索群名 / 群号 / 群主" style="border:1px solid var(--line);border-radius:9px;padding:7px 10px;font-size:12px;width:200px">
+          <button class="btn btn-outline btn-sm" id="gaRefreshBtn">刷新</button>
+        </div>
+        <div id="gaList" class="ca-tbl-wrap" style="margin-top:12px"><div class="empty">加载中…</div></div>
+        <div id="gaDetail" style="display:none;margin-top:16px;border-top:2px solid var(--line);padding-top:14px"></div>
+      </div>
+    </section>
+
+    <section class="panel" id="p-aiAdmin">
+      <div class="card">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">DeepSeek 模型管理</h2><span class="ca-badge ok" id="aiCurModelBadge">—</span><div class="spacer" style="flex:1"></div><span id="aiBalanceBox" style="font-size:12px;font-weight:700;color:#8a6928">余额查询中…</span></div>
+        <div class="desc">切换后全服用户新的 AI 对话立即生效，聊天页会自动同步模型昵称。</div>
+        <div id="aiModelCards" style="margin-top:14px"></div>
+        <div style="font-size:11.5px;color:var(--muted);margin-top:8px" id="aiLastSwitch"></div>
+      </div>
+      <div class="card">
+        <h2>Token 用量统计</h2>
+        <div class="stat-grid" style="margin-top:12px">
+          <div class="stat-box"><div class="st-num" id="aiTodayCalls">—</div><div class="st-label">今日调用</div></div>
+          <div class="stat-box"><div class="st-num" id="aiTodayTokens">—</div><div class="st-label">今日 Token</div></div>
+          <div class="stat-box"><div class="st-num" id="aiTotalCalls">—</div><div class="st-label">累计调用</div></div>
+          <div class="stat-box"><div class="st-num" id="aiTotalTokens">—</div><div class="st-label">累计 Token</div></div>
+          <div class="stat-box"><div class="st-num" id="aiFlashTokens">—</div><div class="st-label">Flash Token</div></div>
+          <div class="stat-box"><div class="st-num" id="aiProTokens">—</div><div class="st-label">V4 Pro Token</div></div>
+        </div>
+        <div style="font-size:12px;color:var(--muted);margin-top:10px" id="aiAvgLine">—</div>
+      </div>
+    </section>
+
+    <section class="panel" id="p-liveAdmin">
+      <div class="card">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">全平台直播监督</h2><span id="lvCount" style="font-size:12px;color:var(--muted)"></span><div class="spacer" style="flex:1"></div>
+          <select id="lvFilter" style="border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12px;background:#fff">
+            <option value="active">直播中 / 已封禁</option>
+            <option value="all">最近 80 场（含已结束）</option>
+          </select>
+          <button class="btn btn-outline btn-sm" id="lvRefreshBtn">刷新</button>
+        </div>
+        <div class="desc">封禁会立即终止违规直播，主播与观众端实时收到「该直播已被管理员封禁」提示。</div>
+        <div id="lvList" class="ca-tbl-wrap" style="margin-top:12px"><div class="empty">加载中…</div></div>
+      </div>
+    </section>
   </main>
 </div>
 
@@ -1003,35 +1116,39 @@ async function adminWrite(op,extra){
 async function autoVerify(){
   const el=$('fpStatus'),msg=$('loginMsg');
   const card=$('loginCard');
+  if(card)card.classList.remove('hidden');
+  const sh=$('shell');if(sh)sh.classList.add('hidden');
   try{
     if(!window.wbAuth||!wbAuth.isLoggedIn())throw new Error('no_session');
     const acc=await wbAuth.refresh();
     if(!acc)throw new Error('no_session');
-    if(acc.role!=='super_admin')throw new Error('not_admin');
-    qhAct('admin_login_ok',{method:'workbuddy'});
+    if(acc.role!=='super_admin'&&acc.role!=='admin')throw new Error('not_admin');
+    window.__adminRole=acc.role;window.__adminName=acc.username||'';
+    const isEmbed=new URLSearchParams(location.search).get('embed')==='1';
+    if(!isEmbed && acc.role!=='super_admin'){
+      // 普管直接访问 console.html 时留在控制台（只展示聊天管理模块），不再跳转 /lyxadmin
+    }
+    qhAct('admin_login_ok',{method:'workbuddy',role:acc.role});
     enterAdmin();
   }catch(e){
-    if(new URLSearchParams(location.search).get('embed')!=='1' && e && (e.message==='not_admin' || e.message==='no_session')){
+    const isEmbed=new URLSearchParams(location.search).get('embed')==='1';
+    if(!isEmbed && e && e.message==='no_session'){
       location.replace('https://303329.xyz/lyxadmin');
       return;
     }
     if(card){
       const desc=card.querySelector('.desc');
-      if(desc)desc.textContent='管理后台已迁移至超级管理员个人主页（/lyxadmin）';
+      if(desc)desc.textContent=e&&e.message==='not_admin'?'当前账号没有管理员权限（仅管理员👑与超级管理员💎可进入）':'管理后台需要先登录管理员账号';
+      el.textContent=e&&e.message==='not_admin'?'无权限':'未登录';
     }
-    if(e&&e.message==='not_admin'){
-      el.textContent='当前账号不是管理员';
-      msg.textContent='请使用管理员账号登录（第一个注册的账号即为管理员）';msg.className='msg err';
-    }else{
-      el.textContent='尚未登录';
-      msg.textContent='点击下方按钮前往登录，登录后自动返回后台';msg.className='msg';
-    }
+    msg.textContent=e&&e.message==='not_admin'?'请换用管理员账号登录':'登录后自动进入管理模块';
+    msg.className='msg';
     const bindBox=$('bindBox');
     if(bindBox){
       bindBox.classList.remove('hidden');
-      bindBox.innerHTML='<button class="btn" id="wbAdminLogin" style="width:100%;background:#6c5ce7;color:#fff;border:none">🔐 使用统一账号登录</button>';
+      bindBox.innerHTML='<button class="btn" id="wbAdminLogin" style="width:100%;background:#a8853d;color:#fff;border:none">🔐 使用统一账号登录</button>';
       const b=$('wbAdminLogin');
-      if(b)b.onclick=()=>{ if(window.wbAuth)wbAuth.goLogin('admin.html'); };
+      if(b)b.onclick=()=>{ if(window.wbAuth)wbAuth.goLogin('chat.html'); };
     }
   }
 }
@@ -1083,13 +1200,45 @@ async function autoFixAnnouncementImages(){
 }
 async function enterAdmin(){
   await sbReady;
+  if(window.__enterAdminRunning)return;
+  window.__enterAdminRunning=true;
+  if(!window.__adminRole){
+    const a=(window.wbAuth&&wbAuth.account())||{};
+    window.__adminRole=a.role||'';
+  }
+  const role=window.__adminRole;
+  const isSuper=role==='super_admin';
+  const params=new URLSearchParams(location.search);
+  const chatMode=params.get('chatadmin')==='1';
   $('loginCard').classList.add('hidden');
   $('shell').classList.remove('hidden');
-  loadOverview();loadProjects();loadDownloadCfg();loadVersion();loadDevices();loadAnnouncements();loadContact(true);
-  setTimeout(autoFixAnnouncementImages,1500);
-  loadUsersAdmin();
-  var _embTab=new URLSearchParams(location.search).get('tab');
-  if(_embTab){ setTimeout(function(){ window.__setAdminTab(_embTab); }, 120); }
+  const who=$('whoami');if(who)who.textContent=(isSuper?'💎 超级管理员 ':'👑 管理员 ')+(window.__adminName||'')+' · 建群免审批已开启';
+  const chatTabs=['groupMgmt','allGroups','aiAdmin','liveAdmin'];
+  window.__CHAT_ADMIN_TABS=chatTabs;
+  document.querySelectorAll('.side nav button').forEach(function(b){
+    const t=b.dataset.tab;
+    if(chatMode || !isSuper){
+      b.style.display=chatTabs.includes(t)?'':'none';
+    }else{
+      b.style.display='';
+    }
+  });
+  // 超管非内嵌模式保留站点原有数据预载；内嵌或普管只按当前 Tab 懒加载，秒开不卡顿
+  if(isSuper && !chatMode){
+    loadOverview();loadProjects();loadDownloadCfg();loadVersion();loadDevices();loadAnnouncements();loadContact(true);
+    setTimeout(autoFixAnnouncementImages,1500);
+    loadUsersAdmin();
+  }
+  let target=params.get('tab');
+  if(!target) target=(isSuper && !chatMode)?'overview':chatTabs[0];
+  if(chatMode && !chatTabs.includes(target))target=chatTabs[0];
+  if(!isSuper && !chatTabs.includes(target))target=chatTabs[0];
+  const firstBtn=document.querySelector('.side nav button[data-tab="'+target+'"]');
+  if(firstBtn){ firstBtn.click(); }else{
+    const vis=document.querySelector('.side nav button:not([style*="display: none"])');
+    if(vis)vis.click();
+  }
+  window.__enterAdminRunning=false;
 }
 $('logoutBtn').onclick=()=>location.reload();
 
@@ -1104,6 +1253,7 @@ document.querySelectorAll('.side nav button').forEach(btn=>{
     // 公告编辑器懒初始化：容器可见后再建 Quill，避免隐藏状态下尺寸/工具栏异常
     if(this.dataset.tab==='announce'&&typeof ensureQuill==='function')ensureQuill();
     if(this.dataset.tab==='contact')loadContact();
+    if(this.dataset.chatAdmin==='1' && typeof loadChatAdminTab==='function') loadChatAdminTab(this.dataset.tab);
     if(this.dataset.tab==='recorder'&&typeof loadRecDevices==='function'){loadRecDevices();loadRecErrors();}
   };
 });
@@ -3263,8 +3413,185 @@ $('ffConfirm').onclick=async()=>{
   });
 })();
 
-/* 直接进入后台（已移除设备锁验证） */
-enterAdmin();
+
+/* ================= 聊天管理四模块（前端展示 + 后端角色硬校验） ================= */
+let __caOverview=null, __caOverviewAt=0, __caOverviewInflight=null, __gaDetailGid='';
+const CA_AI_MODELS=[
+  {id:'deepseek-flash',name:'Flash · 轻量快速',desc:'日常聊天首选，响应快、成本低。基于 DeepSeek V4.1 Flash，适合高频对话与简单问答。',price:'输入 ¥1 / 输出 ¥4（每百万 token，低谷时段）'},
+  {id:'deepseek-v4-pro',name:'V4 Pro · 旗舰推理',desc:'更强推理与复杂任务处理能力，适合深度分析与长文本。成本约为 Flash 的 4 倍。',price:'输入 ¥4.5 / 输出 ¥13.5（每百万 token，低谷时段）'}
+];
+async function fetchChatAdminOverview(force){
+  if(__caOverview && !force && Date.now()-__caOverviewAt<15000) return __caOverview;
+  if(__caOverviewInflight) return __caOverviewInflight;
+  __caOverviewInflight=(async()=>{
+    const r=await wbAuth.api('chat_admin_overview',{});
+    __caOverviewInflight=null;
+    if(!r||!r.ok) throw new Error((r&&r.error)||'加载失败（需要管理员权限）');
+    __caOverview=r;__caOverviewAt=Date.now();return r;
+  })();
+  return __caOverviewInflight;
+}
+async function loadChatAdminTab(tab,force){
+  try{
+    const d=await fetchChatAdminOverview(!!force);
+    if(tab==='groupMgmt')renderGroupMgmtPanel(d);
+    else if(tab==='allGroups')renderAllGroupsPanel(d);
+    else if(tab==='aiAdmin'){renderAIAdminPanel(d);loadAIBalanceBox();}
+    else if(tab==='liveAdmin')renderLiveAdminPanel(d);
+  }catch(e){
+    const map={groupMgmt:'cgReqList',allGroups:'gaList',liveAdmin:'lvList'};
+    const id=map[tab];
+    if(id && $(id))$(id).innerHTML='<div class="empty" style="color:#d4380d">'+esc(e.message||'加载失败')+'</div>';
+    toast('加载失败：'+(e.message||'网络异常'));
+  }
+}
+function renderGroupMgmtPanel(d){
+  $('cgTotalGroups').textContent=d.stats.totalGroups;
+  $('cgTodayGroups').textContent=d.stats.todayGroups;
+  $('cgPendingLegacy').textContent=d.stats.pendingLegacy;
+  $('cgTotalMembers').textContent=d.stats.totalMembers;
+  const ab=$('cgArchiveBtn');
+  ab.disabled=!d.stats.pendingLegacy;ab.style.opacity=d.stats.pendingLegacy?'1':'.5';
+  ab.textContent=d.stats.pendingLegacy?('归档 '+d.stats.pendingLegacy+' 条历史待批单'):'无待处理历史旧单';
+  const list=d.requests||[];
+  if(!list.length){$('cgReqList').innerHTML='<div class="empty">暂无历史建群记录（现在用户直接建群，不再产生申请单）</div>';return;}
+  let h='<table class="ca-tbl"><thead><tr><th>状态</th><th>群名称</th><th>申请人</th><th>理由 / 备注</th><th>时间</th></tr></thead><tbody>';
+  list.forEach(r=>{
+    const st=r.status==='approved'?'<span class="ca-badge ok">已通过</span>':(r.status==='pending'?'<span class="ca-badge warn">旧待批</span>':'<span class="ca-badge mut">未通过</span>');
+    h+='<tr><td>'+st+'</td><td><b>'+esc(r.group_name)+'</b></td><td>'+esc(r.applicant_name||'')+'</td><td style="max-width:320px;word-break:break-word">'+esc(r.reason||'')+(r.reject_reason?'<div style="color:#999;font-size:11px;margin-top:3px">'+esc(r.reject_reason)+'</div>':'')+'</td><td style="white-space:nowrap;color:#888">'+esc(new Date(r.created_at).toLocaleString('zh-CN',{hour12:false}))+'</td></tr>';
+  });
+  $('cgReqList').innerHTML=h+'</tbody></table>';
+}
+$('cgRefreshBtn').onclick=()=>loadChatAdminTab('groupMgmt',true);
+$('cgArchiveBtn').onclick=async()=>{
+  const r=await wbAuth.api('chat_admin_action',{op:'archive_legacy_requests'});
+  if(r&&r.ok){toast('已归档 '+r.count+' 条旧单');loadChatAdminTab('groupMgmt',true);}else toast((r&&r.error)||'操作失败');
+};
+$('cgAdmCreateBtn').onclick=async()=>{
+  const name=$('cgAdmName').value.trim();
+  if(!name){toast('请输入群名称');return;}
+  const btn=$('cgAdmCreateBtn');btn.disabled=true;
+  const r=await wbAuth.api('chat_create_group',{name});
+  btn.disabled=false;
+  if(r&&r.ok&&r.group){$('cgAdmName').value='';toast('建群成功，群号 '+r.group.group_no);loadChatAdminTab('groupMgmt',true);if(document.querySelector('.side nav button.on')&&document.querySelector('.side nav button.on').dataset.tab==='allGroups')loadChatAdminTab('allGroups',true);}
+  else toast((r&&r.error)||'建群失败');
+};
+
+function renderAllGroupsPanel(d){
+  const kw=($('gaSearch').value||'').trim().toLowerCase();
+  const all=(d.groups||[]).filter(g=>!kw || String(g.name).toLowerCase().includes(kw) || String(g.group_no).includes(kw) || String(g.owner_name).toLowerCase().includes(kw));
+  $('gaCount').textContent='共 '+d.groups.length+' 个群 · 当前显示 '+all.length;
+  if(!all.length){$('gaList').innerHTML='<div class="empty">没有匹配的群聊</div>';return;}
+  let h='<table class="ca-tbl"><thead><tr><th>群名称 / 群号</th><th>群主</th><th>成员数</th><th>创建时间</th><th>操作</th></tr></thead><tbody>';
+  all.slice(0,120).forEach(g=>{
+    h+='<tr><td><b>👥 '+esc(g.name)+'</b><div style="font-family:monospace;color:#8a6928;margin-top:2px">'+esc(g.group_no)+'</div></td><td>'+esc(g.owner_name||'')+'</td><td>'+g.member_count+'</td><td style="white-space:nowrap;color:#888">'+esc(new Date(g.created_at).toLocaleDateString('zh-CN'))+'</td><td style="white-space:nowrap"><button class="btn btn-outline btn-sm" data-ga-view="'+g.id+'">消息监督</button> <button class="btn btn-outline btn-sm" style="color:#d4380d" data-ga-del="'+g.id+'">解散</button></td></tr>';
+  });
+  $('gaList').innerHTML=h+'</tbody></table>';
+  $('gaList').querySelectorAll('[data-ga-view]').forEach(b=>b.onclick=()=>openGroupMsgDetail(d.groups.find(g=>g.id===b.dataset.gaView)));
+  $('gaList').querySelectorAll('[data-ga-del]').forEach(b=>b.onclick=async()=>{
+    const g=d.groups.find(x=>x.id===b.dataset.gaDel);if(!g)return;
+    if(!confirm('确定解散群「'+g.name+'」（'+g.group_no+'）？\n群内消息与成员关系将一并删除，此操作不可恢复！'))return;
+    const r=await wbAuth.api('chat_admin_action',{op:'delete_group',groupId:g.id});
+    if(r&&r.ok){toast('已解散群「'+g.name+'」');if(__gaDetailGid===g.id)$('gaDetail').style.display='none';loadChatAdminTab('allGroups',true);loadChatAdminTab('groupMgmt',true);}
+    else toast((r&&r.error)||'解散失败');
+  });
+}
+$('gaSearch').addEventListener('input',()=>{if(__caOverview)renderAllGroupsPanel(__caOverview);});
+$('gaRefreshBtn').onclick=()=>loadChatAdminTab('allGroups',true);
+
+async function openGroupMsgDetail(g){
+  if(!g)return;
+  __gaDetailGid=g.id;
+  const box=$('gaDetail');box.style.display='block';
+  box.innerHTML='<b>正在加载「'+esc(g.name)+'」最近消息…</b>';
+  const r=await wbAuth.api('chat_admin_action',{op:'list_group_messages',groupId:g.id});
+  if(__gaDetailGid!==g.id)return;
+  if(!r||!r.ok){box.innerHTML='<div class="empty">'+esc((r&&r.error)||'加载失败')+'</div>';return;}
+  const ms=r.messages||[];
+  let h='<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><b>👥 '+esc(g.name)+'</b><span style="font-size:12px;color:var(--muted)">群号 '+esc(g.group_no)+' · 最近 '+ms.length+' 条</span><div style="flex:1"></div><button class="btn btn-outline btn-sm" id="gaDetailClose">收起</button></div>';
+  if(!ms.length)h+='<div class="empty">该群暂无消息</div>';
+  ms.forEach(m=>{
+    const revoked=!!m.revoked_at;
+    h+='<div class="ca-msg" style="'+(revoked?'opacity:.6':'')+'"><div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><b>'+esc(m.sender_nickname||m.sender_id||'')+'</b><span style="color:#999;font-size:11px">'+esc(new Date(m.created_at).toLocaleString('zh-CN',{hour12:false}))+(m.msg_type?' · '+esc(m.msg_type):'')+'</span><div style="flex:1"></div>'+(revoked?'<span class="ca-badge mut">已撤回</span>':'<button class="btn btn-outline btn-sm" style="padding:2px 8px;font-size:11px;color:#d4380d" data-recall-mid="'+m.id+'">管理员撤回</button>')+'</div><div style="word-break:break-word;white-space:pre-wrap">'+esc(m.content||(m.file_name?('[文件] '+m.file_name):''))+'</div></div>';
+  });
+  box.innerHTML=h;
+  $('gaDetailClose').onclick=()=>{__gaDetailGid='';box.style.display='none';};
+  box.querySelectorAll('[data-recall-mid]').forEach(btn=>btn.onclick=async()=>{
+    if(!confirm('确认以管理员身份撤回这条群消息？'))return;
+    btn.disabled=true;
+    const rr=await wbAuth.api('chat_admin_action',{op:'recall_group_message',messageId:Number(btn.dataset.recallMid)});
+    if(rr&&rr.ok){toast('已撤回');openGroupMsgDetail(g);}else{btn.disabled=false;toast((rr&&rr.error)||'撤回失败');}
+  });
+}
+
+function renderAIAdminPanel(d){
+  const cfg=d.aiModel||{},cur=cfg.model_id||'deepseek-flash';
+  $('aiCurModelBadge').textContent='当前 '+((CA_AI_MODELS.find(m=>m.id===cur)||{}).name||cur);
+  let h='';
+  CA_AI_MODELS.forEach(m=>{
+    const on=m.id===cur;
+    h+='<div class="ca-card'+(on?' cur':'')+'"><div style="flex:1;min-width:220px"><div style="font-weight:700;font-size:14px">'+esc(m.name)+(on?' <span class="ca-badge ok">使用中</span>':'')+'</div><div style="font-size:12px;color:var(--muted);margin:5px 0;line-height:1.6">'+esc(m.desc)+'</div><div style="font-size:11px;color:#8a6928">'+esc(m.price)+'</div></div>'+(on?'<button class="btn btn-outline btn-sm" disabled>当前模型</button>':'<button class="btn ca-btn-gold" data-ai-set="'+m.id+'">切换为此模型</button>')+'</div>';
+  });
+  $('aiModelCards').innerHTML=h;
+  $('aiModelCards').querySelectorAll('[data-ai-set]').forEach(b=>b.onclick=async()=>{
+    const id=b.dataset.aiSet;
+    if(!confirm('确认将全服 AI 模型切换为「'+id+'」？所有用户新消息立即生效。'))return;
+    b.disabled=true;
+    const r=await wbAuth.api('chat_admin_action',{op:'set_ai_model',modelId:id});
+    if(r&&r.ok){toast('已切换全服 AI 模型');loadChatAdminTab('aiAdmin',true);}else{b.disabled=false;toast((r&&r.error)||'切换失败');}
+  });
+  const s=d.aiStats||{};
+  $('aiTodayCalls').textContent=Number(s.todayCalls||0).toLocaleString();
+  $('aiTodayTokens').textContent=Number(s.todayTokens||0).toLocaleString();
+  $('aiTotalCalls').textContent=Number(s.totalCalls||0).toLocaleString();
+  $('aiTotalTokens').textContent=Number(s.totalTokens||0).toLocaleString();
+  $('aiFlashTokens').textContent=Number(s.flashTokens||0).toLocaleString();
+  $('aiProTokens').textContent=Number(s.proTokens||0).toLocaleString();
+  $('aiAvgLine').textContent='平均每次消耗约 '+(s.avgTokens||0)+' token'+(cfg.updated_at?' · 上次切换：'+new Date(cfg.updated_at).toLocaleString('zh-CN',{hour12:false})+(cfg.updated_by?' · 操作者 '+cfg.updated_by:''):'');
+}
+async function loadAIBalanceBox(){
+  try{
+    const r=await fetch(SB+'/functions/v1/ai-balance',{headers:HEAD});
+    const o=await r.json();
+    $('aiBalanceBox').textContent=o&&o.ok?('DeepSeek 余额 ¥'+Number(o.total||0).toFixed(2)):'DeepSeek 余额查询失败';
+  }catch(e){$('aiBalanceBox').textContent='DeepSeek 余额 --';}
+}
+
+function renderLiveAdminPanel(d){
+  const filter=$('lvFilter').value||'active';
+  const now=Date.now();
+  const rows=(d.liveRooms||[]).filter(r=>filter==='all'?true:(r.status==='live'||r.status==='banned'));
+  const liveCnt=(d.liveRooms||[]).filter(r=>r.status==='live' && now-new Date(r.last_heartbeat||0).getTime()<120000).length;
+  $('lvCount').textContent='当前活跃 '+liveCnt+' 场 · 列表 '+rows.length+' 场';
+  if(!rows.length){$('lvList').innerHTML='<div class="empty">当前没有进行中的直播</div>';return;}
+  let h='<table class="ca-tbl"><thead><tr><th>状态</th><th>直播标题</th><th>主播 / 直播号</th><th>观众</th><th>开始时间</th><th>操作</th></tr></thead><tbody>';
+  rows.forEach(r=>{
+    const st=r.status==='banned'?'<span class="ca-badge bad">已封禁</span>':(r.status==='live'?'<span class="ca-badge ok">直播中</span>':'<span class="ca-badge mut">已结束</span>');
+    let acts='<button class="btn btn-outline btn-sm" data-lv-open="'+esc(r.code)+'">进入</button> ';
+    if(r.status==='live')acts+='<button class="btn btn-outline btn-sm" style="color:#d4380d" data-lv-ban="'+r.id+'">封禁</button> <button class="btn btn-outline btn-sm" data-lv-end="'+r.id+'">结束</button>';
+    if(r.status==='banned')acts+='<button class="btn btn-outline btn-sm" data-lv-unban="'+r.id+'">解封</button>';
+    h+='<tr><td>'+st+'</td><td><b>'+esc(r.title||'未命名直播')+'</b>'+(r.banned_by?'<div style="font-size:11px;color:#d4380d">封禁人：'+esc(r.banned_by)+'</div>':'')+'</td><td>'+esc(r.host_name||'')+'<div style="font-family:monospace;color:#888">'+esc(r.code)+'</div></td><td>'+(r.viewer_count||0)+'</td><td style="white-space:nowrap;color:#888">'+esc(new Date(r.started_at).toLocaleString('zh-CN',{hour12:false}))+'</td><td style="white-space:nowrap">'+acts+'</td></tr>';
+  });
+  $('lvList').innerHTML=h+'</tbody></table>';
+  $('lvList').querySelectorAll('[data-lv-open]').forEach(b=>b.onclick=()=>window.open('/live.html?code='+encodeURIComponent(b.dataset.lvOpen),'_blank','noopener'));
+  const act=async(op,id,msg)=>{
+    if(msg&&!confirm(msg))return;
+    const r=await wbAuth.api('chat_admin_action',{op,roomId:id});
+    if(r&&r.ok){toast('操作成功');loadChatAdminTab('liveAdmin',true);}else toast((r&&r.error)||'操作失败');
+  };
+  $('lvList').querySelectorAll('[data-lv-ban]').forEach(b=>b.onclick=()=>act('live_ban',b.dataset.lvBan,'确认封禁这场直播？违规直播将被立即终止。'));
+  $('lvList').querySelectorAll('[data-lv-end]').forEach(b=>b.onclick=()=>act('live_end',b.dataset.lvEnd,'确认结束这场直播？'));
+  $('lvList').querySelectorAll('[data-lv-unban]').forEach(b=>b.onclick=()=>act('live_unban',b.dataset.lvUnban,'解除该直播的封禁标记？'));
+}
+$('lvFilter').onchange=()=>{if(__caOverview)renderLiveAdminPanel(__caOverview);};
+$('lvRefreshBtn').onclick=()=>loadChatAdminTab('liveAdmin',true);
+setInterval(()=>{
+  const p=$('p-liveAdmin');
+  if(p&&p.classList.contains('on')&&!document.hidden)loadChatAdminTab('liveAdmin',true);
+},15000);
+
+/* 必须校验统一账号会话且 role 为 admin / super_admin 后才能进入后台 */
+setTimeout(function(){ autoVerify(); }, 0);
 </script>
 </body>
 </html>
