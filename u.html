@@ -150,6 +150,12 @@ input:disabled{opacity:.55}
   }
 
   async function load(){
+    try { await loadInner(); } catch (e) {
+      console.error('[u.html] load error', e);
+      $('mainBox').innerHTML='<div class="panel empty-box">页面加载出错：'+esc(e && (e.message||e))+'</div>';
+    }
+  }
+  async function loadInner(){
     if (!window.wbAuth) { setTimeout(load, 100); return; }
     renderTopAuth();
     var urlH = handle || (wbAuth.account() && wbAuth.account().handle) || '';
