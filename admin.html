@@ -400,6 +400,7 @@
   .rec-cam-sw .sl:before{content:"";position:absolute;width:15px;height:15px;left:2px;top:2px;background:#fff;border-radius:50%;transition:.2s}
   .rec-cam-sw input:checked+.sl{background:#1a9c6a}
   .rec-cam-sw input:checked+.sl:before{transform:translateX(15px)}
+  .btn-danger{color:#e2685c !important;border-color:rgba(226,104,92,.4) !important}
 </style>
 </head>
 <body>
@@ -462,6 +463,15 @@
         <h2>近 14 天访问趋势</h2>
         <div class="desc">按设备去重的人次统计</div>
         <div class="trend" id="visitTrend"></div>
+      </div>
+      <div class="card">
+        <h2>统一账号与用户管理</h2>
+        <div class="desc">读取新账号体系（303号、绑定方式、活跃会话）。操作立即生效并写入安全审计日志。</div>
+        <div style="display:flex;gap:10px;align-items:center;margin:10px 0 14px;flex-wrap:wrap">
+          <input id="uSearch" placeholder="搜索昵称或 303号…" style="flex:1;min-width:180px;padding:8px 12px;border-radius:8px;border:1px solid rgba(216,180,108,.25);background:var(--bg);color:var(--text);font-size:13px">
+          <button class="btn btn-sm" id="uReload">刷新用户</button>
+        </div>
+        <div id="uAdminList"><div class="empty">加载中…</div></div>
       </div>
     </section>
 
@@ -990,6 +1000,7 @@ async function enterAdmin(){
   $('shell').classList.remove('hidden');
   loadOverview();loadProjects();loadDownloadCfg();loadVersion();loadDevices();loadAnnouncements();loadContact(true);
   setTimeout(autoFixAnnouncementImages,1500);
+  loadUsersAdmin();
 }
 $('logoutBtn').onclick=()=>location.reload();
 
@@ -1036,7 +1047,7 @@ async function loadOverview(){
       return '<div class="trend-col"><span class="trend-val">'+(n||'')+'</span><div class="trend-bar" style="height:'+Math.max(2,h)+'%"></div><span class="trend-day">'+k.slice(5)+'</span></div>';}).join('');
   }catch(e){toast('总览加载失败：'+e.message);}
 }
-$('ovRefresh').onclick=loadOverview;
+$('ovRefresh').onclick=function(){loadOverview();loadUsersAdmin();};
 
 /* ===== 项目管理（上下架 + 拖拽排序） ===== */
 let PROJ_ROWS=[];
@@ -1075,6 +1086,67 @@ function renderProjects(){
   bindDrag();
 }
 
+
+/* ===== 统一账号用户管理（读 auth-bridge 真实绑定数据） ===== */
+var UA_USERS=[];
+async function loadUsersAdmin(){
+  const box=$('uAdminList'); if(!box) return;
+  box.innerHTML='<div class="empty">加载中…</div>';
+  const r=window.wbAuth?await wbAuth.api('admin_list_users'):{error:'账号模块未加载'};
+  if(!r||!r.ok){box.innerHTML='<div class="empty">'+((r&&r.error)||'加载失败')+'</div>';return;}
+  UA_USERS=r.users||[];
+  renderUsersAdmin();
+}
+function renderUsersAdmin(){
+  const box=$('uAdminList');
+  const kw=(($('uSearch')&&$('uSearch').value)||'').trim().toLowerCase();
+  const list=UA_USERS.filter(u=>!kw||String(u.username||'').toLowerCase().includes(kw)||String(u.handle||'').includes(kw));
+  if(!list.length){box.innerHTML='<div class="empty">没有匹配的账号</div>';return;}
+  box.innerHTML=list.map(function(u){
+    let statusHtml='';
+    if(u.role==='deleted')statusHtml='<span class="rec-pill off">已注销</span>';
+    else if(u.disabled_at)statusHtml='<span class="rec-pill off">已禁用</span>';
+    else if(u.deletion_requested_at)statusHtml='<span class="rec-pill" style="color:#f0a35e;border-color:#f0a35e">注销冷静期</span>';
+    else statusHtml='<span class="rec-pill">正常</span>';
+    const roleTxt=u.role==='ai'?'AI 系统':(u.role==='admin'?'管理员':(u.role==='deleted'?'墓碑':'用户'));
+    return '<div style="display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid rgba(216,180,108,.1);flex-wrap:wrap">'+
+      '<div style="width:36px;height:36px;border-radius:50%;background:rgba(216,180,108,.18);display:grid;place-items:center;font-weight:700;color:var(--gold);overflow:hidden;flex:0 0 auto">'+(u.avatar_url?'<img src="'+String(u.avatar_url).replace(/"/g,'')+'" style="width:100%;height:100%;object-fit:cover">':String(u.username||'U').slice(0,1))+'</div>'+
+      '<div style="flex:1;min-width:200px"><div style="font-weight:600;font-size:14px">'+u.username+' <span style="font-weight:400;color:var(--muted);font-size:12px">@'+u.handle+' · '+roleTxt+'</span> '+statusHtml+'</div>'+
+      '<div style="font-size:12px;color:var(--muted);margin-top:4px">'+(u.contactsMasked||'（未绑定登录方式）')+' · 活跃会话 '+u.activeSessions+'</div></div>'+
+      '<div style="display:flex;gap:6px;flex-wrap:wrap">'+
+        (u.handle?'<a class="btn btn-sm" href="/'+u.handle+'" target="_blank" style="text-decoration:none">主页</a>':'')+
+        (u.role==='user'||u.role==='admin'?'<button class="btn btn-sm" data-urole="'+u.id+'" data-r="'+u.role+'">'+(u.role==='admin'?'取消管理员':'设为管理员')+'</button>':'')+
+        (u.role==='user'||u.role==='admin'?'<button class="btn btn-sm" data-urev="'+u.id+'">强制下线</button>':'')+
+        (u.role==='user'||u.role==='admin'?'<button class="btn btn-sm '+(u.disabled_at?'':'btn-danger')+'" data-udis="'+u.id+'" data-d="'+(u.disabled_at?'0':'1')+'">'+(u.disabled_at?'恢复登录':'禁用')+'</button>':'')+
+        '<button class="btn btn-sm" data-ulog="'+u.id+'" data-n="'+u.username+'">安全日志</button>'+
+      '</div></div>';
+  }).join('');
+  box.querySelectorAll('[data-urole]').forEach(b=>b.onclick=async function(){
+    const next=b.dataset.r==='admin'?'user':'admin';
+    if(!confirm('确定把该账号设为'+(next==='admin'?'管理员':'普通用户')+'？'))return;
+    const r=await wbAuth.api('admin_set_role',{id:b.dataset.urole,role:next});
+    toast(r&&r.ok?'角色已更新':('失败：'+((r&&r.error)||''))); loadUsersAdmin();
+  });
+  box.querySelectorAll('[data-urev]').forEach(b=>b.onclick=async function(){
+    const r=await wbAuth.api('admin_revoke_user',{id:b.dataset.urev});
+    toast(r&&r.ok?'已下线该账号所有设备':'操作失败：'+((r&&r.error)||'')); loadUsersAdmin();
+  });
+  box.querySelectorAll('[data-udis]').forEach(b=>b.onclick=async function(){
+    const dis=b.dataset.d==='1';
+    if(!confirm(dis?'禁用后该账号立即退出且无法登录，确定？':'确定恢复该账号登录？'))return;
+    const r=await wbAuth.api('admin_set_disabled',{id:b.dataset.udis,disabled:dis});
+    toast(r&&r.ok?(dis?'已禁用登录':'已恢复登录'):('失败：'+((r&&r.error)||''))); loadUsersAdmin();
+  });
+  box.querySelectorAll('[data-ulog]').forEach(b=>b.onclick=async function(){
+    const r=await wbAuth.api('admin_user_security',{id:b.dataset.ulog});
+    const logs=(r&&r.logs)||[];
+    const labels={login:'登录',bind:'绑定',unbind:'解绑',merge:'合并',change_handle:'改303号',sudo_verified:'本人验证',request_deletion:'申请注销',cancel_deletion:'撤销注销',follow:'关注',admin_disable:'禁用',admin_enable:'恢复',admin_revoke_sessions:'强制下线'};
+    alert('「'+b.dataset.n+'」最近安全日志：\n\n'+(logs.length?logs.map(l=>'· '+(labels[l.action]||l.action)+' — '+new Date(l.created_at).toLocaleString('zh-CN',{hour12:false})).join('\n'):'暂无记录'));
+  });
+}
+if($('uReload'))$('uReload').onclick=loadUsersAdmin;
+if($('uSearch'))$('uSearch').oninput=renderUsersAdmin;
+
 /* ===== 下载安装包管理 ===== */
 const DL_BUCKET='app-downloads';
 let DL_CFG=null;
@@ -1108,8 +1180,8 @@ async function dlUpload(file,path,contentType){
 }
 /* 更新配置 */
 async function dlPatch(patch){
-  const {error}=await sb.from('site_downloads').update({...patch,updated_at:new Date().toISOString()}).eq('id','crs');
-  if(error)throw error;
+  const res=await adminWrite('site_download_save',{patch:Object.assign({},patch)});
+  if(!res||!res.ok)throw new Error((res&&res.error)||'保存下载配置失败');
 }
 $('dlVisible').onchange=async function(){
   const v=this.checked;
@@ -1127,8 +1199,8 @@ $('dlExeInput').onchange=async function(){
     let sha='';
     try{sha=await sha256OfFile(f);}catch(_){}
     const up={download_url:url,size_bytes:f.size,sha256:sha,updated_at:new Date().toISOString()};
-    const {error}=await sb.from('app_versions').update(up).eq('id','crs');
-    if(error)throw error;
+    const r=await adminWrite('app_version_save',{exists:true,patch:up});
+    if(!r||!r.ok)throw new Error((r&&r.error)||'写入版本失败');
     await dlPatch({download_url:url,file_size_mb:mb});
     DL_CFG=Object.assign({},DL_CFG||{},{download_url:url,file_size_mb:mb});
     renderDownloadCfg();loadVersion();
@@ -1197,13 +1269,8 @@ $('verSave').onclick=async function(){
   if(!changelog){verMsg('请填写升级内容','err');return;}
   const payload={version,release_date,changelog,auto_update,updated_at:new Date().toISOString()};
   try{
-    if(VER_DATA){
-      const {error}=await sb.from('app_versions').update(payload).eq('id','crs');
-      if(error)throw error;
-    }else{
-      const {error}=await sb.from('app_versions').insert({id:'crs',...payload,download_url:(DL_CFG&&DL_CFG.download_url)||'',sha256:'',size_bytes:0});
-      if(error)throw error;
-    }
+    const r=await adminWrite('app_version_save',{exists:!!VER_DATA,patch:Object.assign({},payload, VER_DATA?{}:{download_url:(DL_CFG&&DL_CFG.download_url)||'',sha256:'',size_bytes:0})});
+    if(!r||!r.ok)throw new Error((r&&r.error)||'保存版本失败');
     await dlPatch({version:'v'+version});
     verMsg('✅ 已保存 v'+version+'（'+release_date+'），设备下次启动自动检查更新','ok');
     await Promise.all([loadVersion(),loadDownloadCfg()]);
