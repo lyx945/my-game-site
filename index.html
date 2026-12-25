@@ -61,6 +61,10 @@ try{var __ks=[];for(var __i=0;__i<localStorage.length;__i++){var __k=localStorag
 .dt-btn:hover{border-color:var(--gold);background:rgba(216,180,108,.14);transform:translateY(-1px)}
 .dt-btn.primary{background:var(--gold);color:#17130d;border-color:var(--gold)}
 .dt-btn.primary:hover{filter:brightness(1.06)}
+.dt-btn .dt-ico{width:32px;height:32px;border-radius:9px;background:rgba(216,180,108,.14);color:var(--gold);display:grid;place-items:center;flex:0 0 auto}
+.dt-btn.primary .dt-ico{background:rgba(23,19,13,.14);color:#17130d}
+.dt-btn .dt-arrow{flex:0 0 auto;opacity:.75;font-size:14px}
+.dt-btn .dt-txt{flex:1;min-width:0}
 .dt-btn small{display:block;font-weight:400;font-size:11px;opacity:.75;margin-top:3px}
 .dt-sub{margin-top:10px;display:flex;gap:10px;flex-wrap:wrap}
 .dt-link{background:none;border:0;color:var(--muted-foreground,#a39a8e);font-size:12px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;padding:2px 0;font-family:inherit}
@@ -984,10 +988,10 @@ footer{border-top:1px solid var(--border);padding:2.5rem 0}
       </div>
       <div class="d-toolbox" id="dToolbox" hidden>
         <div class="dt-grid">
-          <a class="dt-btn primary" id="dtOnline" href="https://303329.xyz/bsjlq.html" target="_blank" rel="noopener"><span>在线预览<small>网页直接体验复刻版</small></span><span>↗</span></a>
-          <a class="dt-btn" id="dtDownload" href="https://github.com/lyx945/my-game-site/releases/download/bsjlq-v1.0/beisong-jiluqi-7.x.1.apk" target="_blank" rel="noopener" download="beisong-jiluqi-7.x.1.apk"><span>安装包下载<small>安卓原版 APK · 14.4 MB</small></span><span>↓</span></a>
-          <button type="button" class="dt-btn" id="dtSource"><span>源代码预览<small>原始 CoCo JSON · 本页直接查看</small></span><span>&lt;/&gt;</span></button>
-          <button type="button" class="dt-btn" id="dtShareBtn"><span>分享海报<small>二维码 · 介绍 · 保存图片</small></span><span>⤴</span></button>
+          <a class="dt-btn primary" id="dtOnline" href="https://303329.xyz/bsjlq.html" target="_blank" rel="noopener"><span class="dt-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg></span><span class="dt-txt">在线预览<small>网页直接体验复刻版</small></span><span class="dt-arrow">↗</span></a>
+          <a class="dt-btn" id="dtDownload" href="https://github.com/lyx945/my-game-site/releases/download/bsjlq-v1.0/beisong-jiluqi-7.x.1.apk" target="_blank" rel="noopener" download="beisong-jiluqi-7.x.1.apk"><span class="dt-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg></span><span class="dt-txt">安装包下载<small>安卓原版 APK · 14.4 MB</small></span><span class="dt-arrow">↓</span></a>
+          <button type="button" class="dt-btn" id="dtSource"><span class="dt-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></span><span class="dt-txt">源代码预览<small>原始 CoCo JSON · 本页直接查看</small></span><span class="dt-arrow">&lt;/&gt;</span></a>
+          <button type="button" class="dt-btn" id="dtShareBtn"><span class="dt-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 3.9M15.4 6.6L8.6 10.5"/></svg></span><span class="dt-txt">分享海报<small>二维码 · 介绍 · 保存图片</small></span><span class="dt-arrow">⤴</span></button>
         </div>
       </div>
       <div class="d-cta"><a class="btn-gold" href="#about-site" id="dCta"><span id="dCtaText">洽谈类似项目</span>
@@ -1604,6 +1608,8 @@ function openDialog(p){
   else{ctaText.textContent='洽谈类似项目';cta.href='#about-site';cta.target='';cta.rel='';}
   var shareBtn=document.getElementById('dShare');if(shareBtn)shareBtn.hidden=!!(p.download&&!p.share)&&!p.bsjlq;
   var dtBox=document.getElementById('dToolbox');
+  var ctaRow=document.querySelector('#dialog .d-cta');
+  if(ctaRow) ctaRow.style.display = p.bsjlq ? 'none' : '';
   if(dtBox){
     dtBox.hidden=!p.bsjlq;
     if(p.bsjlq){
