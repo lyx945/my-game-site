@@ -52,14 +52,24 @@
     if (next) u.searchParams.set('next', next);
     return u.toString();
   }
-  function bindUrl(ticket, next) {
+  function bindUrl(ticket, next, purpose) {
     var u = new URL(HUB + '/');
     if (HUB_SHARECODE) u.searchParams.set('sharecode', HUB_SHARECODE);
     u.searchParams.set('mode', 'bind');
     u.searchParams.set('ticket', ticket);
+    if (purpose) u.searchParams.set('purpose', purpose);
     u.searchParams.set('return_to', location.origin);
     if (next) u.searchParams.set('next', next);
     return u.toString();
+  }
+  /* 发起高影响操作前的本人二次验证（sudo）：跳中转页重新验证当前账号已绑方式 */
+  function goSudo(nextPath) {
+    next = nextPath || (location.pathname.replace(/^\//, '') + location.search);
+    return api('start_bind', { next: next, purpose: 'sudo' }).then(function (r) {
+      if (!r || !r.ok || !r.ticket) return { error: (r && r.error) || '发起安全验证失败' };
+      location.href = bindUrl(r.ticket, next, 'sudo');
+      return { ok: true };
+    });
   }
   function goBind(ticket, next) {
     location.href = bindUrl(ticket, next);
@@ -170,11 +180,140 @@
     return false;
   }
 
+
+  /* ================= 全站统一账号胶囊 + 通知铃铛 ================= */
+  function timeAgo(iso) {
+    var t = Date.now() - new Date(iso).getTime();
+    if (t < 60000) return '刚刚';
+    if (t < 3600000) return Math.floor(t / 60000) + ' 分钟前';
+    if (t < 86400000) return Math.floor(t / 3600000) + ' 小时前';
+    return Math.floor(t / 86400000) + ' 天前';
+  }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+
+  function mountAccountWidget(opts) {
+    opts = opts || {};
+    if (document.getElementById('wbUniWidget')) return;
+    var scriptEl = document.currentScript;
+    var posMode = opts.pos || (scriptEl && scriptEl.getAttribute('data-wb-pos')) || '';
+    if (!posMode) {
+      var own = document.querySelector('script[src*="wb-auth.js"][data-wb-pos]');
+      if (own) posMode = own.getAttribute('data-wb-pos');
+    }
+    var style = document.createElement('style');
+    style.textContent = [
+      '.wb-uni-wrap{position:fixed;top:14px;right:16px;z-index:9990;display:flex;align-items:center;gap:8px;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}',
+      '.wb-uni-wrap.wb-pos-br{top:auto;bottom:58px;right:14px}',
+      '.wb-uni-bell{width:38px;height:38px;border-radius:50%;border:1px solid rgba(216,180,108,.38);background:rgba(28,24,20,.88);backdrop-filter:blur(10px);color:#f0ebe3;cursor:pointer;display:grid;place-items:center;font-size:16px;position:relative;transition:.2s}',
+      '.wb-uni-bell:hover{border-color:#d8b46c;transform:translateY(-1px)}',
+      '.wb-uni-dot{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;padding:0 4px;border-radius:999px;background:#e05a4f;color:#fff;font-size:10px;font-weight:700;display:none;align-items:center;justify-content:center;line-height:18px;border:2px solid #1c1814}',
+      '.wb-uni-pill{display:inline-flex;align-items:center;gap:8px;height:38px;padding:3px 13px 3px 3px;border-radius:999px;border:1px solid rgba(216,180,108,.42);background:rgba(28,24,20,.88);backdrop-filter:blur(10px);color:#f0ebe3;cursor:pointer;transition:all .25s ease;box-shadow:0 4px 18px rgba(0,0,0,.22)}',
+      '.wb-uni-pill:hover{border-color:#d8b46c;transform:translateY(-1px);box-shadow:0 6px 20px rgba(216,180,108,.22)}',
+      '.wb-uni-av{width:30px;height:30px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:linear-gradient(135deg,#e6c57f,#b48b3f);color:#1b1612;font-weight:700;font-size:13px;flex:0 0 auto}',
+      '.wb-uni-av img{width:100%;height:100%;object-fit:cover}',
+      '.wb-uni-name{font-size:13px;font-weight:500;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.wb-uni-drop{position:absolute;top:46px;right:0;width:min(350px,92vw);background:#1c1814;border:1px solid rgba(216,180,108,.32);border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.5);display:none;overflow:hidden;color:#f0ebe3}',
+      '.wb-uni-drop.on{display:block}',
+      '.wb-uni-dhead{display:flex;align-items:center;justify-content:space-between;padding:13px 16px;border-bottom:1px solid rgba(216,180,108,.14);font-size:13px;font-weight:600}',
+      '.wb-uni-dhead button{border:none;background:none;color:#d8b46c;font-size:12px;cursor:pointer}',
+      '.wb-uni-list{max-height:360px;overflow-y:auto}',
+      '.wb-uni-item{padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.05);font-size:12.5px;cursor:pointer;transition:background .2s;display:flex;gap:10px;align-items:flex-start}',
+      '.wb-uni-item:hover{background:rgba(216,180,108,.07)}',
+      '.wb-uni-item.unread{background:rgba(216,180,108,.04)}',
+      '.wb-uni-ico{width:28px;height:28px;border-radius:9px;background:rgba(216,180,108,.12);display:grid;place-items:center;font-size:14px;flex:0 0 auto}',
+      '.wb-uni-t{font-weight:600;color:#f0ebe3;line-height:1.4}',
+      '.wb-uni-b{color:#9e9589;margin-top:3px;line-height:1.45;font-size:12px}',
+      '.wb-uni-time{color:#7c7367;font-size:11px;margin-top:4px}'
+    ].join('\n');
+    document.head.appendChild(style);
+
+    var wrap = document.createElement('div');
+    wrap.id = 'wbUniWidget';
+    wrap.className = 'wb-uni-wrap' + (posMode === 'bottom-right' ? ' wb-pos-br' : '');
+    if (opts.slot) {
+      var slotEl = typeof opts.slot === 'string' ? document.querySelector(opts.slot) : opts.slot;
+      if (slotEl) { wrap.style.position = 'static'; slotEl.appendChild(wrap); } else { document.body.appendChild(wrap); }
+    } else { document.body.appendChild(wrap); }
+    wrap.innerHTML = '<button type="button" class="wb-uni-bell" id="wbUniBell" title="通知" style="display:none">🔔<span class="wb-uni-dot" id="wbUniDot"></span></button>'
+      + '<button type="button" class="wb-uni-pill" id="wbUniPill" title="个人主页"><span class="wb-uni-av" id="wbUniAv">L</span><span class="wb-uni-name" id="wbUniName">登录</span></button>'
+      + '<div class="wb-uni-drop" id="wbUniDrop"><div class="wb-uni-dhead"><span>消息通知</span><button type="button" id="wbUniReadAll">全部已读</button></div><div class="wb-uni-list" id="wbUniList"></div></div>';
+    var lastUnread = 0;
+    function renderPill() {
+      var acc = isLoggedIn() ? account() : null;
+      var av = document.getElementById('wbUniAv');
+      document.getElementById('wbUniName').textContent = acc ? (acc.username || '用户') : '登录';
+      if (acc && acc.avatar_url) av.innerHTML = '<img src="' + esc(acc.avatar_url) + '" alt="">';
+      else { av.textContent = acc ? String(acc.username || 'U').slice(0, 1).toUpperCase() : 'L'; }
+      document.getElementById('wbUniBell').style.display = acc ? 'grid' : 'none';
+      if (!acc) { document.getElementById('wbUniDrop').classList.remove('on'); document.getElementById('wbUniDot').style.display = 'none'; }
+    }
+
+    function renderList(data) {
+      var box = document.getElementById('wbUniList');
+      var list = (data && data.list) || [];
+      var icons = { follow: '👤', security: '🛡', merge: '🔄', group: '👥', system: '🔔' };
+      if (!list.length) { box.innerHTML = '<div style="padding:28px;text-align:center;color:#9e9589;font-size:12.5px">暂无通知</div>'; return; }
+      box.innerHTML = list.map(function (n) {
+        return '<div class="wb-uni-item' + (n.read_at ? '' : ' unread') + '" data-id="' + esc(n.id) + '" data-link="' + esc(n.link || '') + '">'
+          + '<div class="wb-uni-ico">' + (icons[n.kind] || '🔔') + '</div>'
+          + '<div style="flex:1;min-width:0"><div class="wb-uni-t">' + esc(n.title) + '</div>'
+          + (n.body ? '<div class="wb-uni-b">' + esc(n.body) + '</div>' : '')
+          + '<div class="wb-uni-time">' + timeAgo(n.created_at) + (n.read_at ? '' : ' · 未读') + '</div></div></div>';
+      }).join('');
+      box.querySelectorAll('.wb-uni-item').forEach(function (el) {
+        el.onclick = function () {
+          var link = el.getAttribute('data-link');
+          api('mark_notifications_read', { ids: [el.getAttribute('data-id')] }).then(loadBell);
+          if (link) {
+            try { var u = new URL(link, location.origin); if (u.origin === location.origin) location.href = u.pathname + u.search; } catch (e) {}
+          }
+        };
+      });
+    }
+
+    function loadBell() {
+      if (!isLoggedIn()) return;
+      api('my_notifications').then(function (r) {
+        if (!r || !r.ok) return;
+        lastUnread = r.unread || 0;
+        var dot = document.getElementById('wbUniDot');
+        dot.style.display = lastUnread ? 'flex' : 'none';
+        dot.textContent = lastUnread > 99 ? '99+' : String(lastUnread);
+        renderList(r);
+      }).catch(function () {});
+    }
+
+    document.getElementById('wbUniPill').onclick = function () {
+      if (isLoggedIn()) goHome(); else goLogin();
+    };
+    document.getElementById('wbUniBell').onclick = function (e) {
+      e.stopPropagation();
+      var d = document.getElementById('wbUniDrop');
+      d.classList.toggle('on');
+      if (d.classList.contains('on')) loadBell();
+    };
+    document.getElementById('wbUniReadAll').onclick = function (e) {
+      e.stopPropagation();
+      api('mark_notifications_read', {}).then(loadBell);
+    };
+    document.addEventListener('click', function (e) {
+      var d = document.getElementById('wbUniDrop');
+      if (d && !wrap.contains(e.target)) d.classList.remove('on');
+    });
+    window.addEventListener('wb-auth-changed', function () { renderPill(); loadBell(); });
+    renderPill();
+    loadBell();
+    if (isLoggedIn()) refresh().then(function () { renderPill(); loadBell(); });
+    setInterval(function () { if (isLoggedIn()) loadBell(); }, 45000);
+  }
+
+  window.wbAuth.mountAccountWidget = mountAccountWidget;
+
   window.wbAuth = {
     HUB: HUB, BRIDGE: BRIDGE,
     api: api, token: token, account: account, session: session,
     isLoggedIn: isLoggedIn, isAdmin: isAdmin,
-    loginUrl: loginUrl, goLogin: goLogin, bindUrl: bindUrl, goBind: goBind, homePath: homePath, goHome: goHome,
+    loginUrl: loginUrl, goLogin: goLogin, bindUrl: bindUrl, goBind: goBind, goSudo: goSudo, homePath: homePath, goHome: goHome,
     exchangeFromUrl: exchangeFromUrl, refresh: refresh,
     signOut: signOut, updateProfile: updateProfile,
     profiles: profiles, profile: profile, searchUsers: searchUsers,
@@ -183,6 +322,17 @@
 
   /* 模块就绪时广播一次，让早于 defer 脚本执行的内联脚本刷新登录按钮 */
   try { window.dispatchEvent(new CustomEvent('wb-auth-changed', { detail: account() })); } catch (e) {}
+
+
+  function maybeAutoMount() {
+    try {
+      if (document.documentElement.getAttribute('data-wb-no-widget') !== null || document.body.getAttribute('data-wb-no-widget') !== null) return;
+      if (document.getElementById('wbAuthBtn')) return; /* 页面自带胶囊按钮 */
+      mountAccountWidget();
+    } catch (e) {}
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', maybeAutoMount);
+  else maybeAutoMount();
 
   /* 自动处理回调中转码 */
   if (document.readyState === 'loading') {
