@@ -73,11 +73,10 @@
     return acc && acc.handle ? '/' + acc.handle : null;
   }
   function goHome() {
-    var p = homePath();
-    if (p) { location.href = p; return; }
     if (!isLoggedIn()) { goLogin(''); return; }
     refresh().then(function (acc) {
-      var path = homePath(acc);
+      var target = acc || account();
+      var path = target && target.handle ? '/' + target.handle : null;
       if (path) location.href = path; else goLogin('');
     });
   }
