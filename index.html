@@ -53,6 +53,40 @@ try{var __ks=[];for(var __i=0;__i<localStorage.length;__i++){var __k=localStorag
   .wb-nav-av img{width:100%;height:100%;object-fit:cover}
   .wb-nav-name{font-size:13px;font-weight:500;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .wb-nav-caret{font-size:10px;color:var(--muted-foreground);line-height:1}
+
+/* ===== 背诵记录器专属详情模块 ===== */
+.d-toolbox{margin:18px 0 6px;padding:16px;border-radius:16px;background:var(--surface-2,rgba(255,255,255,.03));border:1px solid var(--line,rgba(216,180,108,.18))}
+.dt-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dt-btn{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;border-radius:12px;border:1px solid rgba(216,180,108,.28);background:rgba(216,180,108,.07);color:var(--foreground,#f0ebe3);text-decoration:none;font-size:13.5px;font-weight:600;cursor:pointer;font-family:inherit;transition:.2s}
+.dt-btn:hover{border-color:var(--gold);background:rgba(216,180,108,.14);transform:translateY(-1px)}
+.dt-btn.primary{background:var(--gold);color:#17130d;border-color:var(--gold)}
+.dt-btn.primary:hover{filter:brightness(1.06)}
+.dt-btn small{display:block;font-weight:400;font-size:11px;opacity:.75;margin-top:3px}
+.dt-sub{margin-top:10px;display:flex;gap:10px;flex-wrap:wrap}
+.dt-link{background:none;border:0;color:var(--muted-foreground,#a39a8e);font-size:12px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;padding:2px 0;font-family:inherit}
+.d-memories{margin-top:28px;padding-top:22px;border-top:1px solid var(--line,rgba(216,180,108,.2))}
+.dm-head h4{margin:0 0 6px;font-size:20px;color:var(--foreground,#f0ebe3);letter-spacing:.5px}
+.dm-head p{margin:0 0 20px;font-size:13px;color:var(--muted-foreground,#9e9589)}
+.dm-block{margin-bottom:30px}
+.dm-block:last-child{margin-bottom:6px}
+.dm-text{font-size:15px;line-height:1.9;color:var(--foreground,#ece5da);margin:0 0 14px;white-space:pre-line}
+.dm-fig{margin:0;border-radius:14px;overflow:hidden;border:1px solid rgba(216,180,108,.16);background:#f6f4ef;padding:10px;text-align:center}
+.dm-fig img{max-width:100%;max-height:620px;width:auto;height:auto;border-radius:8px;display:inline-block;cursor:zoom-in;vertical-align:middle}
+.dm-cap{margin:9px 0 0;font-size:12.5px;color:#8e877d;text-align:center}
+#srcDialog{position:fixed;inset:0;z-index:10000;display:none;align-items:center;justify-content:center;padding:18px}
+#srcDialog.open{display:flex}
+#srcDialog .sd-backdrop2{position:absolute;inset:0;background:rgba(0,0,0,.68);backdrop-filter:blur(4px)}
+.src-panel{position:relative;width:min(940px,96vw);background:var(--card,#1c1814);border:1px solid rgba(216,180,108,.32);border-radius:18px;padding:18px;z-index:1;box-shadow:0 24px 80px rgba(0,0,0,.5);color:var(--foreground,#f0ebe3)}
+.src-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.src-head b{font-size:15px}
+.src-meta{font-size:12px;color:var(--muted-foreground,#9e9589);margin-top:3px}
+.src-acts{display:flex;gap:8px;flex-wrap:wrap}
+.src-btn{padding:6px 12px;border-radius:8px;border:1px solid rgba(216,180,108,.3);background:rgba(216,180,108,.08);color:inherit;font-size:12px;cursor:pointer;font-family:inherit}
+.src-btn:hover{border-color:var(--gold)}
+.src-btn.close{border-color:rgba(226,104,92,.4);color:#e2685c}
+#srcCode{width:100%;height:58vh;margin-top:8px;background:#0f0d0b;color:#d7d0c4;border:1px solid rgba(216,180,108,.2);border-radius:10px;padding:12px;font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;resize:vertical;outline:none}
+.sd-save-btn{display:inline-block;margin-top:12px;padding:9px 20px;border-radius:999px;background:var(--gold,#d8b46c);color:#17130d;text-decoration:none;font-size:13px;font-weight:600}
+
 </style>
 <!-- qhAct 兜底先定义（零阻塞）；日志脚本 defer 异步加载，避免微信下同步请求卡住首屏白屏 -->
 <script>window.qhAct=window.qhAct||function(){};</script>
@@ -948,12 +982,24 @@ footer{border-top:1px solid var(--border);padding:2.5rem 0}
         <video id="dVideoEl" muted playsinline preload="none" controls controlslist="nodownload"></video>
         <p class="dv-cap" id="dVideoCap"></p>
       </div>
+      <div class="d-toolbox" id="dToolbox" hidden>
+        <div class="dt-grid">
+          <a class="dt-btn primary" id="dtOnline" href="https://303329.xyz/bsjlq.html" target="_blank" rel="noopener"><span>在线预览<small>网页直接体验复刻版</small></span><span>↗</span></a>
+          <a class="dt-btn" id="dtDownload" href="https://github.com/lyx945/my-game-site/releases/download/bsjlq-v1.0/beisong-jiluqi-7.x.1.apk" target="_blank" rel="noopener" download="beisong-jiluqi-7.x.1.apk"><span>安装包下载<small>安卓原版 APK · 14.4 MB</small></span><span>↓</span></a>
+          <button type="button" class="dt-btn" id="dtSource"><span>源代码预览<small>原始 CoCo JSON · 本页直接查看</small></span><span>&lt;/&gt;</span></button>
+          <button type="button" class="dt-btn" id="dtShareBtn"><span>分享海报<small>二维码 · 介绍 · 保存图片</small></span><span>⤴</span></button>
+        </div>
+      </div>
       <div class="d-cta"><a class="btn-gold" href="#about-site" id="dCta"><span id="dCtaText">洽谈类似项目</span>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 17L17 7M7 7h10v10"/></svg></a>
         <button class="btn-share" type="button" id="dShare" aria-label="分享这个项目">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 3.9M15.4 6.6L8.6 10.5"/></svg>
           分享
         </button></div>
+      <div class="d-memories" id="dMemories" hidden>
+        <div class="dm-head"><h4 id="dmTitle">开发过程与回忆</h4><p id="dmNote"></p></div>
+        <div id="dmBody"></div>
+      </div>
     </div>
   </div>
 </div>
@@ -973,6 +1019,23 @@ footer{border-top:1px solid var(--border);padding:2.5rem 0}
     <button class="sd-close" id="sdClose" type="button" aria-label="关闭">✕</button>
     <img id="sdImg" src="" alt="项目分享图"/>
     <p class="sd-tip"><b>长按图片保存</b>，或直接截图，然后到微信里发给朋友<br>电脑端可右键「图片另存为」</p>
+    <a class="sd-save-btn" id="sdSaveBtn" href="" download="">保存图片</a>
+  </div>
+</div>
+
+<div id="srcDialog" role="dialog" aria-modal="true" aria-label="源代码预览">
+  <div class="sd-backdrop2" id="srcBackdrop"></div>
+  <div class="src-panel">
+    <div class="src-head">
+      <div><b>背诵记录器7x0-1.json</b><div class="src-meta">CoCo 原始工程 JSON · 1.63 MB · 3 屏 / 64 控件 / 2334 块积木</div></div>
+      <div class="src-acts">
+        <button type="button" class="src-btn" id="srcFmtBtn">格式化显示</button>
+        <button type="button" class="src-btn" id="srcCopyBtn">复制全部</button>
+        <a class="src-btn" id="srcDlBtn" href="/assets/bsjlq-source.json" download="背诵记录器7x0-1.json" style="text-decoration:none">下载 .json</a>
+        <button type="button" class="src-btn close" id="srcCloseBtn">关闭</button>
+      </div>
+    </div>
+    <textarea id="srcCode" readonly spellcheck="false" aria-label="源代码内容">正在加载源代码…</textarea>
   </div>
 </div>
 
@@ -1074,6 +1137,49 @@ var CRS_APP={
     {src:'/assets/crs-preview-2.svg',label:'管理后台 · 设备卡片与远程设置'}
   ]
 };
+PROJECTS.push({
+  id:'bsjlq',index:'09',title:'背诵记录器',client:'自用 · 高一暑假',category:'网站与工具',year:'2023',creator:'刘易轩',
+  cover:P_BASE+'bsjlq-cover.jpg',
+  tags:['背诵计时工具','CoCo 编程猫','原始源码公开'],
+  desc:'高一结束的那个暑假做的自用背诵计时工具：记录每天背了多少分钟，自动算出累计时长、折合小时和平均每天背诵，还能设目标天数、提醒自己和前两天对比。原本用编程猫 CoCo 做的安卓 APP，这次用网页原样复刻出来，连当年的 2334 块积木和原始安装包一起放上来。',
+  role:'产品设计 / 积木编程 / 数据逻辑',
+  link:'https://303329.xyz/bsjlq.html',
+  onlineUrl:'https://303329.xyz/bsjlq.html',
+  download:'https://github.com/lyx945/my-game-site/releases/download/bsjlq-v1.0/beisong-jiluqi-7.x.1.apk',
+  sourceUrl:'/assets/bsjlq-source.json',
+  share:true,bsjlq:true,
+  gallery:[
+    {src:P_BASE+'bsjlq-prev-1.jpg',label:'主界面与计时录入 · 大数字与双色滑条'},
+    {src:P_BASE+'bsjlq-prev-2.jpg',label:'目标与统计 · 天数进度与记录分布'},
+    {src:P_BASE+'bsjlq-prev-3.jpg',label:'积木到成品 · 2334 块背后的逻辑'}
+  ],
+  memories:{
+    title:'我的开发过程与回忆',
+    note:'这个工具从 2023 年夏天一直用到后面好几个寒暑假。下面几张图是当时留下的截图，字也都是我自己的话。',
+    blocks:[
+      {
+        text:'这是 2023 年 8 月份左右开始的一个项目，那会儿我刚高一结束，在家里面背诵、录音。但我发现自己总是不自律，而且背了多少也并不知道，更没法跟之前去对比。\n我印象十分深刻，当时立刻抱起笔记本电脑，花了一下午时间开发了这个程序。从此就用得很频繁了，包括寒暑假可能在很多地方都安装过它，使用量也相当大。',
+        src:P_BASE+'bsjlq-mem-1.jpg',
+        caption:'(项目的开端)'
+      },
+      {
+        text:'后来慢慢摸到编程猫的云字典，就把每天的数据都往上面存：开始日期、背诵目标、每一天背了多少分钟，全按「一抹晨曦-」开头的键名一条条记下来，连日志也记一笔。看这张云空间里的按键和值，138、120、93、72……现在看着这些数字，还能想起当时每天背完打开页面填时长的样子。',
+        src:P_BASE+'bsjlq-mem-2.jpg',
+        caption:'(编程猫的云字典使用)'
+      },
+      {
+        text:'成千上万块积木，多个版本迭代，当时的我自己一步步去探索如何使用这些组件，没有 AI，也没有人能教我。',
+        src:P_BASE+'bsjlq-mem-3.jpg',
+        caption:'(3 屏 / 64 控件 / 2334 块)'
+      },
+      {
+        text:'这就是当时天天对着的编程猫开发界面：左边挑控件、右边拼积木，中间那块 360×640 的小屏幕就是我的舞台。一个文本框叫什么名、滑条值怎么换算成分钟和小时、几天没背怎么弹警告，全是在这里一格一格试出来的。版本改到 7 开头，名字也一路改成了「背诵记录器7x0-1」。',
+        src:P_BASE+'bsjlq-mem-4.jpg',
+        caption:'(编程猫开发界面)'
+      }
+    ]
+  }
+});
 var FILTERS = ['全部','网站与工具','网页游戏','3D 打印'];
 var SERVICES = [
   {no:'01',title:'创意工具开发',desc:'把脑海里的点子做成真正能用起来的网页工具，从想法、原型到上线一站式完成。',deliverables:['需求分析','原型开发','上线部署']},
@@ -1496,7 +1602,36 @@ function openDialog(p){
   else if(p.model){ctaText.textContent='预览';cta.href='#model';cta.target='';cta.rel='';}
   else if(p.link){ctaText.textContent='直接跳转';cta.href=p.link;cta.target='_blank';cta.rel='noopener';}
   else{ctaText.textContent='洽谈类似项目';cta.href='#about-site';cta.target='';cta.rel='';}
-  var shareBtn=document.getElementById('dShare');if(shareBtn)shareBtn.hidden=!!(p.download&&!p.share);
+  var shareBtn=document.getElementById('dShare');if(shareBtn)shareBtn.hidden=!!(p.download&&!p.share)&&!p.bsjlq;
+  var dtBox=document.getElementById('dToolbox');
+  if(dtBox){
+    dtBox.hidden=!p.bsjlq;
+    if(p.bsjlq){
+      if(shareBtn)shareBtn.hidden=false;
+      ctaText.textContent='在线预览';
+      cta.href=p.onlineUrl;cta.target='_blank';cta.rel='noopener';
+      cta.removeAttribute('download');
+    }
+  }
+  var dm=document.getElementById('dMemories');
+  if(dm){
+    if(p.memories){
+      document.getElementById('dmTitle').textContent=p.memories.title||'开发过程与回忆';
+      document.getElementById('dmNote').textContent=p.memories.note||'';
+      document.getElementById('dmBody').innerHTML=(p.memories.blocks||[]).map(function(b){
+        return '<div class="dm-block"><p class="dm-text">'+esc(b.text)+'</p>'+
+          '<div class="dm-fig"><img src="'+esc(b.src)+'" alt="'+esc(b.caption)+'" loading="lazy"></div>'+
+          '<p class="dm-cap">'+esc(b.caption)+'</p></div>';
+      }).join('');
+      dm.querySelectorAll('.dm-fig img').forEach(function(im){
+        im.addEventListener('click',function(){
+          var lb=document.getElementById('imgLightbox'),li=document.getElementById('lbImg');
+          if(lb&&li){li.src=im.src;lb.classList.add('open');}
+        });
+      });
+      dm.hidden=false;
+    }else dm.hidden=true;
+  }
   currentProject=p;
   dialog.classList.add('open');
   document.body.style.overflow='hidden';
@@ -1533,6 +1668,7 @@ document.getElementById('dClose').addEventListener('click',closeDialog);
   if(btn)btn.addEventListener('click',function(){
     if(!currentProject)return;
     img.src='/assets/share/'+currentProject.id+'.png';
+    var sb=document.getElementById('sdSaveBtn');if(sb){sb.href=img.src;sb.download=(currentProject.id||'poster')+'-share.png';}
     img.alt=(currentProject.title||'项目')+' 分享图';
     sd.classList.add('open');
     if(window.qhAct)qhAct('share_open',{id:currentProject.id});
@@ -2334,6 +2470,49 @@ window.addEventListener('online',function(){loadProjectCfg();loadNotices();});
   renderBtn();
   if(window.wbAuth&&wbAuth.isLoggedIn()){wbAuth.refresh().then(function(){renderBtn();});}
 })();
+
+/* ===== 背诵记录器：详情四入口与源代码内嵌预览 ===== */
+(function(){
+  var srcDlg=document.getElementById('srcDialog');
+  if(!srcDlg)return;
+  var rawText='', fmt=false, ta=document.getElementById('srcCode');
+  function openSrc(){
+    srcDlg.classList.add('open');
+    ta.value='正在加载源代码…';
+    var p=currentProject||{};
+    var url=p.sourceUrl||'/assets/bsjlq-source.json';
+    fetch(url).then(function(r){return r.text();}).then(function(t){
+      rawText=t;
+      renderSrc();
+    }).catch(function(){ta.value='源代码加载失败，请重试或点击「下载 .json」获取文件。';});
+  }
+  function renderSrc(){
+    if(!rawText)return;
+    if(!fmt){ta.value=rawText;}
+    else{
+      try{ta.value=JSON.stringify(JSON.parse(rawText),null,2);}
+      catch(e){ta.value=rawText;}
+    }
+    document.getElementById('srcFmtBtn').textContent=fmt?'原始紧凑显示':'格式化显示';
+  }
+  function closeSrc(){srcDlg.classList.remove('open');}
+  var bS=$('dtSource');if(bS)bS.onclick=openSrc;
+  var bShare2=$('dtShareBtn');if(bShare2)bShare2.onclick=function(){
+    var dShareBtn=document.getElementById('dShare');if(dShareBtn)dShareBtn.click();
+  };
+  document.getElementById('srcFmtBtn').onclick=function(){fmt=!fmt;renderSrc();};
+  document.getElementById('srcCopyBtn').onclick=function(){
+    var btn=this;btn.disabled=true;
+    (navigator.clipboard?navigator.clipboard.writeText(ta.value):Promise.reject()).then(function(){
+      btn.textContent='已复制';
+    }).catch(function(){ta.select();document.execCommand('copy');btn.textContent='已复制';});
+    setTimeout(function(){btn.textContent='复制全部';btn.disabled=false;},1800);
+  };
+  document.getElementById('srcCloseBtn').onclick=closeSrc;
+  document.getElementById('srcBackdrop').onclick=closeSrc;
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&srcDlg.classList.contains('open'))closeSrc();});
+})();
+
 </script>
 </body>
 </html>

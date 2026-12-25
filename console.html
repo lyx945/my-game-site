@@ -984,7 +984,8 @@ const PROJ_META={
   duofangge:{title:'躲方格 2024',cover:'/assets/duofangge-cover.png'},
   xingjie:{title:'星界审判',cover:'/assets/xingjie-cover.png'},
   crab:{title:'巨钳蟹笔架',cover:'/assets/crab-cover.jpg'},
-  live:{title:'直播',cover:'/assets/live-cover.jpg'}
+  live:{title:'直播',cover:'/assets/live-cover.jpg'},
+  bsjlq:{title:'背诵记录器',cover:'/assets/bsjlq-cover.jpg'}
 };
 const HEAD={'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json'};
 const DEV_URL=SB+'/functions/v1/admin-device';
@@ -1144,7 +1145,7 @@ async function loadProjects(){
   try{
     const {data,error}=await sb.from('site_projects').select('id,visible,sort_order').order('sort_order');
     if(error)throw error;
-    const ids=['aurora','orbit','badge','duofangge','xingjie','crab','live'];
+    const ids=['aurora','orbit','badge','duofangge','xingjie','crab','live','bsjlq'];
     PROJ_ROWS=ids.map(id=>{const x=(data||[]).find(r=>r.id===id)||{id,visible:true,sort_order:99};return {...x};});
     PROJ_ROWS.sort((a,b)=>a.sort_order-b.sort_order);
     renderProjects();
