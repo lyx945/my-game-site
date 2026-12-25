@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+<script src="/assets/diag-log.js"></script>
 <meta charset="UTF-8">
 <script>window.qhAct=window.qhAct||function(){};</script>
 <script defer src="/assets/qh-log.js" data-page="admin" data-ver="2026.11.28.1"></script>
@@ -470,8 +471,10 @@
         <div style="display:flex;gap:10px;align-items:center;margin:10px 0 14px;flex-wrap:wrap">
           <input id="uSearch" placeholder="搜索昵称或 303号…" style="flex:1;min-width:180px;padding:8px 12px;border-radius:8px;border:1px solid rgba(216,180,108,.25);background:var(--bg);color:var(--text);font-size:13px">
           <button class="btn btn-sm" id="uReload">刷新用户</button>
+          <button class="btn btn-sm" id="fbReloadBtn">反馈日志</button>
         </div>
         <div id="uAdminList"><div class="empty">加载中…</div></div>
+        <div id="fbAdminBox" style="display:none;margin-top:16px;border-top:1px solid rgba(216,180,108,.2);padding-top:12px"><div class="empty">点击「反馈日志」加载</div></div>
       </div>
     </section>
 
@@ -1147,6 +1150,30 @@ function renderUsersAdmin(){
 if($('uReload'))$('uReload').onclick=loadUsersAdmin;
 if($('uSearch'))$('uSearch').oninput=renderUsersAdmin;
 
+
+/* 用户反馈日志查看（管理员） */
+if($('fbReloadBtn'))$('fbReloadBtn').onclick=async function(){
+  const box=$('fbAdminBox'); box.style.display='block'; box.innerHTML='<div class="empty">加载中…</div>';
+  const r=await wbAuth.api('admin_list_feedbacks');
+  if(!r||!r.ok){box.innerHTML='<div class="empty">加载失败</div>';return;}
+  const list=r.list||[];
+  if(!list.length){box.innerHTML='<div class="empty">暂无用户提交的反馈</div>';return;}
+  box.innerHTML='<div style="font-size:13px;font-weight:600;margin-bottom:8px">最近用户反馈（点击「复制完整日志」后直接发给 WorkBuddy 即可分析）</div>'+list.map(function(f){
+    return '<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid rgba(216,180,108,.1);font-size:12.5px;flex-wrap:wrap">'+
+      '<div><b>'+(f.description||'（未填写描述）').replace(/</g,'&lt;')+'</b><div style="color:var(--muted);margin-top:3px">编号 '+f.id.slice(0,8).toUpperCase()+' · '+(f.username||'')+' · '+f.log_count+' 条日志 · '+new Date(f.created_at).toLocaleString('zh-CN',{hour12:false})+'</div></div>'+
+      '<button class="btn btn-sm" data-fbid="'+f.id+'">复制完整日志</button></div>';
+  }).join('');
+  box.querySelectorAll('[data-fbid]').forEach(btn=>btn.onclick=async function(){
+    btn.disabled=true;btn.textContent='加载中…';
+    const one=await wbAuth.api('admin_get_feedback',{id:btn.dataset.fbid});
+    btn.disabled=false;btn.textContent='复制完整日志';
+    if(!one||!one.ok||!one.item){toast('读取日志失败');return;}
+    const item=one.item;
+    const text='请分析这份 303329.xyz 用户反馈日志（编号 '+item.id.slice(0,8).toUpperCase()+'）：\n用户描述：'+(item.description||'无')+'\n\n完整数据（JSON）：\n'+JSON.stringify({summary:item.summary,logs:item.logs},null,1);
+    try{ await navigator.clipboard.writeText(text); toast('已复制反馈编号 '+item.id.slice(0,8).toUpperCase()+' 的完整日志到剪贴板'); }
+    catch(e){ prompt('请全选复制下面的日志：',text); }
+  });
+};
 /* ===== 下载安装包管理 ===== */
 const DL_BUCKET='app-downloads';
 let DL_CFG=null;

@@ -66,6 +66,7 @@
   function goSudo(nextPath) {
     next = nextPath || (location.pathname.replace(/^\//, '') + location.search);
     return api('start_bind', { next: next, purpose: 'sudo' }).then(function (r) {
+      dlog('go_sudo_ticket', { ok: !!(r && r.ok), next: next });
       if (!r || !r.ok || !r.ticket) return { error: (r && r.error) || '发起安全验证失败' };
       location.href = bindUrl(r.ticket, next, 'sudo');
       return { ok: true };
@@ -98,13 +99,17 @@
   function isLoggedIn() { return !!token() && !!session(); }
   function isAdmin() { var s = session(); return !!(s && s.role === 'admin'); }
 
+  function dlog(tag, obj) { try { if (window.diagLog) window.diagLog(tag, obj); } catch (e) {} }
+
   function saveSession(tokenStr, acc) {
+    dlog('auth_save_session', { uid: acc && acc.id, username: acc && acc.username, handle: acc && acc.handle, role: acc && acc.role, tokenLen: tokenStr ? tokenStr.length : 0 });
     ls(LS_TOKEN, tokenStr);
     ls(LS_ACCOUNT, JSON.stringify(acc));
     ls(LS_SESSION, JSON.stringify({ id: acc.id, username: acc.username, role: acc.role }));
     try { window.dispatchEvent(new CustomEvent('wb-auth-changed', { detail: acc })); } catch (e) {}
   }
   function clearSession() {
+    dlog('auth_clear_session', { reason: 'explicit_or_invalid' });
     ls(LS_TOKEN, null); ls(LS_ACCOUNT, null); ls(LS_SESSION, null);
     try { window.dispatchEvent(new CustomEvent('wb-auth-changed', { detail: null })); } catch (e) {}
   }
@@ -119,6 +124,7 @@
     u.searchParams.delete('next');
     history.replaceState(null, '', u.pathname + (u.search ? u.search : '') + u.hash);
     return api('exchange', { code: code }).then(function (res) {
+      dlog('auth_exchange_result', { ok: !!(res && res.ok), error: res && res.error || '' });
       if (!res || !res.ok || !res.token) { clearSession(); return null; }
       saveSession(res.token, res.account);
       if (next && /^[\w\-./?=&%]+$/.test(next) && next.indexOf('//') !== 0) {
@@ -135,7 +141,7 @@
   function refresh() {
     if (!token()) return Promise.resolve(null);
     return api('me').then(function (res) {
-      if (!res || !res.ok) { clearSession(); return null; }
+      if (!res || !res.ok) { dlog('auth_refresh_failed', res); clearSession(); return null; }
       ls(LS_ACCOUNT, JSON.stringify(res.account));
       ls(LS_SESSION, JSON.stringify({ id: res.account.id, username: res.account.username, role: res.account.role }));
       return res.account;

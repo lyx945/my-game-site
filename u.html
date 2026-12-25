@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>个人主页 · LYX STUDIO</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23161310'/%3E%3Ctext x='32' y='45' font-family='Georgia,serif' font-size='40' font-style='italic' fill='%23d8b46c' text-anchor='middle'%3EL%3C/text%3E%3C/svg%3E" />
+<script src="/assets/diag-log.js"></script>
 <script defer src="/assets/wb-auth.js"></script>
 <script src="/assets/qrcode.min.js"></script>
 <style>
@@ -96,6 +97,9 @@ input:disabled{opacity:.55}
 .mask-card{background:var(--card);border:1px solid rgba(216,180,108,.35);border-radius:18px;max-width:430px;width:100%;padding:26px;box-shadow:0 24px 64px rgba(0,0,0,.5)}
 .mask-card h3{margin:0 0 12px;font-size:17px}
 .mask-card p{font-size:13.5px;line-height:1.85;color:var(--muted);margin:0 0 14px}
+.feedback-entry{margin-top:36px;text-align:center;font-size:11px;color:rgba(158,149,137,.36);user-select:none}
+.feedback-entry a{color:inherit;text-decoration:none;cursor:pointer;transition:color .2s}
+.feedback-entry a:hover{color:var(--gold)}
 .hidden{display:none !important}
 </style>
 </head>
@@ -137,6 +141,20 @@ input:disabled{opacity:.55}
     <h3 id="listTitle">列表</h3>
     <div id="listBody" style="max-height:55vh;overflow-y:auto"></div>
     <button class="btn" id="listClose" style="width:100%;margin-top:14px">关闭</button>
+  </div>
+</div>
+
+<div class="mask" id="fbMask">
+  <div class="mask-card" style="max-width:480px;text-align:left">
+    <h3>提交问题反馈</h3>
+    <p style="font-size:12.5px">会自动附上本机记录的详细运行日志（页面跳转、按钮点击、接口请求与返回、报错堆栈等），帮助开发者准确找到问题。你可以只写一句话，甚至不写。</p>
+    <div id="fbStats" style="font-size:12px;color:var(--muted);background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:12px;line-height:1.7"></div>
+    <textarea id="fbDesc" rows="3" maxlength="2000" placeholder="（选填）简单描述一下你刚才在做什么、遇到了什么现象…"></textarea>
+    <div id="fbResult" style="display:none;margin-top:12px;padding:14px;border-radius:12px;background:rgba(79,183,131,.1);border:1px solid rgba(79,183,131,.35);font-size:13px;line-height:1.8"></div>
+    <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+      <button class="btn gold" id="fbSubmit" style="flex:1">自动上传日志并提交</button>
+      <button class="btn" id="fbClose">关闭</button>
+    </div>
   </div>
 </div>
 
@@ -264,7 +282,8 @@ input:disabled{opacity:.55}
         (p.notice?'<div class="notice-bar">📢 公告：'+esc(p.notice)+'</div>':'')+
         (isSelf&&d.deletionRequestedAt?'<div class="notice-bar" style="border-left-color:var(--danger);background:rgba(226,104,92,.08)">⚠ 账号正在注销冷静期（7 天），逾期将永久注销并释放绑定方式。<button class="btn sm gold" id="btnCancelDel" style="margin-left:10px">立即撤销注销申请</button></div>':'')+
       '</div>'+
-      '<div class="layout">'+leftPanel+tabs+'</div>';
+      '<div class="layout">'+leftPanel+tabs+'</div>'+
+      '<div class="feedback-entry"><a id="openFeedbackLink" title="提交本机详细运行日志帮助排查问题">遇到问题？提交问题反馈</a></div>';
 
     document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{ state.tab=b.dataset.tab; renderTab(); renderTabsActive(); });
     document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{ state.tab=b.dataset.go; render(); });
@@ -275,6 +294,7 @@ input:disabled{opacity:.55}
     $('statFollowers').onclick=function(){ openFollowList('followers'); };
     if ($('leftFollowLink')) $('leftFollowLink').onclick=function(){ openFollowList('following'); };
     if ($('btnCancelDel')) $('btnCancelDel').onclick=cancelDeletion;
+    if ($('openFeedbackLink')) $('openFeedbackLink').onclick=openFeedback;
     if ($('btnFollow')) $('btnFollow').onclick=toggleFollow;
     renderTab();
   }
@@ -527,6 +547,7 @@ input:disabled{opacity:.55}
 
   async function startBind(){
     var next='u.html?handle='+(state.data.profile.handle||handle);
+    try{ if(window.diagLog) window.diagLog('start_bind',{next:next}); }catch(e){}
     var r=await wbAuth.api('start_bind',{next:next});
     if(!r||!r.ok||!r.ticket){toast((r&&r.error)||'发起绑定失败');return;}
     wbAuth.goBind(r.ticket,next);
@@ -574,20 +595,22 @@ input:disabled{opacity:.55}
   function openMergeConfirm(bt, otherInfo, contactLabel, cooldownLeft, sudoTicket){
     state.pendingTicket=bt;
     state.sudoTicket=sudoTicket||null;
-    var otherTxt=otherInfo?('账号「'+otherInfo.username+'」'):'另一个账号';
-    $('mergeDesc').textContent='你要绑定的'+contactLabel+'已绑定在'+otherTxt+'名下。合并后，聊天、群关系、关注、排行榜成绩和全部登录方式都将归入「当前登录账号」。';
+    var myName=(state.data&&state.data.profile)?state.data.profile.username:'当前账号';
+    var otherTxt=otherInfo?('「'+otherInfo.username+'」'):'另一个账号';
+    $('mergeDesc').textContent='你要绑定的'+contactLabel+'已绑定在账号'+otherTxt+'名下。若确认合并：将保留【'+myName+'】作为主账号昵称与主页，把'+otherTxt+'的聊天、群关系、关注、排行榜成绩和登录方式并入进来。';
     if(sudoTicket){
-      $('mergeWarn').textContent='✓ 已完成本人身份验证（10 分钟内有效），点击下方按钮立即合并。合并不可撤销。';
+      $('mergeWarn').textContent='✓ 已完成本人身份验证（10 分钟内有效）。请点击下方按钮完成合并（若任一方是管理员，合并后保留管理员身份）。';
       $('mergeWarn').style.color='var(--ok)';
-      $('mergeOk').textContent='确认合并';
+      $('mergeOk').textContent='确认合并（已完成本人验证）';
       $('mergeOk').disabled=false;
     }else{
-      $('mergeWarn').textContent=cooldownLeft>0?('当前处于合并冷却期（剩余 '+fmtCooldown(cooldownLeft)+'），暂时不能合并。'):'为保护账号安全，合并前需重新验证一次当前账号本人的手机/邮箱/微信。';
-      $('mergeWarn').style.color='var(--danger)';
-      $('mergeOk').textContent=cooldownLeft>0?'冷却中':'验证本人身份并继续';
+      $('mergeWarn').textContent=cooldownLeft>0?('当前处于合并冷却期（剩余 '+fmtCooldown(cooldownLeft)+'），暂时不能合并。'):'安全提示：合并不可撤销，下一步需要先验证一次是您本人操作（不收额外费用）。';
+      $('mergeWarn').style.color=cooldownLeft>0?'var(--danger)':'var(--muted)';
+      $('mergeOk').textContent=cooldownLeft>0?'冷却中':'下一步：验证本人身份';
       $('mergeOk').disabled=cooldownLeft>0;
     }
     $('mergeMask').classList.add('on');
+    try{ if(window.diagLog) window.diagLog('merge_dialog_open',{contactLabel:contactLabel,cooldownLeft:cooldownLeft,hasSudo:!!sudoTicket}); }catch(e){}
   }
 
   async function checkBindReturn(){
@@ -635,29 +658,101 @@ input:disabled{opacity:.55}
     if(state.pendingTicket)await wbAuth.api('merge_cancel',{ticket:state.pendingTicket});
     $('mergeMask').classList.remove('on');state.pendingTicket=null;state.sudoTicket=null;
   };
-  $('mergeOk').onclick=async function(){
-    // 尚未做 sudo 验证：先去验证
-    if(!state.sudoTicket){
-      sessionStorage.setItem('crs_sudo_return',JSON.stringify({kind:'merge',mergeTicket:state.pendingTicket}));
-      $('mergeMask').classList.remove('on');
-      var sr=await wbAuth.goSudo('u.html?handle='+(state.data.profile.handle||handle));
-      if(sr&&sr.error)toast(sr.error);
-      return;
+  async function goMergeSudo(){
+    try{ sessionStorage.setItem('crs_sudo_return',JSON.stringify({kind:'merge',mergeTicket:state.pendingTicket})); }catch(e){}
+    $('mergeWarn').style.color='var(--gold)';
+    $('mergeWarn').textContent='正在前往安全验证页面，验证完成后会自动返回继续合并…';
+    $('mergeOk').disabled=true;
+    $('mergeOk').textContent='跳转验证中…';
+    var sr=await wbAuth.goSudo('u.html?handle='+(state.data.profile.handle||handle));
+    if(sr&&sr.error){
+      $('mergeOk').disabled=false;
+      $('mergeWarn').style.color='var(--danger)';
+      $('mergeWarn').textContent='跳转失败：'+sr.error+'（请检查网络后重试）';
+      $('mergeOk').textContent='重试验证本人身份';
     }
+  }
+  $('mergeOk').onclick=async function(){
+    try{ if(window.diagLog) window.diagLog('merge_btn_click',{hasSudo:!!state.sudoTicket,ticketLen:String(state.pendingTicket||'').length}); }catch(e){}
+    if(!state.sudoTicket){ await goMergeSudo(); return; }
     var btn=$('mergeOk');btn.disabled=true;btn.textContent='合并中…';
     var r=await wbAuth.api('merge_confirm',{ticket:state.pendingTicket,sudoTicket:state.sudoTicket});
-    btn.textContent='确认合并';
+    btn.textContent='确认合并（已完成本人验证）';
     if(r&&r.ok){
       $('mergeMask').classList.remove('on');state.pendingTicket=null;state.sudoTicket=null;
-      toast('合并完成，所有数据（含游戏成绩）已归入当前账号');
+      toast('合并完成，所有数据已归入当前账号');
       wbAuth.refresh().then(()=>load());
+    }else if(r && (r.code==='sudo_required')){
+      // 旧票据过期或未带验证：不报错，自动重新发起本人验证
+      state.sudoTicket=null;
+      await goMergeSudo();
+      return;
     }else{
       btn.disabled=false;
       $('mergeWarn').style.color='var(--danger)';
-      $('mergeWarn').textContent=(r&&r.error)||'合并失败';
-      if(r&&r.code==='sudo_required')state.sudoTicket=null;
+      $('mergeWarn').textContent=(r&&r.error)||'合并失败，请稍后重试';
     }
   };
+
+  /* 个人主页底部反馈通道 */
+  function openFeedback(){
+    var st=(window.diagLogStats)?window.diagLogStats():{count:0,errors:0,warns:0};
+    var txt='本次将附带：本地日志 <b>'+st.count+'</b> 条（其中报错 '+st.errors+' 条、警告 '+st.warns+' 条）';
+    if(st.first) txt+='<br>日志时间跨度：'+new Date(st.first).toLocaleString('zh-CN',{hour12:false})+' ～ 现在';
+    txt+='<br>当前页面：'+location.pathname;
+    $('fbStats').innerHTML=txt;
+    $('fbResult').style.display='none';
+    $('fbResult').innerHTML='';
+    var btn=$('fbSubmit');
+    btn.style.display=''; btn.disabled=false; btn.textContent='自动上传日志并提交';
+    $('fbMask').classList.add('on');
+    try{ if(window.diagLog) window.diagLog('feedback_dialog_open',{stats:st}); }catch(e){}
+  }
+  async function submitFeedbackNow(){
+    var btn=$('fbSubmit'); btn.disabled=true; btn.textContent='正在打包并上传日志…';
+    var payload=null;
+    try{
+      var col=window.diagLogCollect?window.diagLogCollect(7*1024*1024):{meta:{},logs:[],truncated:false};
+      if(window.diagLog) window.diagLog('feedback_submit',{descLen:$('fbDesc').value.length,logCount:col.logs.length});
+      // 再收集一次，确保包含刚写入的 feedback_submit 事件
+      col=window.diagLogCollect?window.diagLogCollect(7*1024*1024):col;
+      payload={
+        description:$('fbDesc').value.trim(),
+        page_url:location.href,
+        summary:{ meta:col.meta, logStats:window.diagLogStats?window.diagLogStats():{} },
+        logs:col.logs, truncated:col.truncated
+      };
+      var r=await wbAuth.api('submit_feedback',payload);
+      if(r&&r.ok){
+        $('fbResult').style.display='block';
+        $('fbResult').innerHTML='✅ <b>反馈提交成功！</b><br>请把反馈编号 <b style="font-size:20px;color:var(--gold);letter-spacing:1px">'+esc(r.shortId)+'</b> 发给开发者，我就能调出你这次提交的完整日志进行分析。<br><span style="color:var(--muted);font-size:12px">完整编号：'+esc(r.feedbackId)+' · 日志 '+r.logCount+' 条</span>';
+        btn.style.display='none';
+        try{ if(navigator.clipboard) navigator.clipboard.writeText(r.shortId); }catch(e){}
+        toast('反馈已提交，编号已复制到剪贴板');
+      }else{
+        $('fbResult').style.display='block';
+        $('fbResult').style.background='rgba(226,104,92,.1)';
+        $('fbResult').style.borderColor='rgba(226,104,92,.35)';
+        $('fbResult').innerHTML='❌ 提交失败：'+esc((r&&r.error)||'网络异常')+'<br><span style="color:var(--muted);font-size:12px">你填写的描述已保留，日志也还在本机，可以直接点下方按钮重试。</span>';
+        btn.disabled=false; btn.textContent='重试提交';
+      }
+    }catch(e){
+      $('fbResult').style.display='block';
+      $('fbResult').innerHTML='❌ 提交异常：'+esc(e&&(e.message||e)||'未知错误')+'<br>可直接点击按钮重试。';
+      btn.disabled=false; btn.textContent='重试提交';
+    }
+  }
+  $('fbSubmit').onclick=submitFeedbackNow;
+  $('fbClose').onclick=function(){$('fbMask').classList.remove('on');};
+  if($('fbResult'))$('fbResult').addEventListener('click',function(){ this.style.background=''; this.style.borderColor=''; });
+
+  // 防浏览器往返缓存（bfcache）恢复旧版弹窗：从跳转回退回来时强制刷新到最新页面
+  window.addEventListener('pageshow',function(ev){
+    if(ev.persisted){
+      try{ if(window.diagLog) window.diagLog('bfcache_reload',{href:location.href}); }catch(e){}
+      location.reload();
+    }
+  });
 
   $('shareClose').onclick=function(){$('shareMask').classList.remove('on');};
   $('shareCopy').onclick=copyLink;
