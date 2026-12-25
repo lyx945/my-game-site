@@ -2247,6 +2247,8 @@ window.addEventListener('online',function(){loadProjectCfg();loadNotices();});
     wbAuth.signOut().then(function(){mask.classList.remove('on');renderBtn();});
   };
   window.addEventListener('wb-auth-changed',renderBtn);
+  window.addEventListener('load',renderBtn);
+  document.addEventListener('DOMContentLoaded',renderBtn);
   renderBtn();
   if(window.wbAuth&&wbAuth.isLoggedIn()){wbAuth.refresh().then(function(){renderBtn();});}
 })();
