@@ -307,7 +307,6 @@
     setInterval(function () { if (isLoggedIn()) loadBell(); }, 45000);
   }
 
-  window.wbAuth.mountAccountWidget = mountAccountWidget;
 
   window.wbAuth = {
     HUB: HUB, BRIDGE: BRIDGE,
@@ -317,7 +316,8 @@
     exchangeFromUrl: exchangeFromUrl, refresh: refresh,
     signOut: signOut, updateProfile: updateProfile,
     profiles: profiles, profile: profile, searchUsers: searchUsers,
-    requireLogin: requireLogin, clearSession: clearSession
+    requireLogin: requireLogin, clearSession: clearSession,
+    mountAccountWidget: mountAccountWidget
   };
 
   /* 模块就绪时广播一次，让早于 defer 脚本执行的内联脚本刷新登录按钮 */
