@@ -610,6 +610,7 @@
 <div class="toast" id="toast"></div>
 
 <script src="/assets/supabase.umd.js"></script>
+<script src="/assets/wb-auth.js"></script>
 <script>
 (function(){
   'use strict';
@@ -744,6 +745,8 @@
   async function doLogin(){
     var u=($('lgUser').value||'').trim(),p=$('lgPass').value||'';
     var err=$('lgErr');err.textContent='';
+    /* 统一账号：直播页不再使用账号密码登录，直接跳 WorkBuddy 登录中转页 */
+    if(window.wbAuth){wbAuth.goLogin('live.html');return;}
     if(!u||!p){err.textContent='请填写账号和密码';return;}
     $('lgBtn').disabled=true;$('lgBtn').textContent='登录中…';
     qhAct('live_login_try',{});
@@ -1075,12 +1078,13 @@
     watchRoomRow();
   }
   async function loadHostProfile(){
-    if(!sb||!state.room)return;
+    if(!state.room||!window.wbAuth)return;
     try{
-      var r=await sb.from('accounts').select('username,avatar_url').eq('id',state.room.host_id).maybeSingle();
-      if(r.data){
-        state.hostName=r.data.username||state.room.host_name;
-        state.hostAvatar=r.data.avatar_url||'';
+      var r=await wbAuth.api('profile_detail',{id:state.room.host_id});
+      var d=(r&&r.ok)?r.profile:null;
+      if(d){
+        state.hostName=d.username||state.room.host_name;
+        state.hostAvatar=d.avatar_url||'';
         $('hostNm').textContent=state.hostName;
         var av=$('hostAv');
         if(state.hostAvatar){av.innerHTML='<img src="'+esc(state.hostAvatar)+'" alt="">';}
@@ -1702,12 +1706,10 @@
   async function openProfile(peerId){
     if(!peerId)return;
     var acct=null;
-    if(sb){
+    if(window.wbAuth){
       try{
-        var r=await sb.from('accounts')
-          .select('id,username,role,avatar_url,bio,email,wechat,qq,ip_location,created_at')
-          .eq('id',peerId).maybeSingle();
-        acct=r.data||null;
+        var r=await wbAuth.api('profile_detail',{id:peerId});
+        acct=(r&&r.ok)?(r.profile||null):null;
       }catch(e){}
     }
     var name=acct?acct.username:(state.role==='host'?myNick:(state.room&&state.room.host_name)||'主播');
@@ -2089,10 +2091,10 @@
     $('shareModal').classList.add('open');
     var box=$('shareList');
     box.innerHTML='<div style="padding:16px;text-align:center;color:#8a8377;font-size:12px">加载中…</div>';
-    if(!sb){box.textContent='连接服务失败';return;}
-    var r=await sb.from('accounts').select('id,username,avatar_url,role').neq('role','ai').neq('id',myId).order('username');
-    if(r.error){box.innerHTML='<div style="padding:16px;text-align:center;color:#ff9b9e;font-size:12px">加载失败：'+esc(r.error.message)+'</div>';return;}
-    var list=r.data||[];
+    if(!window.wbAuth){box.textContent='连接服务失败';return;}
+    var r=await wbAuth.api('list_users');
+    if(!r||!r.ok){box.innerHTML='<div style="padding:16px;text-align:center;color:#ff9b9e;font-size:12px">加载失败：'+esc((r&&r.error)||'未知')+'</div>';return;}
+    var list=(r.users||[]).filter(function(a){return a.role!=='ai'&&a.id!==myId;});
     if(!list.length){box.innerHTML='<div style="padding:16px;text-align:center;color:#8a8377;font-size:12px">还没有其他已注册账号</div>';return;}
     box.innerHTML='';
     list.forEach(function(a){
@@ -2549,10 +2551,15 @@
     $('meChip').classList.remove('hidden');
     $('meNm').textContent=myNick+(isAdmin?' · 管理员':'');
     var mav=$('meAv');
-    sb.from('accounts').select('avatar_url').eq('id',myId).maybeSingle().then(function(r){
-      if(r&&r.data&&r.data.avatar_url)mav.innerHTML='<img src="'+esc(r.data.avatar_url)+'" alt="">';
-      else mav.textContent=(myNick||'?').charAt(0).toUpperCase();
-    },function(){mav.textContent=(myNick||'?').charAt(0).toUpperCase();});
+    if(window.wbAuth){
+      wbAuth.api('profile_detail',{id:myId}).then(function(r){
+        var d=(r&&r.ok)?r.profile:null;
+        if(d&&d.avatar_url)mav.innerHTML='<img src="'+esc(d.avatar_url)+'" alt="">';
+        else mav.textContent=(myNick||'?').charAt(0).toUpperCase();
+      },function(){mav.textContent=(myNick||'?').charAt(0).toUpperCase();});
+    }else{
+      mav.textContent=(myNick||'?').charAt(0).toUpperCase();
+    }
 
     loadDmPrefs();
     show('landing');
