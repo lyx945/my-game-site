@@ -1,11 +1,13 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-wb-no-widget="1">
 <head>
+
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>个人主页 · LYX STUDIO</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23161310'/%3E%3Ctext x='32' y='45' font-family='Georgia,serif' font-size='40' font-style='italic' fill='%23d8b46c' text-anchor='middle'%3EL%3C/text%3E%3C/svg%3E" />
 <script defer src="/assets/wb-auth.js"></script>
+<script src="/assets/qrcode.min.js"></script>
 <style>
 :root{
   --bg:#12100e; --card:#1c1814; --card2:#15120f; --fg:#f0ebe3; --muted:#9e9589;
@@ -114,6 +116,30 @@ input:disabled{opacity:.55}
 
 <div class="toast" id="toast"></div>
 
+<div class="mask" id="shareMask">
+  <div class="mask-card" style="max-width:440px;text-align:center">
+    <h3>分享个人主页</h3>
+    <div id="shareUrlBox" style="font-size:13px;color:var(--gold);margin-bottom:12px;word-break:break-all"></div>
+    <div style="background:rgba(255,255,255,.03);border:1px dashed rgba(216,180,108,.25);border-radius:14px;padding:12px;min-height:200px;display:flex;align-items:center;justify-content:center">
+      <canvas id="posterCanvas" width="600" height="860" style="width:100%;max-width:280px;height:auto;border-radius:12px;display:none"></canvas>
+      <div id="posterLoading" style="color:var(--muted);font-size:13px">正在绘制分享海报…</div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+      <button class="btn gold" id="shareDl" style="flex:1">保存海报图片</button>
+      <button class="btn" id="shareCopy" style="flex:1">复制主页链接</button>
+      <button class="btn" id="shareClose" style="width:100%">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div class="mask" id="listMask">
+  <div class="mask-card" style="max-width:440px">
+    <h3 id="listTitle">列表</h3>
+    <div id="listBody" style="max-height:55vh;overflow-y:auto"></div>
+    <button class="btn" id="listClose" style="width:100%;margin-top:14px">关闭</button>
+  </div>
+</div>
+
 <!-- 合并确认弹窗 -->
 <div class="mask" id="mergeMask">
   <div class="mask-card">
@@ -209,7 +235,7 @@ input:disabled{opacity:.55}
     var leftPanel = '<div class="panel"><h3>个人资料</h3>'+
       '<div class="kv"><span>303号</span><span style="color:var(--gold)">'+esc(p.handle)+'</span></div>'+
       '<div class="kv"><span>注册时间</span><span>'+fmtDate(p.created_at)+'</span></div>'+
-      '<div class="kv"><span>关注 / 粉丝</span><span>'+d.following+' / '+d.followers+'</span></div>'+
+      '<div class="kv"><span>关注 / 粉丝</span><span><a href="javascript:void 0" id="leftFollowLink" style="color:var(--gold)">'+d.following+' / '+d.followers+'</a></span></div>'+
       (bindTags?'<div style="margin-top:12px;font-size:12px;color:var(--muted)">已绑定方式</div><div class="tags">'+bindTags+'</div>':'')+
       '</div>';
 
@@ -230,19 +256,24 @@ input:disabled{opacity:.55}
           '<div class="head-acts">'+headActs+'</div>'+
         '</div>'+
         '<div class="stats">'+
-          '<div class="stat"><b>'+d.following+'</b>关注</div>'+
-          '<div class="stat"><b>'+d.followers+'</b>粉丝</div>'+
+          '<div class="stat" id="statFollowing" style="cursor:pointer" title="查看关注列表"><b>'+d.following+'</b>关注</div>'+
+          '<div class="stat" id="statFollowers" style="cursor:pointer" title="查看粉丝列表"><b>'+d.followers+'</b>粉丝</div>'+
           '<span class="handle-pill" id="handlePill" title="点击复制主页链接">303号：'+esc(p.handle)+' ⎘</span>'+
         '</div>'+
         (p.notice?'<div class="notice-bar">📢 公告：'+esc(p.notice)+'</div>':'')+
+        (isSelf&&d.deletionRequestedAt?'<div class="notice-bar" style="border-left-color:var(--danger);background:rgba(226,104,92,.08)">⚠ 账号正在注销冷静期（7 天），逾期将永久注销并释放绑定方式。<button class="btn sm gold" id="btnCancelDel" style="margin-left:10px">立即撤销注销申请</button></div>':'')+
       '</div>'+
       '<div class="layout">'+leftPanel+tabs+'</div>';
 
     document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{ state.tab=b.dataset.tab; renderTab(); renderTabsActive(); });
     document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{ state.tab=b.dataset.go; render(); });
     $('handlePill').onclick=copyLink;
-    if ($('btnCopy')) $('btnCopy').onclick=copyLink;
-    if ($('btnCopy2')) $('btnCopy2').onclick=copyLink;
+    if ($('btnCopy')) $('btnCopy').onclick=openShare;
+    if ($('btnCopy2')) $('btnCopy2').onclick=openShare;
+    $('statFollowing').onclick=function(){ openFollowList('following'); };
+    $('statFollowers').onclick=function(){ openFollowList('followers'); };
+    if ($('leftFollowLink')) $('leftFollowLink').onclick=function(){ openFollowList('following'); };
+    if ($('btnCancelDel')) $('btnCancelDel').onclick=cancelDeletion;
     if ($('btnFollow')) $('btnFollow').onclick=toggleFollow;
     renderTab();
   }
@@ -251,43 +282,165 @@ input:disabled{opacity:.55}
     document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===state.tab));
   }
 
+  function profileUrl(){
+    return 'https://303329.xyz/'+(state.data.profile.handle||handle);
+  }
   function copyLink(){
-    var url='https://303329.xyz/'+(state.data.profile.handle||handle);
+    var url=profileUrl();
     if(navigator.clipboard&&navigator.clipboard.writeText){
       navigator.clipboard.writeText(url).then(()=>toast('主页链接已复制：'+url)).catch(()=>prompt('复制你的主页链接：',url));
     }else prompt('复制你的主页链接：',url);
   }
 
+  /* 打开分享弹窗并 canvas 绘制海报（头像 + 昵称 + 303号 + 二维码） */
+  function openShare(){
+    var url=profileUrl();
+    $('shareUrlBox').textContent=url;
+    $('shareMask').classList.add('on');
+    $('posterCanvas').style.display='none';
+    $('posterLoading').style.display='block';
+    drawPoster(url).then(function(){
+      $('posterLoading').style.display='none';
+      $('posterCanvas').style.display='block';
+    }).catch(function(){
+      $('posterLoading').textContent='海报绘制失败，请复制链接分享';
+    });
+  }
+  function loadImg(src){
+    return new Promise(function(resolve,reject){
+      var im=new Image(); im.crossOrigin='anonymous';
+      im.onload=function(){resolve(im);}; im.onerror=reject; im.src=src;
+    });
+  }
+  async function drawPoster(url){
+    var c=$('posterCanvas'), ctx=c.getContext('2d');
+    var W=c.width,H=c.height;
+    ctx.fillStyle='#161310'; ctx.fillRect(0,0,W,H);
+    var g=ctx.createLinearGradient(0,0,W,H);
+    g.addColorStop(0,'#2b2218'); g.addColorStop(0.55,'#1d1813'); g.addColorStop(1,'#15120f');
+    ctx.fillStyle=g; ctx.fillRect(20,20,W-40,H-40);
+    ctx.strokeStyle='rgba(216,180,108,.5)'; ctx.lineWidth=2; ctx.strokeRect(20,20,W-40,H-40);
+    ctx.fillStyle='#d8b46c'; ctx.font='italic 28px Georgia, serif'; ctx.fillText('303329.xyz',52,80);
+    ctx.fillStyle='rgba(216,180,108,.5)'; ctx.font='14px sans-serif'; ctx.fillText('个人主页 · PERSONAL SPACE',52,108);
+
+    var p=state.data.profile;
+    var cx=W/2, cy=250, r=76;
+    ctx.save(); ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.closePath(); ctx.clip();
+    var drew=false;
+    if(p.avatar_url){
+      try{ var im=await loadImg(p.avatar_url); ctx.drawImage(im,cx-r,cy-r,r*2,r*2); drew=true; }catch(e){}
+    }
+    if(!drew){
+      var ag=ctx.createLinearGradient(cx-r,cy-r,cx+r,cy+r); ag.addColorStop(0,'#e6c57f'); ag.addColorStop(1,'#b48b3f');
+      ctx.fillStyle=ag; ctx.fillRect(cx-r,cy-r,r*2,r*2);
+      ctx.fillStyle='#1b1612'; ctx.font='bold 68px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText((p.username||'U').slice(0,1).toUpperCase(),cx,cy+4);
+    }
+    ctx.restore();
+    ctx.beginPath(); ctx.arc(cx,cy,r+3,0,Math.PI*2); ctx.strokeStyle='rgba(216,180,108,.6)'; ctx.lineWidth=2; ctx.stroke();
+
+    ctx.textAlign='center'; ctx.textBaseline='alphabetic';
+    ctx.fillStyle='#f0ebe3'; ctx.font='bold 38px sans-serif';
+    ctx.fillText(p.username||'用户',cx,392,480);
+    ctx.fillStyle='#b9afa0'; ctx.font='20px sans-serif';
+    ctx.fillText((p.bio||'欢迎访问我的个人空间').slice(0,24),cx,434,480);
+    ctx.fillStyle='#d8b46c'; ctx.font='18px monospace';
+    ctx.fillText('303号：'+(p.handle||''),cx,474);
+
+    if(typeof qrcode==='function'){
+      var qr=qrcode(0,'M'); qr.addData(url); qr.make();
+      var n=qr.getModuleCount(), box=210, cell=box/n, qx=cx-box/2, qy=515;
+      ctx.fillStyle='#ffffff'; ctx.fillRect(qx-12,qy-12,box+24,box+24);
+      ctx.fillStyle='#161310';
+      for(var row=0;row<n;row++)for(var col=0;col<n;col++){ if(qr.isDark(row,col)) ctx.fillRect(qx+col*cell,qy+row*cell,Math.ceil(cell),Math.ceil(cell)); }
+    }
+    ctx.fillStyle='#cfc6b8'; ctx.font='18px sans-serif';
+    ctx.fillText('扫码或长按识别，访问我的个人主页',cx,790);
+  }
+
+  /* 关注 / 粉丝列表 */
+  async function openFollowList(kind){
+    if(!state.data){return;}
+    if(!wbAuth.isLoggedIn()){ toast('登录后可查看关注与粉丝列表'); wbAuth.goLogin(location.pathname.slice(1)); return; }
+    $('listTitle').textContent=kind==='followers'?'粉丝列表':'关注列表';
+    $('listBody').innerHTML='<div class="hint">加载中…</div>';
+    $('listMask').classList.add('on');
+    var r=await wbAuth.api('follow_lists',{kind:kind,userId:state.data.profile.id});
+    var list=(r&&r.list)||[];
+    if(!list.length){$('listBody').innerHTML='<div class="empty-box" style="padding:28px">这里空空如也</div>';return;}
+    $('listBody').innerHTML=list.map(function(u){
+      var av=u.avatar_url?'<img src="'+esc(u.avatar_url)+'" style="width:100%;height:100%;object-fit:cover">' : esc((u.username||'U').slice(0,1).toUpperCase());
+      return '<a href="/'+esc(u.handle||'')+'" style="display:flex;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)">'+
+        '<div style="width:40px;height:40px;border-radius:50%;overflow:hidden;background:var(--gold-soft);display:grid;place-items:center;color:var(--gold);font-weight:700;flex:0 0 auto">'+av+'</div>'+
+        '<div style="min-width:0;flex:1"><div style="font-weight:600;font-size:14px">'+esc(u.username)+'</div><div class="hint" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(u.bio||('303号 '+u.handle))+'</div></div></a>';
+    }).join('');
+  }
+
+  async function cancelDeletion(){
+    var r=await wbAuth.api('cancel_deletion',{});
+    if(r&&r.ok){ toast('已撤销注销申请，账号恢复正常'); load(); }
+    else toast((r&&r.error)||'撤销失败');
+  }
+
   async function toggleFollow(){
     if(!wbAuth.isLoggedIn()){ wbAuth.goLogin(location.pathname.slice(1)); return; }
-    var myAcc = wbAuth.account();
     var targetId = state.data.profile.id;
     var following = state.data.isFollowing;
     var btn=$('btnFollow'); btn.disabled=true;
-    // 走 Supabase REST（follows 表已有 anon 读写策略，第一阶段兼容）
-    var KEY='sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg';
-    var base='https://znqiksqldqthcnlbrwzi.supabase.co/rest/v1/follows';
-    try{
-      if(following){
-        await fetch(base+'?follower_id=eq.'+encodeURIComponent(myAcc.id)+'&following_id=eq.'+encodeURIComponent(targetId),{method:'DELETE',headers:{apikey:KEY,Authorization:'Bearer '+KEY}});
-      }else{
-        await fetch(base,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:JSON.stringify({follower_id:myAcc.id,following_id:targetId})});
-      }
-    }catch(e){}
+    var r=await wbAuth.api(following?'unfollow':'follow',{targetId:targetId});
     btn.disabled=false;
+    if(!r||!r.ok){ toast((r&&r.error)||'操作失败'); return; }
+    if(!following) toast('已关注，对方会收到通知');
     load();
   }
 
   function renderTab(){
     var body=$('tabBody'); if(!body)return;
-    var d=state.data,p=d.profile;
-    if(state.tab==='home'){
-      body.innerHTML='<div class="empty-box"><div class="ico">📝</div><div style="font-size:14px;margin-bottom:6px">动态功能即将上线</div><div style="font-size:12px">这里将展示 TA 最近发布的动态</div></div>';
-      return;
-    }
+    if(state.tab==='home') return renderHomeTab(body);
     if(state.tab==='settings') return renderSettings(body);
     if(state.tab==='bind') return renderBinds(body);
     if(state.tab==='security') return renderSecurity(body);
+  }
+
+  async function renderHomeTab(body){
+    body.innerHTML='<div class="hint">正在加载 TA 的游戏与直播动态…</div>';
+    var r=await wbAuth.api('home_feed',{handle:state.data.profile.handle||handle});
+    var g=(r&&r.gaming)||{totalGames:0,bestScore:0,bestAccuracy:0,rank:null,recent:[]};
+    var live=(r&&r.liveNow)||[], reps=(r&&r.replays)||[];
+    var html='';
+    if(live.length){
+      html+='<div style="background:rgba(79,183,131,.09);border:1px solid rgba(79,183,131,.35);border-radius:14px;padding:16px;margin-bottom:18px">'+
+        '<div style="font-size:13px;color:var(--ok);font-weight:600;margin-bottom:8px">● 正在直播中</div>'+
+        live.map(function(l){
+          return '<a href="/live.html?code='+encodeURIComponent(l.code)+'" style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;color:var(--fg)"><span>'+esc(l.title||'直播房间')+'</span><span style="color:var(--gold);font-size:12px">'+(l.viewer_count||0)+' 人在看 · 进入 →</span></a>';
+        }).join('')+'</div>';
+    }
+    html+='<h4 style="margin:0 0 12px;font-size:14px;color:var(--muted);font-weight:600">🎮 游戏高光 · 12班合成大西瓜</h4>'+
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin-bottom:14px">'+
+        '<div style="background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:14px;text-align:center"><div style="font-size:24px;font-weight:700;color:var(--gold)">'+g.bestScore+'</div><div class="hint">最高分</div></div>'+
+        '<div style="background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:14px;text-align:center"><div style="font-size:24px;font-weight:700;color:var(--gold)">'+(g.rank?'第 '+g.rank+' 名':'—')+'</div><div class="hint">历史最高排名</div></div>'+
+        '<div style="background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:14px;text-align:center"><div style="font-size:24px;font-weight:700;color:var(--gold)">'+g.bestAccuracy+'%</div><div class="hint">最高答题正确率</div></div>'+
+        '<div style="background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:14px;text-align:center"><div style="font-size:24px;font-weight:700;color:var(--gold)">'+g.totalGames+'</div><div class="hint">上榜次数</div></div>'+
+      '</div>';
+    if(g.recent&&g.recent.length){
+      html+='<div class="hint" style="margin-bottom:20px">最近成绩：'+g.recent.map(function(s){return '<span style="display:inline-block;margin:2px 6px 2px 0;padding:2px 8px;border-radius:8px;background:rgba(255,255,255,.04)">'+s.score+'分'+(s.accuracy!=null?' ('+Math.round(s.accuracy)+'%)':'')+'</span>';}).join('')+'</div>';
+    }else{
+      html+='<div class="hint" style="margin-bottom:20px">TA 还没有以账号身份写入排行榜成绩，登录后在游戏结算时保存即可点亮这里。</div>';
+    }
+
+    html+='<h4 style="margin:0 0 12px;font-size:14px;color:var(--muted);font-weight:600">📺 直播回放</h4>';
+    if(reps.length){
+      html+='<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-bottom:22px">'+reps.map(function(v){
+        var dur=v.duration_sec?Math.floor(v.duration_sec/60)+'分'+(v.duration_sec%60)+'秒':'';
+        return '<a href="/live.html" style="display:block;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:13px;color:var(--fg)"><div style="font-size:13px;font-weight:600;margin-bottom:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(v.title||'直播回放')+'</div><div class="hint">'+dur+' · '+fmtDate(v.created_at)+'</div></a>';
+      }).join('')+'</div>';
+    }else{
+      html+='<div class="empty-box" style="padding:22px;margin-bottom:20px;font-size:13px">暂无公开的直播回放</div>';
+    }
+
+    html+='<h4 style="margin:0 0 12px;font-size:14px;color:var(--muted);font-weight:600">📝 个人动态</h4>'+
+      '<div class="empty-box" style="padding:30px"><div class="ico" style="font-size:26px">✨</div><div style="font-size:13.5px">动态功能正在筹备中，敬请期待</div></div>';
+    body.innerHTML=html;
   }
 
   function renderSettings(body){
@@ -328,6 +481,7 @@ input:disabled{opacity:.55}
     };
     $('sAvatar').onchange=async function(e){
       var f=e.target.files&&e.target.files[0]; if(!f)return;
+      if(f.size>3*1024*1024){ toast('头像图片请小于 3MB'); return; }
       toast('正在上传头像…');
       var KEY='sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg';
       var path='avatar/'+p.id+'/u_'+Date.now()+'.jpg';
@@ -343,7 +497,7 @@ input:disabled{opacity:.55}
     var ov=state.overview;
     if(!ov){body.innerHTML='<div class="empty-box">加载中…</div>';return;}
     var icons={phone:'📱',email:'📧',wechat:'💬'};
-    var html='<div class="hint" style="margin-bottom:10px">绑定后，用手机号、邮箱、微信任意一种方式登录都会进入同一个账号。绑定过程需完成平台验证码/授权验证。</div>';
+    var html='<div class="hint" style="margin-bottom:10px">绑定后，用手机号、邮箱、微信任意一种方式登录都会进入同一个账号。建议至少绑定两种，防止单一方式失效后无法找回账号。</div>';
     ov.binds.list.forEach(function(b){
       html+='<div class="bind-row">'+
         '<div class="bind-ico">'+icons[b.kind]+'</div>'+
@@ -353,10 +507,11 @@ input:disabled{opacity:.55}
           (b.bound?'<button class="btn sm danger" data-unbind="'+b.kind+'">解绑</button>':'')+
         '</div></div>';
     });
+    if(ov.binds.count<2) html+='<div class="cooldown" style="color:var(--fg)">💡 安全提示：当前只绑定了 1 种登录方式，建议再绑定一种（如手机号或邮箱）作为找回凭证。</div>';
     if(ov.mergeCooldownLeft>0){
       html+='<div class="cooldown">⏳ 账号合并冷却中：剩余约 '+fmtCooldown(ov.mergeCooldownLeft)+'（每 24 小时最多合并一次）</div>';
     }else{
-      html+='<div class="hint">说明：绑定一种已被其他账号使用的手机号/邮箱/微信时，验证后系统会询问是否合并两个账号。合并以「当前登录的账号」为主，合并频率为每 24 小时一次。</div>';
+      html+='<div class="hint">说明：绑定一种已被其他账号使用的手机号/邮箱/微信时，验证后系统会询问是否合并两个账号。合并以「当前登录的账号」为主，需本人二次验证，且每 24 小时限一次。</div>';
     }
     body.innerHTML=html;
     body.querySelectorAll('[data-bind]').forEach(b=>b.onclick=()=>startBind());
@@ -376,59 +531,143 @@ input:disabled{opacity:.55}
     wbAuth.goBind(r.ticket,next);
   }
 
-  function renderSecurity(body){
+  var AUDIT_LABELS={login:'账号登录',bind:'绑定登录方式',unbind:'解绑登录方式',merge:'合并账号',change_handle:'修改 303号',sudo_verified:'完成本人安全验证',request_deletion:'申请注销账号',cancel_deletion:'撤销注销申请',follow:'关注用户',announce_post:'发布公告',admin_revoke_sessions:'管理员强制下线会话',admin_disable:'管理员禁用账号',admin_enable:'管理员恢复账号'};
+  function fmtUa(ua){ ua=String(ua||''); if(ua.includes('Edg/'))return 'Edge 浏览器'; if(ua.includes('Chrome/'))return 'Chrome 浏览器'; if(ua.includes('Safari/'))return 'Safari 浏览器'; return ua.slice(0,24)||'未知设备'; }
+
+  async function renderSecurity(body){
     var ov=state.overview;
     if(!ov){body.innerHTML='<div class="empty-box">加载中…</div>';return;}
-    var html='<div class="hint" style="margin-bottom:10px">当前账号的活跃登录会话。可下线其他不用的设备。</div>';
+    var html='<div class="hint" style="margin-bottom:10px">当前账号的活跃登录会话。发现陌生设备可立即下线。</div>';
     (ov.sessions||[]).forEach(function(s,i){
-      html+='<div class="sess-row"><div>设备 '+(i+1)+'<small>'+esc(s.user_agent||'未知浏览器')+'</small></div><div><small>'+fmtDateTime(s.created_at)+'</small> <button class="btn sm danger" data-rev="'+s.id+'" style="margin-left:6px">下线</button></div></div>';
+      html+='<div class="sess-row"><div>设备 '+(i+1)+'<small>'+esc(fmtUa(s.user_agent))+'</small></div><div><small>'+fmtDateTime(s.created_at)+'</small> <button class="btn sm danger" data-rev="'+s.id+'" style="margin-left:6px">下线</button></div></div>';
     });
+    var delAt=ov.deletionRequestedAt||state.data.deletionRequestedAt;
+    html+='<div style="margin-top:24px;border-top:1px solid var(--line);padding-top:18px">'+
+      '<h4 style="margin:0 0 8px;font-size:14px">账号注销</h4>'+
+      (delAt
+        ? '<div class="cooldown" style="border-color:rgba(226,104,92,.35);color:var(--danger)">账号已申请注销，处于 7 天冷静期（申请于 '+fmtDateTime(delAt)+'）。</div><button class="btn gold" id="btnCancelDel2" style="margin-top:10px">撤销注销申请</button>'
+        : '<div class="hint" style="margin-bottom:12px">注销后有 7 天冷静期，期间用已绑方式登录可随时撤销；满 7 天后永久注销并释放手机号/邮箱/微信绑定。操作前需验证本人身份。</div><button class="btn danger" id="btnReqDel">申请注销账号</button>')+
+      '</div>';
+    html+='<div style="margin-top:24px;border-top:1px solid var(--line);padding-top:18px"><h4 style="margin:0 0 10px;font-size:14px">安全日志（最近 30 条）</h4><div id="auditBox"><div class="hint">加载中…</div></div></div>';
     body.innerHTML=html;
+
     body.querySelectorAll('[data-rev]').forEach(b=>b.onclick=async function(){
       var r=await wbAuth.api('revoke_session',{id:b.dataset.rev});
       if(r&&r.ok){toast('已下线该会话');loadOverview().then(()=>render());}
     });
+    var bc1=$('btnCancelDel2'); if(bc1)bc1.onclick=cancelDeletion;
+    var rd=$('btnReqDel');
+    if(rd)rd.onclick=function(){
+      if(!confirm('申请注销前需要先完成一次本人安全验证，确定继续？'))return;
+      sessionStorage.setItem('crs_sudo_return',JSON.stringify({kind:'delete'}));
+      wbAuth.goSudo('u.html?handle='+(state.data.profile.handle||handle)).then(function(r){ if(r&&r.error)toast(r.error); });
+    };
+    var ar=await wbAuth.api('my_audit_logs');
+    var logs=(ar&&ar.logs)||[];
+    $('auditBox').innerHTML=logs.length?logs.map(function(l){
+      return '<div class="sess-row" style="padding:9px 0"><div>'+esc(AUDIT_LABELS[l.action]||l.action)+'<small>'+esc(fmtUa(l.user_agent))+'</small></div><small>'+fmtDateTime(l.created_at)+'</small></div>';
+    }).join(''):'<div class="hint">暂无安全记录</div>';
   }
 
-  /* 绑定回来后的结果处理：成功提示 or 弹出合并确认 */
+  /* 合并确认（带 Sudo 本人二次验证） */
+  function openMergeConfirm(bt, otherInfo, contactLabel, cooldownLeft, sudoTicket){
+    state.pendingTicket=bt;
+    state.sudoTicket=sudoTicket||null;
+    var otherTxt=otherInfo?('账号「'+otherInfo.username+'」'):'另一个账号';
+    $('mergeDesc').textContent='你要绑定的'+contactLabel+'已绑定在'+otherTxt+'名下。合并后，聊天、群关系、关注、排行榜成绩和全部登录方式都将归入「当前登录账号」。';
+    if(sudoTicket){
+      $('mergeWarn').textContent='✓ 已完成本人身份验证（10 分钟内有效），点击下方按钮立即合并。合并不可撤销。';
+      $('mergeWarn').style.color='var(--ok)';
+      $('mergeOk').textContent='确认合并';
+      $('mergeOk').disabled=false;
+    }else{
+      $('mergeWarn').textContent=cooldownLeft>0?('当前处于合并冷却期（剩余 '+fmtCooldown(cooldownLeft)+'），暂时不能合并。'):'为保护账号安全，合并前需重新验证一次当前账号本人的手机/邮箱/微信。';
+      $('mergeWarn').style.color='var(--danger)';
+      $('mergeOk').textContent=cooldownLeft>0?'冷却中':'验证本人身份并继续';
+      $('mergeOk').disabled=cooldownLeft>0;
+    }
+    $('mergeMask').classList.add('on');
+  }
+
   async function checkBindReturn(){
+    if(!wbAuth.isLoggedIn())return;
     var u=new URL(location.href);
     var bt=u.searchParams.get('bind_ticket');
-    if(!bt)return;
+    var sudoCtx=null;
+    try{ sudoCtx=JSON.parse(sessionStorage.getItem('crs_sudo_return')||'null'); }catch(e){}
+    if(sudoCtx) sessionStorage.removeItem('crs_sudo_return');
+    if(!bt) return;
+
     u.searchParams.delete('bind_ticket');
-    history.replaceState(null,'',u.pathname+(u.search?'?'+u.search.slice(1):''));
-    if(!wbAuth.isLoggedIn())return;
+    history.replaceState(null,'',u.pathname+(u.search?u.search:''));
     var r=await wbAuth.api('bind_ticket_status',{ticket:bt});
+
+    // 情况 A：刚从「合并安全验证」或「注销安全验证」跳回来
+    if(sudoCtx){
+      if(r&&r.ok&&r.status==='sudo_ok'){
+        if(sudoCtx.kind==='merge'&&sudoCtx.mergeTicket){
+          var sr=await wbAuth.api('bind_ticket_status',{ticket:sudoCtx.mergeTicket});
+          openMergeConfirm(sudoCtx.mergeTicket, sr&&sr.other, (sr&&sr.contactLabel)||'该登录方式', (sr&&sr.mergeCooldownLeft)||0, bt);
+        }else if(sudoCtx.kind==='delete'){
+          if(confirm('本人验证已通过。确认提交注销申请？提交后有 7 天冷静期可随时撤销，满 7 天将永久注销账号。')){
+            var dr=await wbAuth.api('request_deletion',{sudoTicket:bt});
+            if(dr&&dr.ok){ toast('已提交注销申请（7 天冷静期）'); load(); }
+            else toast((dr&&dr.error)||'注销申请失败');
+          }
+        }
+      }else{
+        toast('安全验证未完成或票据已失效，请重新操作');
+      }
+      return;
+    }
+
+    // 情况 B：普通绑定回跳
     if(!r||!r.ok){toast('绑定结果查询失败');return;}
     if(r.status==='done'){
       toast(r.outcome==='already'?'该方式已绑定在当前账号上':'绑定成功！现在可用该方式登录同一账号');
       loadOverview().then(()=>{state.tab='bind';render();});
     }else if(r.status==='pending_merge'){
-      state.pendingTicket=bt;
-      var otherTxt=r.other?('账号「'+r.other.username+'」'):'另一个账号';
-      $('mergeDesc').textContent='你要绑定的'+r.contactLabel+'已绑定在'+otherTxt+'名下。如果合并，两个账号的所有聊天、群关系、关注和登录方式将合并为「当前登录账号」。';
-      $('mergeWarn').textContent=r.mergeCooldownLeft>0?('当前处于合并冷却期（剩余 '+fmtCooldown(r.mergeCooldownLeft)+'），暂时不能合并。'):'⚠ 合并不可撤销，且每 24 小时只能执行一次。';
-      $('mergeOk').disabled=r.mergeCooldownLeft>0;
-      $('mergeMask').classList.add('on');
+      openMergeConfirm(bt,r.other,r.contactLabel||'该登录方式',r.mergeCooldownLeft||0,null);
     }
   }
   $('mergeNo').onclick=async function(){
     if(state.pendingTicket)await wbAuth.api('merge_cancel',{ticket:state.pendingTicket});
-    $('mergeMask').classList.remove('on');state.pendingTicket=null;
+    $('mergeMask').classList.remove('on');state.pendingTicket=null;state.sudoTicket=null;
   };
   $('mergeOk').onclick=async function(){
+    // 尚未做 sudo 验证：先去验证
+    if(!state.sudoTicket){
+      sessionStorage.setItem('crs_sudo_return',JSON.stringify({kind:'merge',mergeTicket:state.pendingTicket}));
+      $('mergeMask').classList.remove('on');
+      var sr=await wbAuth.goSudo('u.html?handle='+(state.data.profile.handle||handle));
+      if(sr&&sr.error)toast(sr.error);
+      return;
+    }
     var btn=$('mergeOk');btn.disabled=true;btn.textContent='合并中…';
-    var r=await wbAuth.api('merge_confirm',{ticket:state.pendingTicket});
+    var r=await wbAuth.api('merge_confirm',{ticket:state.pendingTicket,sudoTicket:state.sudoTicket});
     btn.textContent='确认合并';
     if(r&&r.ok){
-      $('mergeMask').classList.remove('on');
-      toast('合并完成，所有数据已归入当前账号');
+      $('mergeMask').classList.remove('on');state.pendingTicket=null;state.sudoTicket=null;
+      toast('合并完成，所有数据（含游戏成绩）已归入当前账号');
       wbAuth.refresh().then(()=>load());
     }else{
+      btn.disabled=false;
+      $('mergeWarn').style.color='var(--danger)';
       $('mergeWarn').textContent=(r&&r.error)||'合并失败';
+      if(r&&r.code==='sudo_required')state.sudoTicket=null;
     }
   };
 
+  $('shareClose').onclick=function(){$('shareMask').classList.remove('on');};
+  $('shareCopy').onclick=copyLink;
+  $('shareDl').onclick=function(){
+    var c=$('posterCanvas'); if(c.style.display==='none'){toast('海报还在绘制中');return;}
+    var a=document.createElement('a'); a.download='303329主页-'+(state.data.profile.handle||'')+'.png'; a.href=c.toDataURL('image/png'); a.click();
+  };
+  $('listClose').onclick=function(){$('listMask').classList.remove('on');};
+
+  function mountBell(){ if(window.wbAuth) wbAuth.mountAccountWidget({slot:'#uBellSlot'}); else setTimeout(mountBell,150); }
+  mountBell();
   load();
 })();
 </script>
