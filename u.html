@@ -1312,10 +1312,11 @@ input:disabled{opacity:.55}
       sb.disabled=!m.allPassed;
       sb.textContent=m.allPassed?'符合全部条件 · 提交申请':'请先满足上方全部硬性条件';
     }
-    var cachedM=state.membersData&&state.membersData.myApply;
+    var cachedM=state._applyMetrics && (Date.now()-(state._applyMetricsTs||0)<60000) ? state._applyMetrics : null;
     if(cachedM) showCond(cachedM);
     else $('applyCondList').innerHTML='<div class="hint">正在自动检测…</div>';
-    var r=await wbAuth.api('members_overview',{});
+    var r=await wbAuth.api('members_overview',{includeMetrics:true});
+    if(r&&r.ok&&r.myApply){ state._applyMetrics=r.myApply; state._applyMetricsTs=Date.now(); }
     if(!$('applyMask').classList.contains('on'))return;
     var m=(r&&r.myApply)||cachedM;
     if(!m){ $('applyCondList').innerHTML='<div class="hint">检测数据加载失败，请关闭后重试</div>'; return; }
