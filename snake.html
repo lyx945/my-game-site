@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+<script>function safeTimeoutSignal(ms){ try{ if(window.AbortSignal && typeof window.AbortSignal['timeout']==='function') return window.AbortSignal['timeout'](ms); if(window.AbortController){ var c=new AbortController(); setTimeout(function(){ try{c.abort();}catch(e){} },ms); return c.signal; } }catch(e){} return undefined; }</script>
+
 <script src="/assets/diag-log.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -4522,7 +4524,7 @@ async function mpRefreshRooms(quiet){
   try{
     const res = await fetch(MP_ROOM_API +
       "?select=code,name,host,private,lives,drop,players&private=eq.false&order=updated_at.desc&limit=30",
-      { headers: LB_HEAD, cache:"no-store", signal:AbortSignal.timeout(10000) });
+      { headers: LB_HEAD, cache:"no-store", signal:safeTimeoutSignal(10000) });
     if(!res.ok) throw new Error("HTTP " + res.status);
     const rows = await res.json();
     if(!rows.length){ box.innerHTML = '<div class="lb-empty">暂无公开房间<br>创建一个吧</div>'; return; }
@@ -4568,13 +4570,13 @@ function mpSyncRoomNow(retry){
   fetch(MP_ROOM_API, {
     method: "POST",
     headers:Object.assign({}, LB_HEAD, {"Prefer":"return=minimal"}),
-    body: JSON.stringify(payload), signal: AbortSignal.timeout(8000)
+    body: JSON.stringify(payload), signal: safeTimeoutSignal(8000)
   }).then(function(res){
     if(res.status === 409){                 // 已存在 → 改 PATCH 更新
       return fetch(MP_ROOM_API + "?code=eq." + encodeURIComponent(mpRoom), {
         method: "PATCH",
         headers:Object.assign({}, LB_HEAD, {"Prefer":"return=minimal"}),
-        body: JSON.stringify(payload), signal: AbortSignal.timeout(8000)
+        body: JSON.stringify(payload), signal: safeTimeoutSignal(8000)
       });
     }
     return res;
@@ -4820,7 +4822,7 @@ async function mpAllocRoomCode(){
   let used = new Set();
   try{
     const res = await fetch(MP_ROOM_API + "?select=code,updated_at&limit=1000",
-      { headers:LB_HEAD, cache:"no-store", signal:AbortSignal.timeout(6000) });
+      { headers:LB_HEAD, cache:"no-store", signal:safeTimeoutSignal(6000) });
     const rows = await res.json();
     const now = Date.now();
     (rows || []).forEach(function(r){
@@ -4916,7 +4918,7 @@ async function mpConnect(code, isCreate){
     // 从房间表读规则（私人房间不在列表，但可用码加入）
     try{
       const res = await fetch(MP_ROOM_API + "?code=eq." + encodeURIComponent(code) +
-        "&select=host,lives,drop,name,ai_level,diff", { headers:LB_HEAD, cache:"no-store", signal:AbortSignal.timeout(8000) });
+        "&select=host,lives,drop,name,ai_level,diff", { headers:LB_HEAD, cache:"no-store", signal:safeTimeoutSignal(8000) });
       const rows = await res.json();
       if(rows && rows[0]){
         mpHost = rows[0].host || "";
@@ -5415,7 +5417,7 @@ async function diagUpload(){
       method:"POST",
       headers:Object.assign({}, LB_HEAD, {"Prefer":"return=minimal"}),
       body:JSON.stringify(sess),
-      signal:AbortSignal.timeout(10000)
+      signal:safeTimeoutSignal(10000)
     });
   }catch(e){
     // 失败兜底：存本地，下次不错过
@@ -5438,7 +5440,7 @@ async function diagFlushPending(){
         await fetch(SESSION_API, {
           method:"POST",
           headers:Object.assign({}, LB_HEAD, {"Prefer":"return=minimal"}),
-          body:JSON.stringify(sess), signal:AbortSignal.timeout(8000)
+          body:JSON.stringify(sess), signal:safeTimeoutSignal(8000)
         });
       }catch(e){ break; }
     }
@@ -5655,7 +5657,7 @@ async function lbLoad(){
   try{
     const res = await fetch(
       LB_API + "?select=name,score,snake_len,mode&order=score.desc&limit=20",
-      { headers: LB_HEAD, cache: "no-store", signal: AbortSignal.timeout(12000) }
+      { headers: LB_HEAD, cache: "no-store", signal: safeTimeoutSignal(12000) }
     );
     if(!res.ok) throw new Error("HTTP " + res.status);
     const rows = await res.json();
@@ -5681,7 +5683,7 @@ async function lbAdd(){
     const res = await fetch(LB_API, {
       method: "POST", headers: LB_HEAD,
       body: JSON.stringify({ name: name, score: score, snake_len: snake.length, mode: mode }),
-      signal: AbortSignal.timeout(7000)
+      signal: safeTimeoutSignal(7000)
     });
     if(!res.ok) throw new Error("HTTP " + res.status);
     try{ localStorage.setItem(LB_NAME_KEY, name); }catch(e){}

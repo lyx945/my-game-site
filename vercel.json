@@ -1,5 +1,46 @@
 {
   "rewrites": [
-    { "source": "/:handle([a-zA-Z0-9]{8})", "destination": "/u.html?handle=:handle" }
+    {
+      "source": "/:handle([a-zA-Z0-9]{8})",
+      "destination": "/u.html?handle=:handle"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/assets/avatars/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/assets/banners/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/assets/wb-auth.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400"
+        }
+      ]
+    },
+    {
+      "source": "/assets/diag-log.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400"
+        }
+      ]
+    }
   ]
 }

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+<link rel="preconnect" href="https://znqiksqldqthcnlbrwzi.supabase.co" crossorigin>
 <script>
 (function(){
   try{
@@ -18,21 +19,17 @@
         .then(function(r){return r.json();}).then(function(res){
           if(res&&res.ok&&res.token){
             try{
+try{var __ks=[];for(var __i=0;__i<localStorage.length;__i++){var __k=localStorage.key(__i);if(__k&&__k.indexOf('wb_pcache_v1_')===0)__ks.push(__k);}for(var __j=0;__j<__ks.length;__j++)localStorage.removeItem(__ks[j]);}catch(e){}
               localStorage.setItem('wb_session_token',res.token);
               localStorage.setItem('wb_account',JSON.stringify(res.account));
               localStorage.setItem('qiaohua_session',JSON.stringify({id:res.account.id,username:res.account.username,role:res.account.role}));
             }catch(e){}
-            /* 登录换票成功瞬间就开始后台预热个人主页全部数据并预取主页文档 */
+            /* 换票成功立即开始预热个人主页数据，Promise 交给 wb-auth.js 统一复用与缓存 */
             try{
-              var tok=res.token;
-              fetch(BR,{method:'POST',headers:{'apikey':KEY,'Content-Type':'application/json','x-session-token':tok},body:JSON.stringify({action:'profile_bootstrap'})})
-                .then(function(r){return r.json();}).then(function(b){
-                  if(b&&b.ok&&res.account&&res.account.id){
-                    localStorage.setItem('wb_pcache_v1_'+res.account.id,JSON.stringify({v:1,uid:res.account.id,ts:Date.now(),data:b}));
-                  }
-                }).catch(function(){});
-              var h=res.account&&res.account.handle;
-              if(h&&document.head){var pl=document.createElement('link');pl.rel='prefetch';pl.href='/'+h;document.head.appendChild(pl);}
+              window.__wbEarlyBundlePromise=fetch(BR,{method:'POST',headers:{'apikey':KEY,'Content-Type':'application/json','x-session-token':res.token},body:JSON.stringify({action:'profile_bootstrap'})})
+                .then(function(r){return r.json();}).catch(function(){return null;});
+              var __ph=res.account&&res.account.handle;
+              if(__ph&&document.head){var __pl=document.createElement('link');__pl.rel='prefetch';__pl.href='/'+__ph;document.head.appendChild(__pl);}
             }catch(e){}
             window.dispatchEvent(new CustomEvent('wb-auth-changed',{detail:res.account}));
             return res;
@@ -1213,7 +1210,7 @@ function loadNotices(force){
   fetch('https://znqiksqldqthcnlbrwzi.supabase.co/rest/v1/site_announcements?select=id,title,content,created_at&active=eq.true&order=created_at.desc',{
     cache:'no-store',
     headers:{'apikey':'sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg','Authorization':'Bearer sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg'},
-    signal:AbortSignal.timeout(35000)
+    signal:(window.wbAuth&&wbAuth.timeoutSignal?wbAuth.timeoutSignal(35000):undefined)
   }).then(function(r){ if(!r.ok)throw new Error('HTTP '+r.status); return r.json(); }).then(function(rows){
     clearTimeout(guard);
     if(!Array.isArray(rows))throw new Error('数据格式异常');

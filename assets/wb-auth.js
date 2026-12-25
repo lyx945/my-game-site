@@ -31,6 +31,18 @@
   }
   function readJSON(k) { try { return JSON.parse(ls(k) || 'null'); } catch (e) { return null; } }
 
+  function timeoutSignal(ms) {
+    try {
+      if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') return AbortSignal.timeout(ms);
+      if (typeof AbortController !== 'undefined') {
+        var c = new AbortController();
+        setTimeout(function () { try { c.abort(); } catch (_) {} }, ms);
+        return c.signal;
+      }
+    } catch (e) {}
+    return undefined;
+  }
+
   /* ---------- API ---------- */
   var CACHE_DIRTY_ACTIONS = {
     update_profile: 1, change_handle: 1, bind_verify: 1, unbind: 1, merge_confirm: 1,
@@ -46,7 +58,7 @@
       method: 'POST',
       headers: headers,
       priority: opts.priority || undefined,
-      signal: opts.timeoutMs ? AbortSignal.timeout(opts.timeoutMs) : undefined,
+      signal: opts.timeoutMs ? timeoutSignal(opts.timeoutMs) : undefined,
       body: JSON.stringify(Object.assign({ action: action }, body || {}))
     }).then(function (r) { return r.json().catch(function () { return { ok: false, error: 'HTTP ' + r.status }; }); })
       .then(function (res) {
@@ -120,6 +132,8 @@
   function dlog(tag, obj) { try { if (window.diagLog) window.diagLog(tag, obj); } catch (e) {} }
 
   function saveSession(tokenStr, acc) {
+    var prevA = account();
+    if (prevA && prevA.id && (!acc || prevA.id !== acc.id)) { try { clearProfileCaches(); } catch (e) {} }
     dlog('auth_save_session', { uid: acc && acc.id, username: acc && acc.username, handle: acc && acc.handle, role: acc && acc.role, tokenLen: tokenStr ? tokenStr.length : 0 });
     ls(LS_TOKEN, tokenStr);
     ls(LS_ACCOUNT, JSON.stringify(acc));
@@ -138,7 +152,15 @@
   function exchangeFromUrl() {
     if (window.__wbExchangePromise) {
       return window.__wbExchangePromise.then(function (res) {
-        if (!res || !res.ok || !res.token) { clearSession(); return null; }
+        if (!res || !res.ok || !res.token) {
+          dlog('exchange_failed_keep_existing', res);
+          if (!token()) clearSession();
+          else {
+            try { uniToast('登录链接已失效，已保留你当前的登录状态'); } catch (e) {}
+            try { window.dispatchEvent(new CustomEvent('wb-auth-changed', { detail: account() })); } catch (e) {}
+          }
+          return account() || null;
+        }
         var next = window.__wbEarlyNext || '';
         prewarmAfterLogin(res.account);
         if (next && /^[\w\-./?=&%]+$/.test(next) && next.indexOf('//') !== 0) {
@@ -172,7 +194,12 @@
       });
     }
     return doExchange(1).then(function (res) {
-      if (!res || !res.ok || !res.token) { dlog('exchange_failed', res); clearSession(); return null; }
+      if (!res || !res.ok || !res.token) {
+        dlog('exchange_failed', res);
+        if (!token()) clearSession();
+        else { try { uniToast('登录链接已失效，已保留你当前的登录状态'); } catch (e) {} }
+        return account() || null;
+      }
       saveSession(res.token, res.account);
       prewarmAfterLogin(res.account);
       dlog('exchange_ok', { uid: res.account && res.account.id });
@@ -187,6 +214,26 @@
       return res.account;
     });
   }
+
+
+  /* 跨标签页会话同步：其他标签页退出或切换账号时，本标签页立即同步（不会自己触发自己） */
+  var _memTokenSync = ls(LS_TOKEN);
+  window.addEventListener('storage', function (e) {
+    try {
+      if (e.key !== LS_TOKEN && e.key !== null) return;
+      var cur = ls(LS_TOKEN);
+      if (cur === _memTokenSync) return;
+      _memTokenSync = cur;
+      if (!cur) {
+        clearSession();
+        if (document.body && document.body.getAttribute('data-wb-reload-on-login') === '1') location.reload();
+      } else {
+        clearProfileCaches();
+        try { window.dispatchEvent(new CustomEvent('wb-auth-changed', { detail: account() })); } catch (_) {}
+        if (document.body && document.body.getAttribute('data-wb-reload-on-login') === '1') location.reload();
+      }
+    } catch (_) {}
+  });
 
   /* 校验当前会话是否仍然有效（账号被注销/令牌过期时清本地） */
   function refresh() {
@@ -253,7 +300,10 @@
       if (bundle && bundle.pub && bundle.pub.profile && bundle.pub.profile.id !== acc.id) return;
       var wrap = { v: 1, uid: acc.id, ts: Date.now(), data: bundle };
       _memOwnCache = wrap;
-      ls(_ownCacheLsKey(acc.id), JSON.stringify(wrap));
+      var persistData = Object.assign({}, bundle);
+      if (bundle.overview) persistData.overview = Object.assign({}, bundle.overview, { sessions: null, _sessionsPending: true });
+      persistData.auditLogs = null;
+      ls(_ownCacheLsKey(acc.id), JSON.stringify({ v: 1, uid: acc.id, ts: wrap.ts, data: persistData }));
       /* 顺手预热头像图片与主页 HTML 文档 */
       var av = bundle && bundle.pub && bundle.pub.profile && bundle.pub.profile.avatar_url;
       if (av) { try { var im = new Image(); im.decoding = 'async'; im.src = av; } catch (e) {} }
@@ -308,6 +358,24 @@
     var selfH = String(acc.handle || '').toLowerCase();
     var isOwnReq = !h || h === selfH;
     var key = String(acc.id) + ':' + (isOwnReq ? '@self' : h);
+
+    /* 内联换票脚本提前发出的打包请求：统一接入本请求池，避免同一时刻打两次 */
+    if (!_bundleInflight[key] && isOwnReq && window.__wbEarlyBundlePromise) {
+      var earlyP = window.__wbEarlyBundlePromise;
+      window.__wbEarlyBundlePromise = null;
+      var epochE = _cacheEpoch;
+      _bundleInflight[key] = Promise.resolve(earlyP).then(function (res) {
+        if (res && res.ok) {
+          if (epochE === _cacheEpoch) _writeOwnBundleCache(res);
+          return res;
+        }
+        return { ok: false, error: 'early_bundle_failed' };
+      }).catch(function () { return { ok: false, error: 'early_bundle_failed' }; }).then(function (r) {
+        delete _bundleInflight[key];
+        return r;
+      });
+      return _bundleInflight[key];
+    }
 
     if (!opts.force) {
       if (isOwnReq) {
@@ -458,7 +526,11 @@
   /* ---------- 共享账号下拉菜单：个人主页 / 账号设置 / 退出登录 ---------- */
   function closeAccountMenu() {
     var m = document.getElementById('wbQuickMenu');
-    if (m) m.remove();
+    if (m) {
+      if (m._onDoc) document.removeEventListener('click', m._onDoc);
+      if (m._onKey) document.removeEventListener('keydown', m._onKey);
+      m.remove();
+    }
   }
   function openAccountMenu(anchorEl) {
     if (!isLoggedIn()) { goLogin(); return; }
@@ -503,15 +575,14 @@
       b.disabled = true; b.textContent = '正在退出…';
       logout({ redirect: '/' });
     };
-    setTimeout(function () {
-      document.addEventListener('click', function onDoc(ev) {
-        if (!menu.parentNode) { document.removeEventListener('click', onDoc); return; }
-        if (!menu.contains(ev.target) && (!anchorEl || !anchorEl.contains(ev.target))) closeAccountMenu();
-      });
-      document.addEventListener('keydown', function onKey(ev) {
-        if (ev.key === 'Escape') { closeAccountMenu(); document.removeEventListener('keydown', onKey); }
-      });
-    }, 0);
+    menu._openedAt = Date.now();
+    menu._onDoc = function (ev) {
+      if (Date.now() - menu._openedAt < 80) return;
+      if (!menu.contains(ev.target) && (!anchorEl || !anchorEl.contains(ev.target))) closeAccountMenu();
+    };
+    menu._onKey = function (ev) { if (ev.key === 'Escape') closeAccountMenu(); };
+    document.addEventListener('click', menu._onDoc);
+    document.addEventListener('keydown', menu._onKey);
   }
 
   function mountAccountWidget(opts) {
@@ -560,7 +631,7 @@
     wrap.innerHTML = '<button type="button" class="wb-uni-bell" id="wbUniBell" title="通知" style="display:none">🔔<span class="wb-uni-dot" id="wbUniDot"></span></button>'
       + '<button type="button" class="wb-uni-pill" id="wbUniPill" title="账号菜单：个人主页 / 退出登录"><span class="wb-uni-av" id="wbUniAv">L</span><span class="wb-uni-name" id="wbUniName">登录</span><span style="font-size:10px;color:#b8ae9f;margin-left:-2px">▾</span></button>'
       + '<div class="wb-uni-drop" id="wbUniDrop"><div class="wb-uni-dhead"><span>消息通知</span><button type="button" id="wbUniReadAll">全部已读</button></div><div class="wb-uni-list" id="wbUniList"></div></div>';
-    var lastUnread = 0;
+    var lastUnread = 0, bellInflight = null, lastBellAt = 0;
     function renderPill() {
       var acc = isLoggedIn() ? account() : null;
       var av = document.getElementById('wbUniAv');
@@ -617,7 +688,7 @@
       box.querySelectorAll('.wb-uni-item').forEach(function (el) {
         el.onclick = function () {
           var link = el.getAttribute('data-link');
-          api('mark_notifications_read', { ids: [el.getAttribute('data-id')] }).then(loadBell);
+          api('mark_notifications_read', { ids: [el.getAttribute('data-id')] }).then(function(){ loadBell(true); });
           if (link && el.getAttribute('data-kind') !== 'admin_apply') {
             try { var u = new URL(link, location.origin); if (u.origin === location.origin) location.href = u.pathname + u.search; } catch (e) {}
           }
@@ -625,16 +696,21 @@
       });
     }
 
-    function loadBell() {
-      if (!isLoggedIn()) return;
-      api('my_notifications').then(function (r) {
-        if (!r || !r.ok) return;
+    function loadBell(force) {
+      if (!isLoggedIn()) return Promise.resolve();
+      if (bellInflight) return bellInflight;
+      if (!force && Date.now() - lastBellAt < 8000) return Promise.resolve();
+      lastBellAt = Date.now();
+      bellInflight = api('my_notifications').then(function (r) {
+        if (!r || !r.ok) return r;
         lastUnread = r.unread || 0;
         var dot = document.getElementById('wbUniDot');
         dot.style.display = lastUnread ? 'flex' : 'none';
         dot.textContent = lastUnread > 99 ? '99+' : String(lastUnread);
         renderList(r);
-      }).catch(function () {});
+        return r;
+      }).catch(function () {}).then(function (r) { bellInflight = null; return r; });
+      return bellInflight;
     }
 
     document.getElementById('wbUniPill').onclick = function (e) {
@@ -649,7 +725,7 @@
     };
     document.getElementById('wbUniReadAll').onclick = function (e) {
       e.stopPropagation();
-      api('mark_notifications_read', {}).then(loadBell);
+      api('mark_notifications_read', {}).then(function(){ loadBell(true); });
     };
     document.addEventListener('click', function (e) {
       var d = document.getElementById('wbUniDrop');
@@ -694,7 +770,7 @@
     exchangeFromUrl: exchangeFromUrl, refresh: refresh,
     signOut: signOut, logout: logout, updateProfile: updateProfile,
     profiles: profiles, profile: profile, searchUsers: searchUsers,
-    requireLogin: requireLogin, clearSession: clearSession,
+    requireLogin: requireLogin, clearSession: clearSession, timeoutSignal: timeoutSignal,
     prewarmMyProfile: prewarmMyProfile, fetchProfileBundle: fetchProfileBundle,
     getCachedProfileBundle: getCachedProfileBundle, markProfileCacheDirty: markProfileCacheDirty,
     prefetchHtmlPath: prefetchHtmlPath, openAccountMenu: openAccountMenu, closeAccountMenu: closeAccountMenu,

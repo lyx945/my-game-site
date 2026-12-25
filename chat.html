@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+<link rel="preconnect" href="https://znqiksqldqthcnlbrwzi.supabase.co" crossorigin>
 <script>
 (function(){
   try{
@@ -18,6 +19,7 @@
         .then(function(r){return r.json();}).then(function(res){
           if(res&&res.ok&&res.token){
             try{
+try{var __ks=[];for(var __i=0;__i<localStorage.length;__i++){var __k=localStorage.key(__i);if(__k&&__k.indexOf('wb_pcache_v1_')===0)__ks.push(__k);}for(var __j=0;__j<__ks.length;__j++)localStorage.removeItem(__ks[j]);}catch(e){}
               localStorage.setItem('wb_session_token',res.token);
               localStorage.setItem('wb_account',JSON.stringify(res.account));
               localStorage.setItem('qiaohua_session',JSON.stringify({id:res.account.id,username:res.account.username,role:res.account.role}));
@@ -1104,7 +1106,7 @@ if (!createClient && CONFIGURED) {
   warnBox.innerHTML='⚠️ 网络连接失败，无法加载聊天组件。<br>请检查网络；<b>微信内打开请点右上角「···」→「在浏览器中打开」</b>。<br><small style="opacity:.7">'+sdkErr.join('；')+'</small>';
   if(window.__QH_BOOT)window.__QH_BOOT.fail('组件加载失败');
 }
-const sb = CONFIGURED && createClient ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+const sb = CONFIGURED && createClient ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global: { headers: { 'x-crs-session': (localStorage.getItem('wb_session_token') || '') } } }) : null;
 function needNet(){if(sb)return false;toast('网络未连接，请检查后重试（微信内建议右上角···→在浏览器中打开）');return true;}
 
 function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove('show'),2300); }
@@ -1123,6 +1125,16 @@ const myNick = session ? session.username : (guestNick || '游客');
 const myRole = session ? session.role : 'guest';
 const isLoggedIn = !!session;
 const isAdmin = myRole === 'admin' || myRole === 'super_admin';
+window.addEventListener('wb-auth-changed',function(){
+  try{
+    if(window.wbAuth && !wbAuth.isLoggedIn()){
+      if(session || localStorage.getItem(LS_SESSION)){
+        try{ localStorage.removeItem(LS_SESSION); }catch(e){}
+        location.reload();
+      }
+    }
+  }catch(e){}
+});
 
 function platformRoleOf(uid,fallbackRole){ const p=profileAccounts&&profileAccounts.get(uid); return (p&&p.role)||fallbackRole||''; }
 function badgeHtml(role){ try{ return (window.wbAuth&&wbAuth.roleBadgeHtml)?wbAuth.roleBadgeHtml(role,true):''; }catch(e){ return ''; } }
@@ -1747,6 +1759,18 @@ async function onRecStop(){
   if(!blob.size){ toast('录音失败，请重试'); return; }
   await uploadVoice(blob, Math.min(VOICE_MAX, Math.max(1, Math.round(elapsed))), mime);
 }
+async function uploadChatFileSecure(path, body, opts){
+  try{
+    if(!window.wbAuth||!wbAuth.isLoggedIn()) return { error:new Error('登录状态已失效，请重新登录后再上传') };
+    const r=await wbAuth.api('storage_sign_upload',{path:path},{timeoutMs:12000});
+    if(!r||!r.ok||!r.signedUrl) return { error:new Error((r&&r.error)||'获取上传凭证失败') };
+    const KEY='sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg';
+    const resp=await fetch(r.signedUrl,{method:'PUT',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':(opts&&opts.contentType)||body.type||'application/octet-stream','x-upsert':(opts&&opts.upsert)?'true':'false'},body:body});
+    if(!resp.ok) return { error:new Error('文件上传失败 HTTP '+resp.status) };
+    return { error:null, path:path, publicUrl:r.publicUrl };
+  }catch(e){ return { error:e }; }
+}
+
 async function uploadVoice(blob, dur, mime){
   if(!groupView && !currentPeer){ toast('会话已关闭，语音未发送'); return; }
   const ext = /mp4|m4a/i.test(mime) ? '.m4a' : (/ogg/i.test(mime) ? '.ogg' : '.webm');
@@ -1757,7 +1781,7 @@ async function uploadVoice(blob, dur, mime){
   $('uploadText').textContent = '正在发送语音…';
   $('voiceBtn').disabled = true;
   try{
-    const { error: upErr } = await sb.storage.from(BUCKET).upload(path, blob, {
+    const { error: upErr } = await uploadChatFileSecure(path, blob, {
       cacheControl: '3600', upsert: false, contentType: mime
     });
     if(upErr) throw new Error(upErr.message);
@@ -2861,14 +2885,11 @@ async function loadAnnouncements(){
   // 到期且未撤销、未落库的 → 转成 public_messages 普通消息
   const expired=all.filter(a=>!a.revoked&&!a.converted&&a.expires_at<=now);
   for(const a of expired){
-    const {error:insErr}=await sb.from('public_messages').insert({
-      sender_name:a.created_by,sender_id:a.created_by_id,
-      sender_kind:'admin',content:'【历史通告】'+a.content,
-      source_announcement_id:a.id,is_from_announcement:true
-    });
-    if(!insErr||/duplicate|unique/i.test(insErr.message||'')){
-      if(window.wbAuth) await wbAuth.api('announce_convert',{id:a.id});
-    }else console.error('[announce convert]',insErr.message);
+    if(!(window.wbAuth&&wbAuth.isLoggedIn())) break;
+    try{
+      const rr=await wbAuth.api('announce_convert',{id:a.id});
+      if(rr&&rr.ok) a.converted=true;
+    }catch(e){}
   }
   // 若有新落库消息，重新拉一次大厅历史
   if(expired.length){
@@ -3237,7 +3258,7 @@ async function _doLobbyFile(file){
   const path=`lobby/${myId}/${crypto.randomUUID?crypto.randomUUID():now.getTime()+'-'+Math.random().toString(36).slice(2)}${ext}`;
   toast('正在上传 '+file.name+' …');
   try{
-    const {error:upErr}=await sb.storage.from(BUCKET).upload(path,file,{
+    const {error:upErr}=await uploadChatFileSecure(path,file,{
       cacheControl:'3600',upsert:false,contentType:file.type||'application/octet-stream'
     });
     if(upErr)throw new Error(upErr.message);
@@ -3841,7 +3862,7 @@ async function handleAvatarFile(file){
     const {blob,size,mime}=await processAvatarToWebP(file); // B16: 兼容降级后的 mime
     const ext=mime==='image/webp'?'webp':'jpg';
     const path=`avatar/${myId}/${crypto.randomUUID?crypto.randomUUID():Date.now()}.${ext}`;
-    const {error}=await sb.storage.from(BUCKET).upload(path,blob,{cacheControl:'3600',upsert:true,contentType:mime});
+    const {error}=await uploadChatFileSecure(path,blob,{cacheControl:'3600',upsert:true,contentType:mime});
     if(error)throw new Error(error.message);
     const {data:urlData}=sb.storage.from(BUCKET).getPublicUrl(path);
     const up=await wbAuth.updateProfile({avatar_url:urlData.publicUrl});
@@ -4421,7 +4442,7 @@ async function _doPrivateFile(file){
   qhAct('file_send',{scope:groupView?'group':'private',size:file.size,type:file.type||'?',ext:ext,count:1});
   $('uploadBar').classList.add('show');$('uploadText').textContent='正在上传 '+file.name+' …';
   try{
-    const {error:upErr}=await sb.storage.from(BUCKET).upload(path,file,{cacheControl:'3600',upsert:false,contentType:file.type||'application/octet-stream'});
+    const {error:upErr}=await uploadChatFileSecure(path,file,{cacheControl:'3600',upsert:false,contentType:file.type||'application/octet-stream'});
     if(upErr)throw new Error(upErr.message);
     const {data:urlData}=sb.storage.from(BUCKET).getPublicUrl(path);
     if(groupView){
