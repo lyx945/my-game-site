@@ -1,0 +1,5 @@
+{
+  "rewrites": [
+    { "source": "/:handle([a-zA-Z0-9]{8})", "destination": "/u.html?handle=:handle" }
+  ]
+}
