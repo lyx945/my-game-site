@@ -146,6 +146,27 @@ input:disabled{opacity:.55}
 #uBellSlot .wb-uni-pill{display:none !important}
 #uBellSlot .wb-uni-bell{width:34px;height:34px;font-size:15px}
 .tab-ready-bar{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--ok);background:rgba(79,183,131,.08);border:1px solid rgba(79,183,131,.2);border-radius:999px;padding:4px 10px;margin-left:8px}
+.banner.has-img{background-size:cover;background-position:center;background-repeat:no-repeat}
+.banner.has-img::before{opacity:.2}
+.banner-edit-btn{position:absolute;top:14px;right:18px;z-index:5;background:rgba(20,16,12,.72);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:10px;font-size:12px;padding:7px 13px;cursor:pointer;font-family:inherit;transition:.2s;display:inline-flex;align-items:center;gap:5px}
+.banner-edit-btn:hover{background:rgba(20,16,12,.92);border-color:var(--gold);color:var(--gold)}
+.set-card{background:var(--card2);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:18px}
+.set-card.flash{animation:cardFlash 1.5s ease}
+@keyframes cardFlash{0%,100%{box-shadow:0 0 0 0 rgba(216,180,108,0)}30%{box-shadow:0 0 0 4px rgba(216,180,108,.35);border-color:var(--gold)}}
+.av-big{width:92px;height:92px;border-radius:50%;overflow:hidden;border:3px solid rgba(216,180,108,.45);background:linear-gradient(135deg,#e6c57f,#b48b3f);display:grid;place-items:center;font-size:32px;font-weight:700;color:#1b1612;cursor:pointer;flex:0 0 auto;box-shadow:0 8px 20px rgba(0,0,0,.3);transition:.2s}
+.av-big:hover{border-color:var(--gold);transform:scale(1.02)}
+.av-big img{width:100%;height:100%;object-fit:cover}
+.bn-preview{height:132px;border-radius:12px;border:1px solid rgba(216,180,108,.25);background-color:#1e1914;background-size:cover;background-position:center;background-repeat:no-repeat;position:relative;margin-bottom:12px;overflow:hidden}
+.bn-overlay-tag{position:absolute;top:10px;left:12px;background:rgba(0,0,0,.5);color:#fff;font-size:11px;padding:3px 10px;border-radius:999px;backdrop-filter:blur(4px)}
+.bn-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+.bn-opt{position:relative;height:64px;border-radius:9px;background-size:cover;background-position:center;cursor:pointer;border:2px solid rgba(255,255,255,.08);overflow:hidden;transition:.2s}
+.bn-opt:hover{transform:translateY(-2px);border-color:rgba(216,180,108,.6)}
+.bn-opt.cur{border-color:var(--gold);box-shadow:0 0 0 3px rgba(216,180,108,.2)}
+.bn-opt span{position:absolute;left:5px;bottom:4px;font-size:10px;color:#fff;text-shadow:0 1px 4px #000;background:rgba(0,0,0,.4);padding:1px 5px;border-radius:4px}
+.av-presets{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.av-opt{width:40px;height:40px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:.2s;background:#222;padding:0}
+.av-opt:hover{border-color:var(--gold);transform:scale(1.08)}
+@media(max-width:640px){.bn-grid{grid-template-columns:repeat(2,1fr)}.set-card{padding:16px}}
 
 .wrap.admin-wide{max-width:1600px}
 .layout.admin-mode{grid-template-columns:260px minmax(0,1fr);gap:18px}
@@ -500,7 +521,7 @@ input:disabled{opacity:.55}
 
 
     $('mainBox').innerHTML =
-      '<div class="banner"></div>'+
+      '<div class="banner'+(p.banner_url?' has-img':'')+'"'+(p.banner_url?' style="background-image:url('+esc(p.banner_url)+')"':'')+'>'+(isSelf?'<button type="button" class="banner-edit-btn" id="bannerQuickEdit" title="上传图片或挑选推荐背景">📷 更换背景</button>':'')+'</div>'+
       '<div class="head-card">'+
         '<div class="head-row">'+
           '<div class="avatar">'+av+'</div>'+
@@ -537,6 +558,7 @@ input:disabled{opacity:.55}
     $('statFollowers').onclick=function(){ openFollowList('followers'); };
     if ($('leftFollowLink')) $('leftFollowLink').onclick=function(){ openFollowList('following'); };
     if ($('btnCancelDel')) $('btnCancelDel').onclick=cancelDeletion;
+    if ($('bannerQuickEdit')) $('bannerQuickEdit').onclick=goBannerSettings;
     if ($('openFeedbackLink')) $('openFeedbackLink').onclick=openFeedback;
     if ($('btnFollow')) $('btnFollow').onclick=toggleFollow;
     renderTab();
@@ -794,36 +816,279 @@ input:disabled{opacity:.55}
     else body.innerHTML='<div class="empty-box" style="padding:26px">动态加载失败，点其他栏目再切回来即可重试</div>';
   }
 
+  /* 自托管 DiceBear CC0 头像 80 个 + 8 张推荐封面 */
+  var AVATAR_PRESETS=[], BANNER_PRESETS=[];
+  for (var _ai=1;_ai<=80;_ai++) AVATAR_PRESETS.push('https://303329.xyz/assets/avatars/av-'+String(_ai).padStart(2,'0')+'.svg');
+  ['流光金棕','极光夜幕','落日余晖','赛博矩阵','山海青雾','星云漫游','暖沙落日','樱花暮色'].forEach(function(name,k){
+    BANNER_PRESETS.push({ url:'https://303329.xyz/assets/banners/bg-0'+(k+1)+'.svg', name:name });
+  });
+  var DEFAULT_BANNER_BG='linear-gradient(120deg,#1e1914,#2a2219 55%,#1d1813)';
+
+  function goBannerSettings(){
+    state.tab='settings'; render(); renderTabsActive();
+    setTimeout(function(){
+      var card=$('bannerCard');
+      if(card){
+        card.scrollIntoView({behavior:'smooth',block:'start'});
+        card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash');
+      }
+    },60);
+  }
+
+  /* 头像：中心方形裁剪为 512×512 WebP；背景：等比缩到宽 ≤1600px JPEG */
+  function processImageFile(file, mode){
+    return new Promise(function(resolve,reject){
+      if(!file || !file.type || file.type.indexOf('image/')!==0){ reject(new Error('请选择图片文件')); return; }
+      if(file.size > 12*1024*1024){ reject(new Error('原图请小于 12MB')); return; }
+      var url=URL.createObjectURL(file), im=new Image();
+      im.onload=function(){
+        try{
+          var cw=im.naturalWidth||im.width, ch=im.naturalHeight||im.height;
+          var sx=0, sy=0, sw=cw, sh=ch, dw, dh;
+          if(mode==='avatar'){
+            var side=Math.min(cw,ch); sx=Math.floor((cw-side)/2); sy=Math.floor((ch-side)/2); sw=sh=side; dw=dh=512;
+          }else{
+            dw=Math.min(1600,cw); dh=Math.round(ch*(dw/cw));
+            if(dh>800){ dh=800; dw=Math.round(cw*(dh/ch)); }
+          }
+          var c=document.createElement('canvas'); c.width=dw; c.height=dh;
+          var ctx=c.getContext('2d'); ctx.drawImage(im,sx,sy,sw,sh,0,0,dw,dh);
+          URL.revokeObjectURL(url);
+          var mime=mode==='avatar'?'image/webp':'image/jpeg';
+          c.toBlob(function(blob){
+            if(!blob){ reject(new Error('图片压缩失败')); return; }
+            var ext=blob.type==='image/png'?'png':(blob.type==='image/webp'?'webp':'jpg');
+            resolve({blob:blob, ext:ext, mime:blob.type||mime});
+          }, mime, 0.88);
+        }catch(err){ URL.revokeObjectURL(url); reject(err); }
+      };
+      im.onerror=function(){ URL.revokeObjectURL(url); reject(new Error('图片读取失败')); };
+      im.src=url;
+    });
+  }
+
+  function uploadProfileBlob(blob, ext, folder){
+    var KEY='sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg';
+    var uid=(wbAuth.account()&&wbAuth.account().id)||'anon';
+    var path=folder+'/'+uid+'/p_'+Date.now()+'.'+ext;
+    return fetch('https://znqiksqldqthcnlbrwzi.supabase.co/storage/v1/object/chat-files/'+path,{
+      method:'POST',
+      headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':blob.type||'image/jpeg'},
+      body:blob
+    }).then(function(r){
+      if(!r.ok) throw new Error('云端存储上传失败（HTTP '+r.status+'）');
+      return 'https://znqiksqldqthcnlbrwzi.supabase.co/storage/v1/object/public/chat-files/'+path;
+    });
+  }
+
+  /* 不换整页 DOM，只局部更新头像与封面视图，正在编辑的资料输入不丢字 */
+  function syncVisualProfileUI(){
+    var p=state.data.profile;
+    var nameEl=document.querySelector('.head-card .name'); if(nameEl) nameEl.textContent=p.username;
+    var roleLine=document.querySelector('.head-card .role-line'); if(roleLine) roleLine.textContent=p.bio||'这个人很低调，还没有写签名';
+    var noticeBox=document.querySelector('.head-card .notice-bar');
+    if(p.notice){
+      if(!noticeBox){ var hc=document.querySelector('.head-card'); if(hc){ var nb=document.createElement('div'); nb.className='notice-bar'; hc.appendChild(nb); noticeBox=nb; } }
+      if(noticeBox && noticeBox.id!=='btnCancelDel') noticeBox.textContent='📢 公告：'+p.notice;
+    }else if(noticeBox && noticeBox.textContent.indexOf('注销冷静期')<0){ noticeBox.remove(); }
+    var avHtml=p.avatar_url?'<img src="'+esc(p.avatar_url)+'" alt="">':esc((p.username||'L').slice(0,1).toUpperCase());
+    var headAv=document.querySelector('.head-card .avatar'); if(headAv) headAv.innerHTML=avHtml;
+    var hb=document.querySelector('#mainBox .banner');
+    if(hb){
+      hb.classList.toggle('has-img', !!p.banner_url);
+      hb.style.backgroundImage=p.banner_url?('url("'+p.banner_url+'")'):'';
+    }
+    var prev=$('sAvPreview'); if(prev) prev.innerHTML=avHtml;
+    var bp=$('bnPreview');
+    if(bp){
+      bp.style.backgroundImage=p.banner_url?('url("'+p.banner_url+'")'):DEFAULT_BANNER_BG;
+      var lbl=$('bnStateLabel'); if(lbl) lbl.textContent=p.banner_url?'当前：自定义背景图':'当前：默认背景图';
+    }
+    document.querySelectorAll('.bn-opt').forEach(function(el){
+      el.classList.toggle('cur', !!p.banner_url && el.getAttribute('data-burl')===p.banner_url);
+    });
+  }
+
+  async function applyAvatarUrl(url, btnEl){
+    if(btnEl){ btnEl.disabled=true; }
+    try{
+      var up=await wbAuth.updateProfile({avatar_url:url});
+      if(!up||!up.ok){ toast((up&&up.error)||'头像保存失败'); return; }
+      state.data.profile.avatar_url=url;
+      if(state.overview) state.overview.account=Object.assign({},state.overview.account||{},{avatar_url:url});
+      syncVisualProfileUI();
+      toast('头像已更新！');
+    }catch(e){ toast('网络异常，请重试'); }
+    finally{ if(btnEl) btnEl.disabled=false; }
+  }
+
+  async function applyBannerUrl(url, btnEl){
+    var list=['btnPickBanner','btnResetBanner'];
+    document.querySelectorAll('[data-burl]').forEach(function(b){ b.disabled=true; });
+    list.forEach(function(id){ var b=$(id); if(b) b.disabled=true; });
+    if(btnEl){ btnEl.disabled=true; btnEl.style.opacity='.7'; }
+    try{
+      var up=await wbAuth.updateProfile({banner_url:url||''});
+      if(!up||!up.ok){ toast((up&&up.error)||'背景保存失败'); return; }
+      var saved=(up.account&&up.account.banner_url)||url||'';
+      state.data.profile.banner_url=saved;
+      syncVisualProfileUI();
+      toast(url?'主页背景已更新！回「主页」标签即可看到大图':'已恢复默认背景');
+    }catch(e){ toast('网络异常，请重试'); }
+    finally{
+      document.querySelectorAll('[data-burl]').forEach(function(b){ b.disabled=false; });
+      list.forEach(function(id){ var b=$(id); if(b) b.disabled=false; });
+      if(btnEl){ btnEl.style.opacity=''; }
+    }
+  }
+
   function renderSettings(body){
-    var ov=state.overview,p=state.data.profile;
+    var ov=state.overview, p=state.data.profile;
     var hLeft=ov?ov.handleCooldownLeft:0;
+    var avHtml=p.avatar_url?'<img src="'+esc(p.avatar_url)+'" alt="">':esc((p.username||'L').slice(0,1).toUpperCase());
+    // 头像预设随机挑 8 个展示
+    var shuffled=AVATAR_PRESETS.slice().sort(function(){return Math.random()-.5;}).slice(0,8);
+
     body.innerHTML =
-      '<div class="field"><label>昵称</label><input id="sNick" maxlength="20" value="'+esc(p.username)+'"></div>'+
-      '<div class="field"><label>个性签名</label><textarea id="sBio" rows="2" maxlength="120">'+esc(p.bio||'')+'</textarea></div>'+
-      '<div class="field"><label>个人公告（展示在主页醒目位置）</label><input id="sNotice" maxlength="120" value="'+esc(p.notice||'')+'" placeholder="例如：欢迎光临我的个人空间"></div>'+
-      '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+
-        '<button class="btn gold" id="sSave">保存资料</button>'+
-        '<label class="btn" style="cursor:pointer">更换头像<input type="file" id="sAvatar" accept="image/*" style="display:none"></label>'+
-      '</div>'+
-      '<div style="margin-top:26px;border-top:1px solid var(--line);padding-top:18px">'+
-        '<div class="field"><label>修改 303号（个人主页地址）</label>'+
-        '<div style="display:flex;gap:8px;align-items:center"><span style="color:var(--muted);font-size:13px">303329.xyz/</span><input id="sHandle" maxlength="8" style="max-width:150px;font-family:monospace;text-transform:lowercase" value="'+esc(p.handle)+'" '+(hLeft>0?'disabled':'')+'></div>'+
-        '<div class="hint">'+(p.role==='super_admin'?'超级管理员专属 303号 lyxadmin 固定不可修改。':'8 位字母+数字（含至少 1 个字母和 1 个数字），全平台唯一。每 7 天可修改一次。')+''+(hLeft>0?' 当前冷却中，剩余约 '+fmtCooldown(hLeft):'')+'</div>'+
+      /* 1. 头像与主页背景（最显眼位置） */
+      '<div class="set-card" id="bannerCard">'+
+        '<div style="font-size:15px;font-weight:700;margin-bottom:14px">🖼️ 头像与主页背景</div>'+
+        '<div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">'+
+          '<div class="av-big" id="sAvPreview" title="点击更换头像">'+avHtml+'</div>'+
+          '<div style="flex:1;min-width:210px">'+
+            '<div style="font-weight:600;font-size:14px;margin-bottom:10px">我的头像</div>'+
+            '<div style="display:flex;gap:10px;flex-wrap:wrap">'+
+              '<button type="button" class="btn gold" id="btnPickAvatar" style="padding:11px 24px;font-size:14px;font-weight:700">📷 更换头像</button>'+
+              '<button type="button" class="btn" id="btnRandomAvatar">🎲 随机换个头像</button>'+
+            '</div>'+
+            '<div class="hint" style="margin-top:8px">支持 JPG / PNG / WebP，自动裁剪正方形并压缩 · 点头像也能换</div>'+
+            '<input type="file" id="sAvatar" accept="image/*" style="display:none">'+
+          '</div>'+
         '</div>'+
-        (hLeft>0?'':'<button class="btn" id="sHandleSave">修改 303号</button>')+
+        '<div class="av-presets" id="avPresetRow">'+
+          '<span class="hint" style="margin-right:4px">灵感头像：</span>'+
+          shuffled.map(function(u){ return '<button type="button" class="av-opt" data-avurl="'+esc(u)+'" title="使用这个头像" style="background-image:url(\''+esc(u)+'\');background-size:cover"></button>'; }).join('')+
+          '<button type="button" class="btn sm" id="btnMoreAvPresets" style="padding:4px 10px">换一批</button>'+
+        '</div>'+
+        '<div style="margin-top:22px;border-top:1px solid var(--line);padding-top:18px">'+
+          '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px">'+
+            '<div style="font-size:14px;font-weight:700">主页背景图（封面横幅）</div>'+
+            '<span class="hint" id="bnStateLabel" style="margin:0">'+(p.banner_url?'当前：自定义背景图':'当前：默认背景图')+'</span>'+
+          '</div>'+
+          '<div class="bn-preview" id="bnPreview" style="background-image:'+(p.banner_url?'url("'+esc(p.banner_url)+'")':DEFAULT_BANNER_BG)+'">'+
+            '<span class="bn-overlay-tag">这是你的主页顶部横幅预览</span>'+
+          '</div>'+
+          '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">'+
+            '<button type="button" class="btn gold" id="btnPickBanner">⬆️ 上传背景图</button>'+
+            '<button type="button" class="btn" id="btnResetBanner">恢复默认</button>'+
+            '<input type="file" id="sBanner" accept="image/*" style="display:none">'+
+            '<span class="hint" style="margin:0">建议横图（如 1600×420），上传后自动压缩，立即生效</span>'+
+          '</div>'+
+          '<div class="bn-grid">'+
+            BANNER_PRESETS.map(function(b){
+              return '<div class="bn-opt'+((p.banner_url===b.url)?' cur':'')+'" data-burl="'+esc(b.url)+'" style="background-image:url('+esc(b.url)+')" role="button" tabindex="0" title="点击使用「'+b.name+'」背景"><span>'+b.name+'</span></div>';
+            }).join('')+
+          '</div>'+
+        '</div>'+
       '</div>'+
-      '<div style="margin-top:24px;border-top:1px solid var(--line);padding-top:18px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">'+
+
+      /* 2. 基本资料 */
+      '<div class="set-card">'+
+        '<div style="font-size:15px;font-weight:700;margin-bottom:14px">📝 基本资料</div>'+
+        '<div class="field"><label style="display:flex;justify-content:space-between;align-items:center"><span>昵称</span><button type="button" class="btn sm" id="btnRandNick" style="padding:3px 10px;font-size:11px">🎲 随机昵称</button></label><input id="sNick" maxlength="20" value="'+esc(p.username)+'"></div>'+
+        '<div class="field"><label>个性签名</label><textarea id="sBio" rows="2" maxlength="120" placeholder="说点什么介绍自己…">'+esc(p.bio||'')+'</textarea></div>'+
+        '<div class="field"><label>个人公告（展示在主页醒目位置）</label><input id="sNotice" maxlength="120" value="'+esc(p.notice||'')+'" placeholder="例如：欢迎光临我的个人空间"></div>'+
+        '<button type="button" class="btn gold" id="sSave" style="padding:10px 28px;font-size:14px">保存资料</button>'+
+      '</div>'+
+
+      /* 3. 303号 */
+      '<div class="set-card">'+
+        '<div style="font-size:15px;font-weight:700;margin-bottom:12px">🔗 修改 303号（个人主页地址）</div>'+
+        '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="color:var(--muted);font-size:13px">303329.xyz/</span><input id="sHandle" maxlength="8" style="max-width:150px;font-family:monospace;text-transform:lowercase" value="'+esc(p.handle)+'" '+(hLeft>0?'disabled':'')+'></div>'+
+        '<div class="hint">'+(p.role==='super_admin'?'超级管理员专属 303号 lyxadmin 固定不可修改。':'8 位字母+数字（含至少 1 个字母和 1 个数字），全平台唯一。每 7 天可修改一次。')+''+(hLeft>0?' 当前冷却中，剩余约 '+fmtCooldown(hLeft):'')+'</div>'+
+        (hLeft>0?'':'<button type="button" class="btn" id="sHandleSave" style="margin-top:12px">修改 303号</button>')+
+      '</div>'+
+
+      /* 4. 退出登录 */
+      '<div class="set-card" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:0">'+
         '<div><b style="font-size:14px">退出登录</b><div class="hint" style="margin-top:4px">退出当前设备上的本账号登录，清除本机缓存的账号数据</div></div>'+
-        '<button class="btn danger" id="setLogoutBtn">退出登录</button>'+
+        '<button type="button" class="btn danger" id="setLogoutBtn">退出登录</button>'+
       '</div>';
+
+    /* --- 头像交互 --- */
+    $('btnPickAvatar').onclick=function(){ $('sAvatar').click(); };
+    $('sAvPreview').onclick=function(){ $('sAvatar').click(); };
+    $('sAvatar').onchange=async function(e){
+      var f=e.target.files&&e.target.files[0]; if(!f)return;
+      e.target.value='';
+      var btn=$('btnPickAvatar'); btn.disabled=true; btn.textContent='处理并上传中…';
+      try{
+        var proc=await processImageFile(f,'avatar');
+        var url=await uploadProfileBlob(proc.blob,proc.ext,'avatar');
+        await applyAvatarUrl(url);
+      }catch(err){ toast((err&&err.message)||'头像上传失败，请重试'); }
+      finally{ btn.disabled=false; btn.textContent='📷 更换头像'; }
+    };
+    $('btnRandomAvatar').onclick=function(){
+      var cur=state.data.profile.avatar_url;
+      var pool=AVATAR_PRESETS.filter(function(u){ return u!==cur; });
+      var u=pool[Math.floor(Math.random()*pool.length)];
+      applyAvatarUrl(u,this);
+    };
+    document.querySelectorAll('[data-avurl]').forEach(function(b){
+      b.onclick=function(){ applyAvatarUrl(b.getAttribute('data-avurl')); };
+    });
+    $('btnMoreAvPresets').onclick=function(){
+      var sh=AVATAR_PRESETS.slice().sort(function(){return Math.random()-.5;}).slice(0,8);
+      var row=$('avPresetRow');
+      var old=row.querySelectorAll('[data-avurl]');
+      old.forEach(function(b,i){ b.setAttribute('data-avurl',sh[i]); b.style.backgroundImage='url("'+sh[i]+'")'; });
+      row.querySelectorAll('[data-avurl]').forEach(function(b){ b.onclick=function(){ applyAvatarUrl(b.getAttribute('data-avurl')); }; });
+    };
+
+    /* --- 背景图交互 --- */
+    $('btnPickBanner').onclick=function(){ $('sBanner').click(); };
+    $('sBanner').onchange=async function(e){
+      var f=e.target.files&&e.target.files[0]; if(!f)return;
+      e.target.value='';
+      var btn=$('btnPickBanner'); btn.disabled=true; btn.textContent='处理并上传中…';
+      try{
+        var proc=await processImageFile(f,'banner');
+        var url=await uploadProfileBlob(proc.blob,proc.ext,'banner');
+        await applyBannerUrl(url);
+      }catch(err){ toast((err&&err.message)||'背景上传失败，请重试'); }
+      finally{ btn.disabled=false; btn.textContent='⬆️ 上传背景图'; }
+    };
+    $('btnResetBanner').onclick=function(){ applyBannerUrl('',this); };
+    document.querySelectorAll('[data-burl]').forEach(function(el){
+      function pick(){ applyBannerUrl(el.getAttribute('data-burl')); }
+      el.onclick=pick;
+      el.onkeydown=function(ev){ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); pick(); } };
+    });
+
+    /* --- 昵称/资料 --- */
+    $('btnRandNick').onclick=async function(){
+      var b=this; b.disabled=true;
+      try{
+        var r=await wbAuth.api('random_nickname');
+        if(r&&r.ok&&r.nickname){ $('sNick').value=r.nickname; toast('已填入随机昵称「'+r.nickname+'」，点「保存资料」生效'); }
+      }catch(e){}
+      b.disabled=false;
+    };
     $('sSave').onclick=async function(){
+      var sb=$('sSave'); sb.disabled=true; sb.textContent='保存中…';
       var r=await wbAuth.updateProfile({username:$('sNick').value.trim(),bio:$('sBio').value,notice:$('sNotice').value.trim()});
+      sb.disabled=false; sb.textContent='保存资料';
       if(r&&r.ok){
         state.data.profile=Object.assign({},state.data.profile,{username:r.account.username,bio:r.account.bio,notice:r.account.notice});
         if(state.overview) state.overview.account=Object.assign({},state.overview.account||{},r.account);
-        toast('资料已保存'); render();
+        document.title=r.account.username+' 的个人主页 · LYX STUDIO';
+        toast('资料已保存');
+        syncVisualProfileUI();
       }else toast((r&&r.error)||'保存失败');
     };
+
+    /* --- 303号 --- */
     var hs=$('sHandleSave');
     if(hs)hs.onclick=async function(){
       hs.disabled=true;
@@ -837,18 +1102,6 @@ input:disabled{opacity:.55}
         wbAuth.markProfileCacheDirty();
         load();
       }else toast((r&&r.error)||'修改失败');
-    };
-    $('sAvatar').onchange=async function(e){
-      var f=e.target.files&&e.target.files[0]; if(!f)return;
-      if(f.size>3*1024*1024){ toast('头像图片请小于 3MB'); return; }
-      toast('正在上传头像…');
-      var KEY='sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg';
-      var path='avatar/'+p.id+'/u_'+Date.now()+'.jpg';
-      var r=await fetch('https://znqiksqldqthcnlbrwzi.supabase.co/storage/v1/object/chat-files/'+path,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':f.type||'image/jpeg'},body:f});
-      if(!r.ok){toast('头像上传失败');return;}
-      var url='https://znqiksqldqthcnlbrwzi.supabase.co/storage/v1/object/public/chat-files/'+path;
-      var up=await wbAuth.updateProfile({avatar_url:url});
-      if(up&&up.ok){ state.data.profile.avatar_url=url; toast('头像已更新'); load(); } else toast('头像保存失败');
     };
     $('setLogoutBtn').onclick=doLogout;
   }

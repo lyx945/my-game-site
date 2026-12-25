@@ -1,0 +1,4 @@
+DiceBear avatars (https://github.com/dicebear/dicebear)
+Styles used: lorelei, notionists, pixel-art, thumbs — all CC0 1.0 (Public Domain Dedication).
+Code MIT License, Copyright (c) Florian Koerner.
+Pre-generated SVG files self-hosted in this repository for fast China network access.
