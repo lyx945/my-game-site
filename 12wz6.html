@@ -3046,6 +3046,7 @@ async function lbAdd(name, sc, acc, qn){
   const rec = {id:null, n:name, s:sc, acc:a, qn:q,
     t:new Date().toLocaleString("zh-CN",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"})};
   qhAct('lb_post_try',{score:sc});
+  for(let i=0;i<20 && !window.wbAuth;i++){ await new Promise(r=>setTimeout(r,100)); }
   // 游客可玩，仅登录用户可写入云端排行榜；未登录先把成绩暂存在本标签页会话，登录后可一键补交
   pendingScoreSet({score:sc, acc:a, qn:q, ts:Date.now()});
   renderPendingScoreBar();
@@ -3057,6 +3058,7 @@ async function lbAdd(name, sc, acc, qn){
         const row = r.record;
         rec.id = row.id; rec.n = row.name; rec.account_id = row.account_id; rec.handle = row.handle || "";
         toast("已以账号昵称「" + row.name + "」上榜（" + sc + " 分）");
+        rec.cloudOk = true;
         return rec;
       }
       if(r && r.error){ toast(r.error + "（成绩已暂存，可稍后补交）"); return {id:null, n:rec.n, s:rec.s, acc:a, qn:q, t:rec.t}; }
@@ -3102,7 +3104,11 @@ function openSettle(){
   document.getElementById("settle-score").textContent = score;
   document.getElementById("settle-acc").textContent = qTotal ? (quizAcc() + "%（" + qCorrect + "/" + qTotal + " 题）") : "本局未做题";
   const nm = document.getElementById("settle-name");
-  nm.value = savedName();                       // 复用首次输入的名字
+  const logged = !!(window.wbAuth && wbAuth.isLoggedIn());
+  const acc = logged ? wbAuth.account() : null;
+  nm.value = logged ? ((acc && acc.username) || savedName()) : savedName();
+  nm.disabled = logged;
+  nm.placeholder = logged ? "账号昵称" : "登录后可正式上榜（游客可先玩）";
   document.getElementById("settle-overlay").classList.add("show");
   setTimeout(function(){ if(!nm.value) nm.focus(); }, 100);
 }
@@ -3113,8 +3119,7 @@ document.getElementById("settle-cancel").addEventListener("click", function(){
 /* 💾 先保存：写入云端上榜记录，但不结束当前游戏，继续玩；下次保存复用名字 */
 let savingEarly = false;
 document.getElementById("settle-save").addEventListener("click", async function(){
-  const name = document.getElementById("settle-name").value.trim();
-  if(!name){ toast("要先写下你的名字哦！"); return; }
+  const name = document.getElementById("settle-name").value.trim() || "游客";
   if(savingEarly) return;
   savingEarly = true;
   rememberName(name);
@@ -3123,7 +3128,7 @@ document.getElementById("settle-save").addEventListener("click", async function(
   try{
     const rec = await lbAdd(name, score, qTotal ? quizAcc() : null, qTotal);
     document.getElementById("settle-overlay").classList.remove("show");
-    toast("💾 已保存 " + score + " 分到排行榜！继续冲，下次保存还用这个名字");
+    if(rec && rec.cloudOk) toast("💾 已保存 " + score + " 分到排行榜！继续冲");
   }catch(e){
     toast("保存失败：" + (e && e.message || "网络异常") + "，已存本地");
   }finally{
@@ -3131,8 +3136,7 @@ document.getElementById("settle-save").addEventListener("click", async function(
   }
 });
 document.getElementById("settle-ok").addEventListener("click", async function(){
-  const name = document.getElementById("settle-name").value.trim();
-  if(!name){ toast("要先写下你的名字哦！"); return; }
+  const name = document.getElementById("settle-name").value.trim() || "游客";
   rememberName(name);
   qhAct('lb_submit',{score:score,acc:qTotal?quizAcc():null,qTotal:qTotal,nameLen:name.length});
   // 先发起云端写入，同时立刻收起结算界面，避免网络等待时界面卡住
