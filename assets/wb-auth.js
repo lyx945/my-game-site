@@ -7,10 +7,15 @@
 
   var BRIDGE = 'https://znqiksqldqthcnlbrwzi.supabase.co/functions/v1/auth-bridge';
   var KEY = 'sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg';
-  /* 登录中转页地址：发布后由 WorkBuddy 给出，勿手写猜测；可用 localStorage['wb_hub_url'] 覆盖 */
+  /* 登录中转页地址：发布后由 WorkBuddy 给出；裸根路径会 403，必须带 sharecode。
+     可用 localStorage['wb_hub_url'] / ['wb_hub_sharecode'] 覆盖（重新发布后如链接变化可在此更新） */
   var HUB = (function () {
     try { return localStorage.getItem('wb_hub_url') || 'https://crs-account-hub.app.workbuddy.host'; }
     catch (e) { return 'https://crs-account-hub.app.workbuddy.host'; }
+  })();
+  var HUB_SHARECODE = (function () {
+    try { return localStorage.getItem('wb_hub_sharecode') || 'U5YETJBSIC'; }
+    catch (e) { return 'U5YETJBSIC'; }
   })();
 
   var LS_TOKEN = 'wb_session_token';
@@ -42,6 +47,7 @@
   /* ---------- 登录跳转 ---------- */
   function loginUrl(next) {
     var u = new URL(HUB + '/');
+    if (HUB_SHARECODE) u.searchParams.set('sharecode', HUB_SHARECODE);
     u.searchParams.set('return_to', location.origin);
     if (next) u.searchParams.set('next', next);
     return u.toString();
