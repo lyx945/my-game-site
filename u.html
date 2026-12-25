@@ -205,6 +205,7 @@ input:disabled{opacity:.55}
     }
     if (res.isSelf) await loadOverview();
     render();
+    if (location.search.indexOf('share=1') >= 0) openShare();
     checkBindReturn();
   }
 
@@ -668,13 +669,7 @@ input:disabled{opacity:.55}
 
   function mountBell(){ if(window.wbAuth) wbAuth.mountAccountWidget({slot:'#uBellSlot'}); else setTimeout(mountBell,150); }
   mountBell();
-  load().then(function(){
-    try{
-      if (new URL(location.href).searchParams.get('share') === '1' && state.data) {
-        openShare();
-      }
-    }catch(e){}
-  });
+  load();
 })();
 </script>
 </body>
