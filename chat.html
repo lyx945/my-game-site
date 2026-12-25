@@ -1009,7 +1009,7 @@
   }
 })();
 </script>
-<script src="/assets/wb-auth.js"></script>
+<script src="/assets/wb-auth.js" data-wb-pos="bottom-right"></script>
 <script type="module">
 /* 文件夹打包：fflate 已改本站托管，按需动态 import（见 sendPrivateFolder / sendLobbyFolder），不再阻塞启动 */
 /* ========== 1. Supabase 配置 ========== */
@@ -2539,8 +2539,14 @@ async function toggleFollow(peerId,name){
   if(!isLoggedIn){toast('登录账号后才能关注');return;}
   const on=following.some(f=>f.id===peerId);
   const btn=$('followBtn'); btn.disabled=true;
-  if(on){const {error}=await sb.from('follows').delete().eq('follower_id',myId).eq('following_id',peerId);if(!error)following=following.filter(f=>f.id!==peerId);}
-  else{const {error}=await sb.from('follows').insert({follower_id:myId,following_id:peerId});if(!error&&!following.some(f=>f.id===peerId))following.push({id:peerId,username:name});}
+  if(window.wbAuth){
+    const r=await wbAuth.api(on?'unfollow':'follow',{targetId:peerId});
+    if(r.error){toast('操作失败：'+r.error);return;}
+    if(on)following=following.filter(f=>f.id!==peerId);
+    else if(!following.some(f=>f.id===peerId))following.push({id:peerId,username:name});
+    renderList();
+    return;
+  }
   btn.disabled=false; updateFollowBtn(); renderList(); toast(on?'已取消关注':'已关注');
 }
 function updateFollowBtn(){
@@ -2823,7 +2829,7 @@ async function loadAnnouncements(){
       source_announcement_id:a.id,is_from_announcement:true
     });
     if(!insErr||/duplicate|unique/i.test(insErr.message||'')){
-      await sb.from('announcements').update({converted:true}).eq('id',a.id);
+      if(window.wbAuth) await wbAuth.api('announce_convert',{id:a.id});
     }else console.error('[announce convert]',insErr.message);
   }
   // 若有新落库消息，重新拉一次大厅历史
@@ -2861,8 +2867,8 @@ function renderAnnouncements(){
 }
 async function revokeAnnouncement(id){
   if(!isAdmin)return;
-  const {error}=await sb.from('announcements').update({revoked:true}).eq('id',id);
-  if(error){toast('撤销失败：'+error.message);return;}
+  const r=window.wbAuth?await wbAuth.api('announce_revoke',{id}):{error:'账号模块未就绪'};
+  if(r.error){toast('撤销失败：'+r.error);return;}
   toast('通告已撤销');loadAnnouncements();
 }
 $('announceBtn').onclick=()=>{
@@ -2918,11 +2924,10 @@ $('annPublish').onclick=async()=>{
   annBusy=true;
   try{
   const now=new Date();
-  const {error}=await sb.from('announcements').insert({
-    content:content.slice(0,2000),created_by:myNick,created_by_id:myId,
-    duration_minutes:mins,expires_at:new Date(now.getTime()+mins*60000).toISOString()
-  });
-  if(error){err.textContent='发布失败：'+error.message;return;}
+  const r=window.wbAuth?await wbAuth.api('announce_post',{
+    content:content.slice(0,2000),duration_minutes:mins,expires_at:new Date(now.getTime()+mins*60000).toISOString()
+  }):{error:'账号模块未就绪'};
+  if(r.error){err.textContent='发布失败：'+r.error;return;}
   $('announceModal').classList.remove('show');toast('通告已发布');
   loadAnnouncements();
   }catch(e){err.textContent='发布失败：'+(e.message||'网络异常');}
