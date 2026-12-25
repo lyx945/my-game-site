@@ -781,6 +781,14 @@
   else run();
 })();
 </script>
+<script src="/assets/wb-auth.js" defer data-wb-pos="bottom-right"></script>
+<style>
+.wb-game-pill{position:fixed;top:12px;right:14px;z-index:9998}
+.lb-nm-link{color:inherit;text-decoration:none;border-bottom:1px dashed rgba(216,180,108,.6)}
+.lb-nm-link:hover{color:#d8b46c}
+.lb-claim{margin:8px 0;padding:10px 12px;border:1px solid rgba(216,180,108,.5);border-radius:10px;background:rgba(216,180,108,.12);color:#f0d48a;font-size:13px;display:none;text-align:center}
+.lb-claim button{margin-left:8px;padding:4px 12px;border-radius:8px;border:none;background:#d8b46c;color:#1b1612;font-weight:700;cursor:pointer}
+</style>
 </head>
 <body>
 <!-- 设备警示弹层（仅命中特定指纹时显示） -->
@@ -2989,37 +2997,74 @@ function lbTime(iso){
 }
 async function lbLoad(){
   try{
-    const res = await fetch(LB_API+"?select=id,name,score,accuracy,qcount,created_at&order=score.desc&limit=20",
+    const res = await fetch(LB_API+"?select=id,name,score,accuracy,qcount,created_at,account_id,handle&order=score.desc&limit=20",
       {headers:LB_HEAD, cache:"no-store", signal:lbSignal()});
     if(!res.ok) throw new Error("http "+res.status);
     const rows = await res.json();
     return rows.map(function(x){
-      return {id:x.id, n:x.name, s:x.score, acc:x.accuracy, qn:x.qcount, t:lbTime(x.created_at)};
+      return {id:x.id, n:x.name, s:x.score, acc:x.accuracy, qn:x.qcount, t:lbTime(x.created_at), account_id:x.account_id||null, handle:x.handle||""};
     });
   }catch(e){
     qhAct('lb_load_fail',{msg:(e&&e.message)||''});
     return lbLocalLoad().sort(function(a,b){ return b.s - a.s; }).slice(0,20);
   }
 }
+const PENDING_SCORE_KEY = "crs_pending_score_v1";
+function pendingScoreGet(){ try{ const v=JSON.parse(sessionStorage.getItem(PENDING_SCORE_KEY)||"null"); return (v && v.score>0) ? v : null; }catch(e){ return null; } }
+function pendingScoreSet(v){ try{ if(v) sessionStorage.setItem(PENDING_SCORE_KEY, JSON.stringify(v)); else sessionStorage.removeItem(PENDING_SCORE_KEY); }catch(e){} }
+function renderPendingScoreBar(){
+  let bar = document.getElementById("lb-claim-bar");
+  if(!bar){
+    const box = document.getElementById("lb-list");
+    if(!box || !box.parentNode) return;
+    bar = document.createElement("div"); bar.id = "lb-claim-bar"; bar.className = "lb-claim";
+    box.parentNode.insertBefore(bar, box);
+  }
+  const p = pendingScoreGet();
+  if(!p){ bar.style.display="none"; bar.innerHTML=""; return; }
+  bar.style.display = "block";
+  bar.innerHTML = "你有暂存成绩 <b>" + p.score + " 分</b>，登录后可上榜 <button type='button' id='lbClaimBtn'>" + ((window.wbAuth && wbAuth.isLoggedIn()) ? "立即补交上榜" : "去登录后上榜") + "</button>";
+  const btn = document.getElementById("lbClaimBtn");
+  if(btn) btn.onclick = claimPendingScore;
+}
+async function claimPendingScore(){
+  const p = pendingScoreGet(); if(!p) return;
+  if(!window.wbAuth){ toast("账号模块加载中，请稍后再试"); return; }
+  if(!wbAuth.isLoggedIn()){ wbAuth.goLogin(); return; }
+  const r = await wbAuth.api("submit_score", { score: p.score, accuracy: p.acc, qcount: p.qn });
+  if(r && r.ok){
+    pendingScoreSet(null);
+    toast("🎉 已用昵称「" + (r.record && r.record.name || "") + "」补交成绩 " + p.score + " 分！");
+    renderPendingScoreBar();
+    if(document.getElementById("lb-overlay").classList.contains("show")) showLB(r.record);
+  }else{
+    toast("补交失败：" + ((r && r.error) || "网络异常"));
+  }
+}
 async function lbAdd(name, sc, acc, qn){
   const a = (acc===undefined?null:acc), q = (qn===undefined?null:qn);
   const rec = {id:null, n:name, s:sc, acc:a, qn:q,
     t:new Date().toLocaleString("zh-CN",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"})};
-  try{
-    const res = await fetch(LB_API,{
-      method:"POST",
-      headers:Object.assign({},LB_HEAD,{"Prefer":"return=representation"}),
-      body:JSON.stringify({name:name,score:sc,accuracy:a,qcount:q}),
-      signal:lbSignal()
-    });
-    if(!res.ok) throw new Error("http "+res.status);
-    const rows = await res.json();
-    if(rows && rows[0]) rec.id = rows[0].id;
-  }catch(e){
-    qhAct('lb_post_fail',{score:sc,msg:(e&&e.message)||''});
-    const list = lbLocalLoad(); list.push(rec); lbLocalSave(list);
+  qhAct('lb_post_try',{score:sc});
+  // 游客可玩，仅登录用户可写入云端排行榜；未登录先把成绩暂存在本标签页会话，登录后可一键补交
+  pendingScoreSet({score:sc, acc:a, qn:q, ts:Date.now()});
+  renderPendingScoreBar();
+  if(window.wbAuth && wbAuth.isLoggedIn()){
+    try{
+      const r = await wbAuth.api("submit_score", { score: sc, accuracy: a, qcount: q });
+      if(r && r.ok && r.record){
+        pendingScoreSet(null); renderPendingScoreBar();
+        const row = r.record;
+        rec.id = row.id; rec.n = row.name; rec.account_id = row.account_id; rec.handle = row.handle || "";
+        toast("已以账号昵称「" + row.name + "」上榜（" + sc + " 分）");
+        return rec;
+      }
+      if(r && r.error){ toast(r.error + "（成绩已暂存，可稍后补交）"); return {id:null, n:rec.n, s:rec.s, acc:a, qn:q, t:rec.t}; }
+    }catch(e){}
+  }else{
+    toast("本局 " + sc + " 分已暂存！登录后即可正式写入排行榜（打开排行榜可见补交按钮）");
   }
-  return rec;
+  return {id:null, n:rec.n, s:rec.s, acc:rec.acc, qn:rec.qn, t:rec.t, localOnly:true};
 }
 async function showLB(highlight){
   const list = await lbLoad();
@@ -3037,11 +3082,13 @@ async function showLB(highlight){
       const accTxt = (r.acc === null || r.acc === undefined) ? "—" :
         (r.acc + "%" + (r.qn ? '<span style="font-size:10px;color:#aaa"> (' + Math.round(r.acc*r.qn/100) + "/" + r.qn + "题)</span>" : ""));
       const scTxt = r.s < 0 ? '<span title="菜鸟榜">🥬</span>' + r.s : r.s;
-      row.innerHTML = '<div class="rank">'+medal+'</div><div class="nm">'+String(r.n).replace(/</g,"&lt;")+'</div>' +
+      const nmHtml = r.handle ? '<a class="lb-nm-link" href="/'+encodeURIComponent(r.handle)+'" title="查看该玩家个人主页">'+String(r.n).replace(/</g,"&lt;")+'</a>' : String(r.n).replace(/</g,"&lt;");
+      row.innerHTML = '<div class="rank">'+medal+'</div><div class="nm">'+nmHtml+'</div>' +
         '<div class="acc">'+accTxt+'</div><div class="sc">'+scTxt+'</div><div class="dt">'+r.t+'</div>';
       box.appendChild(row);
     });
   }
+  renderPendingScoreBar();
   document.getElementById("lb-overlay").classList.add("show");
 }
 document.getElementById("lb-close").addEventListener("click", function(){
