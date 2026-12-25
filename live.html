@@ -1710,6 +1710,7 @@
       try{
         var r=await wbAuth.api('profile_detail',{id:peerId});
         acct=(r&&r.ok)?(r.profile||null):null;
+        if(acct&&acct.handle){location.href='/'+acct.handle;return;}
       }catch(e){}
     }
     var name=acct?acct.username:(state.role==='host'?myNick:(state.room&&state.room.host_name)||'主播');
