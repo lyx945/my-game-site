@@ -3563,7 +3563,11 @@ async function openProfile(peerId){
   let acct=profileAccounts.get(peerId)||null;
   if(window.wbAuth){
     const res=await wbAuth.api('profile_detail',{id:peerId});
-    if(res&&res.ok&&res.profile){acct=res.profile;profileAccounts.set(peerId,res.profile);}
+    if(res&&res.ok&&res.profile){
+      acct=res.profile;profileAccounts.set(peerId,res.profile);
+      // 统一个人主页：有 handle 时直接跳到 303329.xyz/<handle>
+      if(res.profile.handle){ location.href='/'+res.profile.handle; return; }
+    }
   }
   const name=acct?acct.username:'用户';
   profileOrigin={view,currentPeer,currentGroup,groupView}; // B4: 记录来源
