@@ -52,12 +52,13 @@
     if (next) u.searchParams.set('next', next);
     return u.toString();
   }
-  function bindUrl(ticket, next, purpose) {
+  function bindUrl(ticket, next, purpose, kind) {
     var u = new URL(HUB + '/');
     if (HUB_SHARECODE) u.searchParams.set('sharecode', HUB_SHARECODE);
     u.searchParams.set('mode', 'bind');
     u.searchParams.set('ticket', ticket);
     if (purpose) u.searchParams.set('purpose', purpose);
+    if (kind) u.searchParams.set('bind_kind', kind);
     u.searchParams.set('return_to', location.origin);
     if (next) u.searchParams.set('next', next);
     return u.toString();
@@ -72,8 +73,8 @@
       return { ok: true };
     });
   }
-  function goBind(ticket, next) {
-    location.href = bindUrl(ticket, next);
+  function goBind(ticket, next, kind) {
+    location.href = bindUrl(ticket, next, '', kind);
   }
   function goLogin(next) {
     next = next || (location.pathname.replace(/^\//, '') + location.search);

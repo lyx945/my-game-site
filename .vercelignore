@@ -1,0 +1,7 @@
+# 非网页运行文件，不打包进 Vercel 部署快照（减小 Deployment Storage 占用）
+*.sql
+backups/
+.workbuddy/
+tmp/
+downloads/CRS-VERSION.txt
+supabase-setup*

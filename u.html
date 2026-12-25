@@ -716,7 +716,7 @@ input:disabled{opacity:.55}
       html+='<div class="hint">说明：绑定一种已被其他账号使用的手机号/邮箱/微信时，验证后系统会询问是否合并两个账号。合并以「当前登录的账号」为主，需本人二次验证，且每 24 小时限一次。</div>';
     }
     body.innerHTML=html;
-    body.querySelectorAll('[data-bind]').forEach(b=>b.onclick=()=>startBind());
+    body.querySelectorAll('[data-bind]').forEach(b=>b.onclick=()=>startBind(b.dataset.bind));
     body.querySelectorAll('[data-unbind]').forEach(b=>b.onclick=async function(){
       var k=b.dataset.unbind;
       if(!confirm('确定解绑该登录方式？解绑后将不能再用这种方式登录本账号。'))return;
@@ -726,12 +726,12 @@ input:disabled{opacity:.55}
     });
   }
 
-  async function startBind(){
+  async function startBind(kind){
     var next='u.html?handle='+(state.data.profile.handle||handle);
-    try{ if(window.diagLog) window.diagLog('start_bind',{next:next}); }catch(e){}
-    var r=await wbAuth.api('start_bind',{next:next});
+    try{ if(window.diagLog) window.diagLog('start_bind',{next:next,kind:kind||''}); }catch(e){}
+    var r=await wbAuth.api('start_bind',{next:next,kind:kind||''});
     if(!r||!r.ok||!r.ticket){toast((r&&r.error)||'发起绑定失败');return;}
-    wbAuth.goBind(r.ticket,next);
+    wbAuth.goBind(r.ticket,next,kind);
   }
 
   var AUDIT_LABELS={login:'账号登录',bind:'绑定登录方式',unbind:'解绑登录方式',merge:'合并账号',change_handle:'修改 303号',sudo_verified:'完成本人安全验证',request_deletion:'申请注销账号',cancel_deletion:'撤销注销申请',follow:'关注用户',announce_post:'发布公告',admin_revoke_sessions:'管理员强制下线会话',admin_disable:'管理员禁用账号',admin_enable:'管理员恢复账号'};
