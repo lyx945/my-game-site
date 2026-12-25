@@ -80,7 +80,7 @@ try{var __ks=[];for(var __i=0;__i<localStorage.length;__i++){var __k=localStorag
 .dm-fig{margin:0;border-radius:14px;overflow:hidden;border:1px solid rgba(216,180,108,.16);background:#f6f4ef;padding:10px;text-align:center}
 .dm-fig img{max-width:100%;max-height:620px;width:auto;height:auto;border-radius:8px;display:inline-block;cursor:zoom-in;vertical-align:middle}
 .dm-cap{margin:9px 0 0;font-size:12.5px;color:#8e877d;text-align:center}
-#srcDialog{position:fixed;inset:0;z-index:10000;display:none;align-items:center;justify-content:center;padding:18px}
+#srcDialog{position:fixed;inset:0;z-index:170;display:none;align-items:center;justify-content:center;padding:18px}
 #srcDialog.open{display:flex}
 #srcDialog .sd-backdrop2{position:absolute;inset:0;background:rgba(0,0,0,.68);backdrop-filter:blur(4px)}
 .src-panel{position:relative;width:min(940px,96vw);background:var(--card,#1c1814);border:1px solid rgba(216,180,108,.32);border-radius:18px;padding:18px;z-index:1;box-shadow:0 24px 80px rgba(0,0,0,.5);color:var(--foreground,#f0ebe3)}
@@ -194,10 +194,8 @@ html.js .reveal.visible{opacity:1;transform:none}
 /* 描边字 */
 .text-outline{color:transparent;-webkit-text-stroke:1px color-mix(in oklab,var(--gold) 60%,transparent)}
 
-/* 光标 */
-/* 层级需高于所有弹层（#dialog 100 / #modelDialog 110 / #toasts 120 / #imgLightbox 150 / #shareDialog 160），
-   否则弹窗打开时光环被遮住、而光标已被 cursor:none 隐藏，用户就"看不见鼠标" */
-#aura{position:fixed;inset:0;z-index:200;pointer-events:none}
+/* 光标：永远置于最高层（含任意未来弹层），避免 cursor:none 下鼠标与光环被遮住 */
+#aura{position:fixed;inset:0;z-index:2147483647;pointer-events:none}
 #aura canvas{position:absolute;inset:0;display:block}
 #aura .ring,#aura .dot{position:absolute;left:0;top:0;border-radius:50%;opacity:0;will-change:transform}
 #aura .ring{width:36px;height:36px;border:1px solid color-mix(in oklab,var(--gold) 60%,transparent);transition:background-color .3s,border-color .3s}
