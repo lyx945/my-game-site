@@ -2496,8 +2496,8 @@ window.addEventListener('online',function(){loadProjectCfg();loadNotices();});
     document.getElementById('srcFmtBtn').textContent=fmt?'原始紧凑显示':'格式化显示';
   }
   function closeSrc(){srcDlg.classList.remove('open');}
-  var bS=$('dtSource');if(bS)bS.onclick=openSrc;
-  var bShare2=$('dtShareBtn');if(bShare2)bShare2.onclick=function(){
+  var bS=document.getElementById('dtSource');if(bS)bS.onclick=openSrc;
+  var bShare2=document.getElementById('dtShareBtn');if(bShare2)bShare2.onclick=function(){
     var dShareBtn=document.getElementById('dShare');if(dShareBtn)dShareBtn.click();
   };
   document.getElementById('srcFmtBtn').onclick=function(){fmt=!fmt;renderSrc();};
