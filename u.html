@@ -671,7 +671,7 @@ input:disabled{opacity:.55}
   load().then(function(){
     try{
       if (new URL(location.href).searchParams.get('share') === '1' && state.data) {
-        setTimeout(openShare, 200);
+        openShare();
       }
     }catch(e){}
   });
