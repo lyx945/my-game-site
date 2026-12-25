@@ -195,6 +195,14 @@
     if (t < 86400000) return Math.floor(t / 3600000) + ' 小时前';
     return Math.floor(t / 86400000) + ' 天前';
   }
+  function uniToast(msg) {
+    try {
+      var el = document.createElement('div');
+      el.style.cssText = 'position:fixed;bottom:28px;left:50%;transform:translateX(-50%);background:#272019;color:#f0ebe3;border:1px solid rgba(216,180,108,.5);padding:10px 18px;border-radius:11px;font-size:13px;z-index:999999;box-shadow:0 8px 30px rgba(0,0,0,.4)';
+      el.textContent = msg; document.body.appendChild(el);
+      setTimeout(function(){ if (el.parentNode) el.parentNode.removeChild(el); }, 2800);
+    } catch (e) {}
+  }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
 
   function mountAccountWidget(opts) {
@@ -260,17 +268,48 @@
       var icons = { follow: '👤', security: '🛡', merge: '🔄', group: '👥', system: '🔔' };
       if (!list.length) { box.innerHTML = '<div style="padding:28px;text-align:center;color:#9e9589;font-size:12.5px">暂无通知</div>'; return; }
       box.innerHTML = list.map(function (n) {
-        return '<div class="wb-uni-item' + (n.read_at ? '' : ' unread') + '" data-id="' + esc(n.id) + '" data-link="' + esc(n.link || '') + '">'
-          + '<div class="wb-uni-ico">' + (icons[n.kind] || '🔔') + '</div>'
+        var extra = '';
+        if (n.kind === 'admin_apply') {
+          extra += '<div class="wb-role-badge" style="background:rgba(216,180,108,.14);border-color:rgba(216,180,108,.4);color:#d8b46c;margin:4px 0 0">申请审批</div>';
+          if (n.apply && n.apply.reason) extra += '<div class="wb-uni-b" style="color:#d6ccb8;margin-top:4px">理由：' + esc(n.apply.reason) + '</div>';
+          if (n.apply && n.apply.metrics) {
+            var m = n.apply.metrics;
+            extra += '<div class="wb-uni-time">检测：绑定 ' + (m.binds ? m.binds.count : '?') + '/3 · 注册 ' + (m.age ? m.age.days : '?') + '天 · 发言 ' + (m.activity ? m.activity.msgCount : '?') + '条 · 游戏 ' + (m.game ? m.game.count : 0) + ' 次</div>';
+          }
+          if (n.apply && n.apply.status === 'pending') {
+            extra += '<div class="wb-apply-acts" style="display:flex;gap:8px;margin-top:8px"><button type="button" data-apply-act="approve" data-aid="' + esc(n.ref_id) + '" style="padding:4px 12px;border-radius:8px;border:none;background:linear-gradient(135deg,#e2c07c,#cfa252);color:#1b1612;font-weight:700;font-size:12px;cursor:pointer">批准</button><button type="button" data-apply-act="reject" data-aid="' + esc(n.ref_id) + '" style="padding:4px 12px;border-radius:8px;border:1px solid rgba(226,104,92,.5);background:transparent;color:#e2685c;font-size:12px;cursor:pointer">驳回</button></div>';
+          } else if (n.apply) {
+            extra += '<div class="wb-uni-time" style="color:#9e9589;margin-top:5px">' + (n.apply.status === 'approved' ? '✓ 已批准（对方已升级为管理员）' : '✗ 已驳回') + '</div>';
+          }
+        }
+        return '<div class="wb-uni-item' + (n.read_at ? '' : ' unread') + '" data-id="' + esc(n.id) + '" data-kind="' + esc(n.kind || '') + '" data-link="' + esc(n.link || '') + '">'
+          + '<div class="wb-uni-ico">' + (n.kind === 'admin_apply' ? '📋' : (icons[n.kind] || '🔔')) + '</div>'
           + '<div style="flex:1;min-width:0"><div class="wb-uni-t">' + esc(n.title) + '</div>'
-          + (n.body ? '<div class="wb-uni-b">' + esc(n.body) + '</div>' : '')
+          + (n.body && n.kind !== 'admin_apply' ? '<div class="wb-uni-b">' + esc(n.body) + '</div>' : '')
+          + extra
           + '<div class="wb-uni-time">' + timeAgo(n.created_at) + (n.read_at ? '' : ' · 未读') + '</div></div></div>';
       }).join('');
+      box.querySelectorAll('[data-apply-act]').forEach(function (btn) {
+        btn.onclick = function (ev) {
+          ev.stopPropagation();
+          var act = btn.getAttribute('data-apply-act'), aid = btn.getAttribute('data-aid');
+          btn.disabled = true; btn.textContent = '处理中…';
+          api('review_admin_apply', { applyId: aid, decision: act }).then(function (r) {
+            if (r && r.ok) {
+              uniToast(act === 'approve' ? '已批准，对方已升级为普通管理员' : '已驳回该申请');
+              loadBell();
+            } else {
+              uniToast((r && r.error) || '处理失败');
+              loadBell();
+            }
+          }).catch(function () { btn.disabled = false; loadBell(); });
+        };
+      });
       box.querySelectorAll('.wb-uni-item').forEach(function (el) {
         el.onclick = function () {
           var link = el.getAttribute('data-link');
           api('mark_notifications_read', { ids: [el.getAttribute('data-id')] }).then(loadBell);
-          if (link) {
+          if (link && el.getAttribute('data-kind') !== 'admin_apply') {
             try { var u = new URL(link, location.origin); if (u.origin === location.origin) location.href = u.pathname + u.search; } catch (e) {}
           }
         };
@@ -353,7 +392,23 @@
   try { window.dispatchEvent(new CustomEvent('wb-auth-changed', { detail: account() })); } catch (e) {}
 
 
+
+  function startActiveHeartbeat() {
+    function beat() {
+      try {
+        if (!isLoggedIn()) return;
+        var last = Number(sessionStorage.getItem('crs_hb_last') || '0');
+        if (Date.now() - last < 5 * 60 * 1000) return;
+        sessionStorage.setItem('crs_hb_last', String(Date.now()));
+        api('heartbeat_active', {}).catch(function(){});
+      } catch (e) {}
+    }
+    setTimeout(beat, 12000);
+    setInterval(beat, 5 * 60 * 1000);
+  }
+
   function maybeAutoMount() {
+    startActiveHeartbeat();
     try {
       if (document.documentElement.getAttribute('data-wb-no-widget') !== null || document.body.getAttribute('data-wb-no-widget') !== null) return;
       if (document.getElementById('wbAuthBtn')) return; /* 页面自带胶囊按钮 */
