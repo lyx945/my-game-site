@@ -224,6 +224,7 @@ input:disabled{opacity:.55}
     if (res.isSelf) await loadOverview();
     render();
     if (location.search.indexOf('share=1') >= 0) openShare();
+    if (location.search.indexOf('feedback=1') >= 0) openFeedback();
     checkBindReturn();
   }
 
