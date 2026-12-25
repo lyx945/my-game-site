@@ -22,6 +22,18 @@
               localStorage.setItem('wb_account',JSON.stringify(res.account));
               localStorage.setItem('qiaohua_session',JSON.stringify({id:res.account.id,username:res.account.username,role:res.account.role}));
             }catch(e){}
+            /* 登录换票成功瞬间就开始后台预热个人主页全部数据并预取主页文档 */
+            try{
+              var tok=res.token;
+              fetch(BR,{method:'POST',headers:{'apikey':KEY,'Content-Type':'application/json','x-session-token':tok},body:JSON.stringify({action:'profile_bootstrap'})})
+                .then(function(r){return r.json();}).then(function(b){
+                  if(b&&b.ok&&res.account&&res.account.id){
+                    localStorage.setItem('wb_pcache_v1_'+res.account.id,JSON.stringify({v:1,uid:res.account.id,ts:Date.now(),data:b}));
+                  }
+                }).catch(function(){});
+              var h=res.account&&res.account.handle;
+              if(h&&document.head){var pl=document.createElement('link');pl.rel='prefetch';pl.href='/'+h;document.head.appendChild(pl);}
+            }catch(e){}
             window.dispatchEvent(new CustomEvent('wb-auth-changed',{detail:res.account}));
             return res;
           }
@@ -2285,15 +2297,19 @@ window.addEventListener('online',function(){loadProjectCfg();loadNotices();});
     var acc=window.wbAuth&&wbAuth.account();
     if(!acc){mask.classList.remove('on');wbAuth.goLogin();return;}
     document.getElementById('wbName').textContent=acc.username;
-    document.getElementById('wbRole').textContent=acc.role==='admin'?'管理员':'普通用户';
+    document.getElementById('wbRole').textContent=acc.role==='super_admin'?'超级管理员':(acc.role==='admin'?'管理员':'普通用户');
     var av=document.getElementById('wbAvatar');
     av.innerHTML=acc.avatar_url?('<img src="'+esc(acc.avatar_url)+'" alt="">'):esc((acc.username||'L').slice(0,1).toUpperCase());
     document.getElementById('wbNick').value=acc.username||'';
     document.getElementById('wbBio').value=acc.bio||'';
     document.getElementById('wbMsg').textContent='';
   }
-  btn.addEventListener('click',function(){
-    if(window.wbAuth){wbAuth.goHome();}
+  btn.addEventListener('click',function(e){
+    if(e&&e.stopPropagation)e.stopPropagation();
+    if(window.wbAuth){
+      if(wbAuth.isLoggedIn())wbAuth.openAccountMenu(btn);
+      else wbAuth.goLogin();
+    }
   });
   document.getElementById('wbClose').onclick=function(){mask.classList.remove('on');};
   mask.addEventListener('click',function(e){if(e.target===mask)mask.classList.remove('on');});
@@ -2305,7 +2321,8 @@ window.addEventListener('online',function(){loadProjectCfg();loadNotices();});
     });
   };
   document.getElementById('wbLogout').onclick=function(){
-    wbAuth.signOut().then(function(){mask.classList.remove('on');renderBtn();});
+    this.disabled=true;this.textContent='退出中…';
+    wbAuth.logout({redirect:'/'});
   };
   window.addEventListener('wb-auth-changed',renderBtn);
   window.addEventListener('load',renderBtn);

@@ -32,6 +32,11 @@
   function readJSON(k) { try { return JSON.parse(ls(k) || 'null'); } catch (e) { return null; } }
 
   /* ---------- API ---------- */
+  var CACHE_DIRTY_ACTIONS = {
+    update_profile: 1, change_handle: 1, bind_verify: 1, unbind: 1, merge_confirm: 1,
+    follow: 1, unfollow: 1, apply_admin: 1, review_admin_apply: 1, resign_admin: 1,
+    revoke_session: 1, request_deletion: 1, cancel_deletion: 1
+  };
   function api(action, body, opts) {
     opts = opts || {};
     var headers = { 'apikey': KEY, 'Content-Type': 'application/json' };
@@ -40,8 +45,17 @@
     return fetch(BRIDGE, {
       method: 'POST',
       headers: headers,
+      priority: opts.priority || undefined,
+      signal: opts.timeoutMs ? AbortSignal.timeout(opts.timeoutMs) : undefined,
       body: JSON.stringify(Object.assign({ action: action }, body || {}))
-    }).then(function (r) { return r.json().catch(function () { return { ok: false, error: 'HTTP ' + r.status }; }); });
+    }).then(function (r) { return r.json().catch(function () { return { ok: false, error: 'HTTP ' + r.status }; }); })
+      .then(function (res) {
+        try {
+          if (res && res.ok && CACHE_DIRTY_ACTIONS[action]) markProfileCacheDirty();
+          if (action !== 'exchange' && res && !res.ok && res.error === '未登录或会话已过期' && token) clearSession();
+        } catch (e) {}
+        return res;
+      });
   }
 
   /* ---------- 登录跳转 ---------- */
@@ -86,6 +100,9 @@
   }
   function goHome() {
     if (!isLoggedIn()) { goLogin(''); return; }
+    prewarmMyProfile(false);
+    var cur = account();
+    if (cur && cur.handle) { location.href = '/' + cur.handle; return; }
     refresh().then(function (acc) {
       var target = acc || account();
       var path = target && target.handle ? '/' + target.handle : null;
@@ -112,6 +129,8 @@
   function clearSession() {
     dlog('auth_clear_session', { reason: 'explicit_or_invalid' });
     ls(LS_TOKEN, null); ls(LS_ACCOUNT, null); ls(LS_SESSION, null);
+    try { clearProfileCaches(); } catch (e) {}
+    try { sessionStorage.removeItem('crs_sudo_return'); } catch (e) {}
     try { window.dispatchEvent(new CustomEvent('wb-auth-changed', { detail: null })); } catch (e) {}
   }
 
@@ -121,6 +140,7 @@
       return window.__wbExchangePromise.then(function (res) {
         if (!res || !res.ok || !res.token) { clearSession(); return null; }
         var next = window.__wbEarlyNext || '';
+        prewarmAfterLogin(res.account);
         if (next && /^[\w\-./?=&%]+$/.test(next) && next.indexOf('//') !== 0) {
           var target = next.charAt(0) === '/' ? next : '/' + next;
           if (target !== location.pathname + location.search) { location.replace(target); return res.account; }
@@ -154,6 +174,7 @@
     return doExchange(1).then(function (res) {
       if (!res || !res.ok || !res.token) { dlog('exchange_failed', res); clearSession(); return null; }
       saveSession(res.token, res.account);
+      prewarmAfterLogin(res.account);
       dlog('exchange_ok', { uid: res.account && res.account.id });
       if (next && /^[\w\-./?=&%]+$/.test(next) && next.indexOf('//') !== 0) {
         var target = next.charAt(0) === '/' ? next : '/' + next;
@@ -179,14 +200,213 @@
   }
 
   function signOut() {
-    return api('signout').catch(function () {}).then(function () { clearSession(); });
+    var uid = account() && account().id;
+    dlog('auth_signout_start', { uid: uid });
+    return api('signout', {}, { timeoutMs: 4000 }).catch(function () { return null; }).then(function () {
+      clearSession();
+      dlog('auth_signout_done', { uid: uid });
+      return { ok: true };
+    });
   }
+  function logout(opts) {
+    opts = opts || {};
+    return signOut().then(function (r) {
+      if (opts.redirect !== false) location.href = opts.redirect || '/';
+      return r;
+    });
+  }
+
+  /* ================= 个人主页数据缓存与提前预热 =================
+     跨页面共享：登录换票/主界面空闲/悬停入口时把数据拉进 localStorage，
+     进入个人主页立即用缓存秒开，同时在后台静默刷新最新数据。 */
+  var PCACHE_PREFIX = 'wb_pcache_v1_';
+  var PCACHE_FRESH_MS = 3 * 60 * 1000;      /* 3 分钟内视为新鲜，无需重复请求 */
+  var PCACHE_HARD_MS = 30 * 60 * 1000;      /* 30 分钟内允许先渲染再后台更新 */
+  var _memOwnCache = null;
+  var _otherBundleCache = {};               /* 访问他人主页的会话内缓存 */
+  var _bundleInflight = {};
+  var _cacheEpoch = 0;
+  var _prewarmTimer = null;
+  var _prefetchedLinks = {};
+
+  function _ownCacheLsKey(uid) { return PCACHE_PREFIX + String(uid || ''); }
+
+  function getCachedProfileBundle() {
+    try {
+      var acc = account();
+      if (!acc || !acc.id || !isLoggedIn()) return null;
+      var wrap = _memOwnCache && _memOwnCache.uid === acc.id ? _memOwnCache : readJSON(_ownCacheLsKey(acc.id));
+      if (!wrap || wrap.uid !== acc.id || !wrap.data || !wrap.ts) return null;
+      var age = Date.now() - wrap.ts;
+      if (age > PCACHE_HARD_MS) return null;
+      if (wrap.data.pub && wrap.data.pub.profile && wrap.data.pub.profile.id !== acc.id) return null;
+      _memOwnCache = wrap;
+      return { data: wrap.data, ts: wrap.ts, age: age, fresh: age < PCACHE_FRESH_MS };
+    } catch (e) { return null; }
+  }
+
+  function _writeOwnBundleCache(bundle) {
+    try {
+      var acc = account();
+      if (!acc || !acc.id || !isLoggedIn()) return;
+      if (bundle && bundle.me && bundle.me.id && bundle.me.id !== acc.id) return;
+      if (bundle && bundle.pub && bundle.pub.profile && bundle.pub.profile.id !== acc.id) return;
+      var wrap = { v: 1, uid: acc.id, ts: Date.now(), data: bundle };
+      _memOwnCache = wrap;
+      ls(_ownCacheLsKey(acc.id), JSON.stringify(wrap));
+      /* 顺手预热头像图片与主页 HTML 文档 */
+      var av = bundle && bundle.pub && bundle.pub.profile && bundle.pub.profile.avatar_url;
+      if (av) { try { var im = new Image(); im.decoding = 'async'; im.src = av; } catch (e) {} }
+      var h = (bundle && bundle.me && bundle.me.handle) || acc.handle;
+      if (h) prefetchHtmlPath('/' + h);
+    } catch (e) {}
+  }
+
+  function clearProfileCaches() {
+    _cacheEpoch++;
+    _memOwnCache = null;
+    _otherBundleCache = {};
+    _bundleInflight = {};
+    try {
+      var keys = [];
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf(PCACHE_PREFIX) === 0) keys.push(k);
+      }
+      keys.forEach(function (k) { localStorage.removeItem(k); });
+    } catch (e) {}
+  }
+
+  function markProfileCacheDirty() {
+    try {
+      if (_memOwnCache) _memOwnCache.ts = 0;
+      var acc = account();
+      if (acc && acc.id) {
+        var w = readJSON(_ownCacheLsKey(acc.id));
+        if (w) { w.ts = 0; ls(_ownCacheLsKey(acc.id), JSON.stringify(w)); }
+      }
+      _otherBundleCache = {};
+    } catch (e) {}
+  }
+
+  function prefetchHtmlPath(path) {
+    if (!path || _prefetchedLinks[path] || !document.head) return;
+    _prefetchedLinks[path] = 1;
+    try {
+      var l = document.createElement('link');
+      l.rel = 'prefetch'; l.href = path; l.as = 'document';
+      document.head.appendChild(l);
+    } catch (e) {}
+  }
+
+  /* 拉取个人主页全量数据包（本人含全部私有栏目；handle 指定他人时含公开资料/动态/成员） */
+  function fetchProfileBundle(handle, opts) {
+    opts = opts || {};
+    if (!isLoggedIn()) return Promise.resolve(null);
+    var acc = account();
+    var h = String(handle || acc.handle || '').trim().toLowerCase();
+    var selfH = String(acc.handle || '').toLowerCase();
+    var isOwnReq = !h || h === selfH;
+    var key = String(acc.id) + ':' + (isOwnReq ? '@self' : h);
+
+    if (!opts.force) {
+      if (isOwnReq) {
+        var c = getCachedProfileBundle();
+        if (c && c.fresh) return Promise.resolve(c.data);
+      } else if (_otherBundleCache[key] && Date.now() - _otherBundleCache[key].ts < PCACHE_FRESH_MS) {
+        return Promise.resolve(_otherBundleCache[key].data);
+      }
+    }
+    if (_bundleInflight[key]) return _bundleInflight[key];
+    var ep = _cacheEpoch;
+    _bundleInflight[key] = api('profile_bootstrap', h ? { handle: h } : {}, { timeoutMs: 15000, priority: 'high' })
+      .then(function (res) {
+        if (res && res.ok) {
+          if (ep === _cacheEpoch) {
+            if (isOwnReq || (res.pub && res.pub.isSelf)) _writeOwnBundleCache(res);
+            else _otherBundleCache[key] = { ts: Date.now(), data: res };
+          }
+          return res;
+        }
+        return res || { ok: false, error: 'empty' };
+      }).catch(function (e) {
+        return { ok: false, error: 'network_or_timeout' };
+      }).then(function (res) {
+        delete _bundleInflight[key];
+        return res;
+      });
+    return _bundleInflight[key];
+  }
+
+  /* 后台预热：不阻塞当前页面交互 */
+  function prewarmMyProfile(force) {
+    if (!isLoggedIn()) return Promise.resolve(null);
+    if (navigator.connection && navigator.connection.saveData) return Promise.resolve(null);
+    var acc = account();
+    prefetchHtmlPath('/u.html');
+    if (acc && acc.handle) prefetchHtmlPath('/' + acc.handle);
+    return fetchProfileBundle('', { force: !!force }).then(function (r) {
+      dlog('profile_prewarm_done', { ok: !!(r && r.ok) });
+      return r;
+    }).catch(function () { return null; });
+  }
+
+  function prewarmAfterLogin(acc) {
+    try {
+      if (!acc) return;
+      /* 登录刚成功立即拉一次，并预取主页文档；若马上跳走也不影响新页继续读缓存 */
+      _writeAccountHandleIfMissing(acc);
+      prewarmMyProfile(true);
+    } catch (e) {}
+  }
+
+  function _writeAccountHandleIfMissing(acc) {
+    if (!acc || !acc.handle) return;
+    try { if (!localStorage.getItem(LS_ACCOUNT)) ls(LS_ACCOUNT, JSON.stringify(acc)); } catch (e) {}
+  }
+
+  function schedulePrewarm(delay) {
+    clearTimeout(_prewarmTimer);
+    _prewarmTimer = setTimeout(function () {
+      if (!isLoggedIn()) return;
+      prewarmMyProfile(false);
+    }, delay == null ? 500 : delay);
+  }
+
+  /* 鼠标移到个人主页链接或头像胶囊上时提前准备 */
+  document.addEventListener('pointerover', function (e) {
+    try {
+      if (!isLoggedIn()) return;
+      var t = e.target;
+      if (!t || !t.closest) return;
+      if (t.closest('#wbUniPill') || t.closest('#wbAuthBtn') || t.closest('#topMyHomeBtn')) { prewarmMyProfile(false); return; }
+      var a = t.closest('a[href]');
+      if (!a) return;
+      var u = new URL(a.getAttribute('href'), location.origin);
+      if (u.origin !== location.origin) return;
+      var m = u.pathname.match(/^\/([a-zA-Z0-9]{8})\/?$/);
+      if (!m) return;
+      prefetchHtmlPath(u.pathname);
+      var own = account();
+      if (own && own.handle && m[1].toLowerCase() === own.handle.toLowerCase()) prewarmMyProfile(false);
+    } catch (e) {}
+  }, { passive: true });
 
   function updateProfile(patch) {
     return api('update_profile', patch).then(function (res) {
       if (res && res.ok && res.account) {
         ls(LS_ACCOUNT, JSON.stringify(res.account));
         ls(LS_SESSION, JSON.stringify({ id: res.account.id, username: res.account.username, role: res.account.role }));
+        /* 本地立即同步缓存，下次打开主页马上看到新资料 */
+        try {
+          var c = getCachedProfileBundle();
+          if (c) {
+            if (c.data.pub && c.data.pub.profile) c.data.pub.profile = Object.assign({}, c.data.pub.profile, res.account);
+            if (c.data.overview) c.data.overview.account = res.account;
+            _writeOwnBundleCache(c.data);
+          }
+        } catch (e) {}
+        prewarmMyProfile(true);
         try { window.dispatchEvent(new CustomEvent('wb-auth-changed', { detail: res.account })); } catch (e) {}
       }
       return res;
@@ -235,6 +455,65 @@
   }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
 
+  /* ---------- 共享账号下拉菜单：个人主页 / 账号设置 / 退出登录 ---------- */
+  function closeAccountMenu() {
+    var m = document.getElementById('wbQuickMenu');
+    if (m) m.remove();
+  }
+  function openAccountMenu(anchorEl) {
+    if (!isLoggedIn()) { goLogin(); return; }
+    prewarmMyProfile(false);
+    var existing = document.getElementById('wbQuickMenu');
+    if (existing) {
+      var same = existing._anchor === anchorEl;
+      closeAccountMenu();
+      if (same) return;
+    }
+    var acc = account() || {};
+    var menu = document.createElement('div');
+    menu.id = 'wbQuickMenu';
+    menu._anchor = anchorEl || null;
+    menu.style.cssText = 'position:fixed;z-index:999999;width:238px;background:#1c1814;border:1px solid rgba(216,180,108,.38);border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.55);padding:10px;color:#f0ebe3;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif';
+    menu.innerHTML =
+      '<div style="padding:8px 10px 11px;border-bottom:1px solid rgba(216,180,108,.14);margin-bottom:6px">' +
+        '<div style="font-weight:700;font-size:14px;display:flex;align-items:center">' + esc(acc.username || '用户') + roleBadgeHtml(acc.role, true) + '</div>' +
+        '<div style="font-size:11.5px;color:#9e9589;margin-top:3px;font-family:ui-monospace,monospace">303号 ' + esc(acc.handle || '') + '</div>' +
+      '</div>' +
+      '<button type="button" data-qm="home" style="display:flex;align-items:center;gap:9px;width:100%;text-align:left;border:0;background:rgba(216,180,108,.1);color:#f0ebe3;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:4px;font-family:inherit">🏠 进入个人主页</button>' +
+      '<button type="button" data-qm="settings" style="display:flex;align-items:center;gap:9px;width:100%;text-align:left;border:0;background:transparent;color:#e5ddd0;padding:9px 12px;border-radius:10px;font-size:13px;cursor:pointer;margin-bottom:6px;font-family:inherit">⚙️ 账号设置</button>' +
+      '<div style="height:1px;background:rgba(255,255,255,.08);margin:2px 0 6px"></div>' +
+      '<button type="button" data-qm="logout" style="display:flex;align-items:center;gap:9px;width:100%;text-align:left;border:1px solid rgba(226,104,92,.32);background:rgba(226,104,92,.08);color:#f07b70;padding:9px 12px;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit">⏻ 退出登录</button>';
+    document.body.appendChild(menu);
+    var r = anchorEl && anchorEl.getBoundingClientRect ? anchorEl.getBoundingClientRect() : { right: window.innerWidth - 16, bottom: 52 };
+    var mw = 238;
+    var left = Math.max(10, Math.min(window.innerWidth - mw - 10, r.right - mw));
+    menu.style.left = left + 'px';
+    menu.style.top = Math.min(window.innerHeight - 240, r.bottom + 8) + 'px';
+
+    menu.querySelector('[data-qm="home"]').onclick = function () { closeAccountMenu(); goHome(); };
+    menu.querySelector('[data-qm="settings"]').onclick = function () {
+      closeAccountMenu();
+      var cur = account();
+      if (cur && cur.handle) location.href = '/' + cur.handle + '?tab=settings';
+      else goHome();
+    };
+    menu.querySelector('[data-qm="logout"]').onclick = function (ev) {
+      ev.stopPropagation();
+      var b = menu.querySelector('[data-qm="logout"]');
+      b.disabled = true; b.textContent = '正在退出…';
+      logout({ redirect: '/' });
+    };
+    setTimeout(function () {
+      document.addEventListener('click', function onDoc(ev) {
+        if (!menu.parentNode) { document.removeEventListener('click', onDoc); return; }
+        if (!menu.contains(ev.target) && (!anchorEl || !anchorEl.contains(ev.target))) closeAccountMenu();
+      });
+      document.addEventListener('keydown', function onKey(ev) {
+        if (ev.key === 'Escape') { closeAccountMenu(); document.removeEventListener('keydown', onKey); }
+      });
+    }, 0);
+  }
+
   function mountAccountWidget(opts) {
     opts = opts || {};
     if (document.getElementById('wbUniWidget')) return;
@@ -279,7 +558,7 @@
       if (slotEl) { wrap.style.position = 'static'; slotEl.appendChild(wrap); } else { document.body.appendChild(wrap); }
     } else { document.body.appendChild(wrap); }
     wrap.innerHTML = '<button type="button" class="wb-uni-bell" id="wbUniBell" title="通知" style="display:none">🔔<span class="wb-uni-dot" id="wbUniDot"></span></button>'
-      + '<button type="button" class="wb-uni-pill" id="wbUniPill" title="个人主页"><span class="wb-uni-av" id="wbUniAv">L</span><span class="wb-uni-name" id="wbUniName">登录</span></button>'
+      + '<button type="button" class="wb-uni-pill" id="wbUniPill" title="账号菜单：个人主页 / 退出登录"><span class="wb-uni-av" id="wbUniAv">L</span><span class="wb-uni-name" id="wbUniName">登录</span><span style="font-size:10px;color:#b8ae9f;margin-left:-2px">▾</span></button>'
       + '<div class="wb-uni-drop" id="wbUniDrop"><div class="wb-uni-dhead"><span>消息通知</span><button type="button" id="wbUniReadAll">全部已读</button></div><div class="wb-uni-list" id="wbUniList"></div></div>';
     var lastUnread = 0;
     function renderPill() {
@@ -289,7 +568,7 @@
       if (acc && acc.avatar_url) av.innerHTML = '<img src="' + esc(acc.avatar_url) + '" alt="">';
       else { av.textContent = acc ? String(acc.username || 'U').slice(0, 1).toUpperCase() : 'L'; }
       document.getElementById('wbUniBell').style.display = acc ? 'grid' : 'none';
-      if (!acc) { document.getElementById('wbUniDrop').classList.remove('on'); document.getElementById('wbUniDot').style.display = 'none'; }
+      if (!acc) { document.getElementById('wbUniDrop').classList.remove('on'); document.getElementById('wbUniDot').style.display = 'none'; closeAccountMenu(); }
     }
 
     function renderList(data) {
@@ -358,8 +637,9 @@
       }).catch(function () {});
     }
 
-    document.getElementById('wbUniPill').onclick = function () {
-      if (isLoggedIn()) goHome(); else goLogin();
+    document.getElementById('wbUniPill').onclick = function (e) {
+      e.stopPropagation();
+      if (isLoggedIn()) { document.getElementById('wbUniDrop').classList.remove('on'); openAccountMenu(this); } else goLogin();
     };
     document.getElementById('wbUniBell').onclick = function (e) {
       e.stopPropagation();
@@ -412,9 +692,12 @@
     isLoggedIn: isLoggedIn, isAdmin: isAdmin,
     loginUrl: loginUrl, goLogin: goLogin, bindUrl: bindUrl, goBind: goBind, goSudo: goSudo, homePath: homePath, goHome: goHome,
     exchangeFromUrl: exchangeFromUrl, refresh: refresh,
-    signOut: signOut, updateProfile: updateProfile,
+    signOut: signOut, logout: logout, updateProfile: updateProfile,
     profiles: profiles, profile: profile, searchUsers: searchUsers,
     requireLogin: requireLogin, clearSession: clearSession,
+    prewarmMyProfile: prewarmMyProfile, fetchProfileBundle: fetchProfileBundle,
+    getCachedProfileBundle: getCachedProfileBundle, markProfileCacheDirty: markProfileCacheDirty,
+    prefetchHtmlPath: prefetchHtmlPath, openAccountMenu: openAccountMenu, closeAccountMenu: closeAccountMenu,
     mountAccountWidget: mountAccountWidget, roleBadgeHtml: roleBadgeHtml
   };
 
@@ -437,8 +720,13 @@
     setInterval(beat, 5 * 60 * 1000);
   }
 
+  window.addEventListener('wb-auth-changed', function (e) {
+    if (e && e.detail && isLoggedIn()) schedulePrewarm(400);
+  });
+
   function maybeAutoMount() {
     startActiveHeartbeat();
+    schedulePrewarm(500);
     try {
       if (document.documentElement.getAttribute('data-wb-no-widget') !== null || document.body.getAttribute('data-wb-no-widget') !== null) return;
       if (document.getElementById('wbAuthBtn')) return; /* 页面自带胶囊按钮 */

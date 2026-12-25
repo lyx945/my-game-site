@@ -22,6 +22,16 @@
               localStorage.setItem('wb_account',JSON.stringify(res.account));
               localStorage.setItem('qiaohua_session',JSON.stringify({id:res.account.id,username:res.account.username,role:res.account.role}));
             }catch(e){}
+            /* 换票一成功立即拉取个人主页全量数据包，不等 wb-auth.js 与页面渲染 */
+            try{
+              window.__wbBundlePromise=fetch(BR,{method:'POST',headers:{'apikey':KEY,'Content-Type':'application/json','x-session-token':res.token},body:JSON.stringify({action:'profile_bootstrap'})})
+                .then(function(r){return r.json();}).then(function(b){
+                  if(b&&b.ok&&res.account&&res.account.id){
+                    try{localStorage.setItem('wb_pcache_v1_'+res.account.id,JSON.stringify({v:1,uid:res.account.id,ts:Date.now(),data:b}));}catch(e){}
+                  }
+                  return b;
+                }).catch(function(){return null;});
+            }catch(e){}
             window.dispatchEvent(new CustomEvent('wb-auth-changed',{detail:res.account}));
             return res;
           }
@@ -133,6 +143,9 @@ input:disabled{opacity:.55}
 .feedback-entry a{color:inherit;text-decoration:none;cursor:pointer;transition:color .2s}
 .feedback-entry a:hover{color:var(--gold)}
 .hidden{display:none !important}
+#uBellSlot .wb-uni-pill{display:none !important}
+#uBellSlot .wb-uni-bell{width:34px;height:34px;font-size:15px}
+.tab-ready-bar{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--ok);background:rgba(79,183,131,.08);border:1px solid rgba(79,183,131,.2);border-radius:999px;padding:4px 10px;margin-left:8px}
 
 .wrap.admin-wide{max-width:1600px}
 .layout.admin-mode{grid-template-columns:260px minmax(0,1fr);gap:18px}
@@ -173,7 +186,8 @@ input:disabled{opacity:.55}
     <a class="logo" href="/">LYX STUDIO</a>
     <div class="top-actions" id="topActions">
       <a class="btn sm" href="/chat.html">去聊天</a>
-      <span id="topAuthArea"></span>
+      <span id="uBellSlot" style="display:inline-flex;align-items:center"></span>
+      <span id="topAuthArea" style="display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap"></span>
     </div>
   </div>
 </header>
@@ -274,14 +288,75 @@ input:disabled{opacity:.55}
     || new URL(location.href).searchParams.get('handle') || '';
   handle = handle.toLowerCase();
 
-  var state = { data:null, overview:null, tab:'home' };
+  var _initTab = new URL(location.href).searchParams.get('tab') || 'home';
+  if (['home','settings','bind','security','members'].indexOf(_initTab) < 0) _initTab = 'home';
+  var state = { data:null, overview:null, homeFeed:null, membersData:null, auditLogs:null, followLists:null,
+    tab:_initTab, fromCache:false, bundleAt:0, renderSeq:0 };
+
+  async function doLogout(){
+    if (!window.wbAuth) return;
+    ['topLogoutBtn','setLogoutBtn','secLogoutBtn'].forEach(function(id){ var b=$(id); if(b){ b.disabled=true; b.textContent='正在退出…'; } });
+    try { if(window.diagLog) window.diagLog('logout_click',{handle:handle}); } catch(e){}
+    try { await wbAuth.signOut(); } catch(e){}
+    toast('已退出登录');
+    setTimeout(function(){ location.replace('/'); }, 180);
+  }
 
   function renderTopAuth(){
-    var acc = window.wbAuth && wbAuth.account();
-    $('topAuthArea').innerHTML = acc
-      ? '<a class="btn sm gold" href="/' + esc(acc.handle || '') + '">我的主页</a>'
-      : '<button class="btn sm gold" id="topLogin">登录</button>';
-    var b = $('topLogin'); if (b) b.onclick = function(){ wbAuth.goLogin(''); };
+    if (!window.wbAuth) return;
+    var acc = wbAuth.isLoggedIn() ? wbAuth.account() : null;
+    if (!acc) {
+      $('topAuthArea').innerHTML = '<button class="btn sm gold" id="topLogin">登录</button>';
+      $('topLogin').onclick = function(){ wbAuth.goLogin(''); };
+      return;
+    }
+    var isOwn = !!(state.data && state.data.isSelf);
+    $('topAuthArea').innerHTML =
+      (isOwn ? '' : '<a class="btn sm gold" id="topMyHomeBtn" href="/' + esc(acc.handle || '') + '">我的主页</a>') +
+      '<button class="btn sm" id="topAcctMenuBtn" title="账号菜单">账号 ▾</button>' +
+      '<button class="btn sm danger" id="topLogoutBtn" title="退出当前账号登录">退出登录</button>';
+    var tl = $('topLogoutBtn'); if (tl) tl.onclick = doLogout;
+    var am = $('topAcctMenuBtn'); if (am) am.onclick = function(ev){ ev.stopPropagation(); wbAuth.openAccountMenu(am); };
+  }
+
+  function syncAccountFromBundle(b){
+    try{
+      if (!b || !b.me || !window.wbAuth) return;
+      var cur = wbAuth.account();
+      if (cur && cur.id === b.me.id) {
+        var merged = Object.assign({}, cur, b.me);
+        localStorage.setItem('wb_account', JSON.stringify(merged));
+        localStorage.setItem('qiaohua_session', JSON.stringify({ id:merged.id, username:merged.username, role:merged.role }));
+      }
+    }catch(e){}
+  }
+
+  function applyBundle(b){
+    if (!b || typeof b !== 'object') return;
+    if (b.pub) state.data = b.pub;
+    if (b.overview) state.overview = b.overview;
+    if (b.homeFeed) state.homeFeed = b.homeFeed;
+    if (b.members) state.membersData = b.members;
+    if (b.auditLogs) state.auditLogs = b.auditLogs;
+    if (b.followLists) state.followLists = b.followLists;
+    if (b.overview) state.bundleAt = Date.now();
+    syncAccountFromBundle(b);
+  }
+
+  function renderKeepScroll(){
+    if (!state.data) return;
+    var sy = window.scrollY || 0;
+    render();
+    renderTabsActive();
+    try { window.scrollTo(0, sy); } catch(e){}
+  }
+
+  function afterFirstPaint(){
+    if (state._afterPainted) return;
+    state._afterPainted = true;
+    if (location.search.indexOf('share=1') >= 0) openShare();
+    if (location.search.indexOf('feedback=1') >= 0) openFeedback();
+    checkBindReturn();
   }
 
   async function load(){
@@ -290,39 +365,88 @@ input:disabled{opacity:.55}
       $('mainBox').innerHTML='<div class="panel empty-box">页面加载出错：'+esc(e && (e.message||e))+'</div>';
     }
   }
+
+  /* 兜底旧链路（仅在新聚合接口不可用时走） */
+  async function loadLegacyPublic(urlH){
+    var reqs = [wbAuth.api('public_profile', { handle: urlH }), wbAuth.api('home_feed', { handle: urlH })];
+    var both = await Promise.all(reqs);
+    var res = both[0];
+    if (!res || !res.ok) {
+      $('mainBox').innerHTML = '<div class="panel empty-box"><div class="ico">😕</div><div>' + esc((res && res.error) || '主页不存在') + '</div><div style="margin-top:16px"><a class="btn" href="/">返回首页</a></div></div>';
+      return false;
+    }
+    state.data = res; state.homeFeed = both[1] && both[1].ok ? both[1] : null;
+    if (res.isSelf) await loadOverview();
+    state.bundleAt = Date.now();
+    renderTopAuth(); render(); afterFirstPaint();
+    return true;
+  }
+
   async function loadInner(){
-    if (!window.wbAuth) { setTimeout(load, 100); return; }
-    if (wbAuth.isLoggedIn()) { try { await wbAuth.refresh(); } catch(e){} }
+    if (!window.wbAuth) { setTimeout(load, 80); return; }
     renderTopAuth();
-    var urlH = handle || (wbAuth.account() && wbAuth.account().handle) || '';
+    var acc = wbAuth.account();
+    var ownHandle = (acc && acc.handle) || '';
+    var urlH = handle || ownHandle || '';
     if (!urlH) {
       $('mainBox').innerHTML = '<div class="panel empty-box"><div class="ico">🔍</div><div style="margin-bottom:14px">请通过主页链接访问，例如 303329.xyz/xxxxxxxx</div>' +
         (wbAuth.isLoggedIn() ? '<a class="btn gold" href="/">回首页</a>' : '<button class="btn gold" id="emptyLogin">登录后查看我的主页</button>') + '</div>';
       var el=$('emptyLogin'); if(el) el.onclick=function(){ wbAuth.goLogin(''); };
       return;
     }
-    var res = await wbAuth.api('public_profile', { handle: urlH });
-    if (!res || !res.ok) {
-      $('mainBox').innerHTML = '<div class="panel empty-box"><div class="ico">😕</div><div>' + esc((res && res.error) || '主页不存在') + '</div><div style="margin-top:16px"><a class="btn" href="/">返回首页</a></div></div>';
+
+    if (!wbAuth.isLoggedIn()) {
+      await loadLegacyPublic(urlH);
       return;
     }
-    state.data = res;
-    // 把本地缓存的 handle 同步上（老账号懒生成 handle 的情况）
-    var acc = wbAuth.account();
-    if (res.isSelf && acc && res.profile.handle && acc.handle !== res.profile.handle) {
-      localStorage.setItem('wb_account', JSON.stringify(Object.assign({}, acc, { handle: res.profile.handle })));
-      renderTopAuth();
+
+    /* 1) 先吃主界面预热好的缓存：0 网络等待直接出完整页面（含所有 Tab 数据） */
+    var selfH = (wbAuth.account() && wbAuth.account().handle) || ownHandle;
+    var isOwnTarget = !handle || (selfH && handle === selfH);
+    var paintedCache = false;
+    if (isOwnTarget) {
+      var c = wbAuth.getCachedProfileBundle();
+      if (c && c.data && c.data.pub) {
+        applyBundle(c.data);
+        state.fromCache = true;
+        renderTopAuth(); render();
+        paintedCache = true;
+        afterFirstPaint();
+        try { if(window.diagLog) window.diagLog('profile_first_paint',{source:'prewarm_cache',cacheAgeMs:c.age}); } catch(e){}
+      }
     }
-    if (res.isSelf) await loadOverview();
-    render();
-    if (location.search.indexOf('share=1') >= 0) openShare();
-    if (location.search.indexOf('feedback=1') >= 0) openFeedback();
-    checkBindReturn();
+
+    /* 2) 后台拉最新全量数据包：若换票时已发起则直接复用同一个请求 */
+    var p;
+    if (isOwnTarget && window.__wbBundlePromise) {
+      p = window.__wbBundlePromise; window.__wbBundlePromise = null;
+    } else {
+      p = wbAuth.fetchProfileBundle(urlH, { force: true });
+    }
+    var r = await p;
+    if (r && r.ok && r.pub) {
+      var curLocH = (location.pathname.match(/^\/([a-zA-Z0-9]{8})\/?$/) || [])[1];
+      if (curLocH && r.pub.profile && r.pub.profile.handle && curLocH.toLowerCase() !== String(r.pub.profile.handle).toLowerCase()) return;
+      applyBundle(r);
+      state.fromCache = false;
+      renderTopAuth();
+      var ae = document.activeElement;
+      var inAdminEmbed = state.tab && state.tab.indexOf('admin:') === 0 && $('adminFrame');
+      if (!paintedCache || (!inAdminEmbed && !(ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA') && $('tabBody') && $('tabBody').contains(ae)))) {
+        renderKeepScroll();
+      }
+      afterFirstPaint();
+      if (paintedCache) try { if(window.diagLog) window.diagLog('profile_bg_refresh_ok',{source:'profile_bootstrap'}); } catch(e){}
+      return;
+    }
+    if (!paintedCache) await loadLegacyPublic(urlH);
+    else afterFirstPaint();
   }
 
   async function loadOverview(){
     var r = await wbAuth.api('my_overview');
     if (r && r.ok) state.overview = r;
+    return r;
   }
 
   function fmtCooldown(sec){
@@ -336,6 +460,7 @@ input:disabled{opacity:.55}
   function render(){
     var d = state.data, p = d.profile;
     var isSelf = d.isSelf;
+    if (!isSelf && ['settings','bind','security'].indexOf(state.tab) >= 0) state.tab = 'home';
     document.title = p.username + ' 的个人主页 · LYX STUDIO';
     var av = p.avatar_url ? '<img src="'+esc(p.avatar_url)+'" alt="">' : esc((p.username||'L').slice(0,1).toUpperCase());
     var bindTags = (d.bindTags||[]).map(t=>'<span class="tag">已绑'+esc(t)+'</span>').join('');
@@ -559,15 +684,8 @@ input:disabled{opacity:.55}
     ctx.fillText('扫码或长按识别，访问我的个人主页',cx,790);
   }
 
-  /* 关注 / 粉丝列表 */
-  async function openFollowList(kind){
-    if(!state.data){return;}
-    if(!wbAuth.isLoggedIn()){ toast('登录后可查看关注与粉丝列表'); wbAuth.goLogin(location.pathname.slice(1)); return; }
-    $('listTitle').textContent=kind==='followers'?'粉丝列表':'关注列表';
-    $('listBody').innerHTML='<div class="hint">加载中…</div>';
-    $('listMask').classList.add('on');
-    var r=await wbAuth.api('follow_lists',{kind:kind,userId:state.data.profile.id});
-    var list=(r&&r.list)||[];
+  /* 关注 / 粉丝列表（预取包已带列表，点开零等待） */
+  function paintFollowList(list){
     if(!list.length){$('listBody').innerHTML='<div class="empty-box" style="padding:28px">这里空空如也</div>';return;}
     $('listBody').innerHTML=list.map(function(u){
       var av=u.avatar_url?'<img src="'+esc(u.avatar_url)+'" style="width:100%;height:100%;object-fit:cover">' : esc((u.username||'U').slice(0,1).toUpperCase());
@@ -576,10 +694,27 @@ input:disabled{opacity:.55}
         '<div style="min-width:0;flex:1"><div style="font-weight:600;font-size:14px">'+esc(u.username)+'</div><div class="hint" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(u.bio||('303号 '+u.handle))+'</div></div></a>';
     }).join('');
   }
+  async function openFollowList(kind){
+    if(!state.data){return;}
+    if(!wbAuth.isLoggedIn()){ toast('登录后可查看关注与粉丝列表'); wbAuth.goLogin(location.pathname.slice(1)); return; }
+    $('listTitle').textContent=kind==='followers'?'粉丝列表':'关注列表';
+    $('listMask').classList.add('on');
+    var ownerId=state.data.profile.id;
+    if(state.followLists && Array.isArray(state.followLists[kind])){
+      paintFollowList(state.followLists[kind]);
+      return;
+    }
+    $('listBody').innerHTML='<div class="hint">加载中…</div>';
+    var r=await wbAuth.api('follow_lists',{kind:kind,userId:ownerId});
+    if(!$('listMask').classList.contains('on'))return;
+    if(!state.followLists) state.followLists={};
+    state.followLists[kind]=(r&&r.list)||[];
+    paintFollowList(state.followLists[kind]);
+  }
 
   async function cancelDeletion(){
     var r=await wbAuth.api('cancel_deletion',{});
-    if(r&&r.ok){ toast('已撤销注销申请，账号恢复正常'); load(); }
+    if(r&&r.ok){ toast('已撤销注销申请，账号恢复正常'); wbAuth.markProfileCacheDirty(); load(); }
     else toast((r&&r.error)||'撤销失败');
   }
 
@@ -592,21 +727,23 @@ input:disabled{opacity:.55}
     btn.disabled=false;
     if(!r||!r.ok){ toast((r&&r.error)||'操作失败'); return; }
     if(!following) toast('已关注，对方会收到通知');
+    wbAuth.markProfileCacheDirty();
     load();
   }
 
   function renderTab(){
     var body=$('tabBody'); if(!body)return;
-    if(state.tab==='home') return renderHomeTab(body);
+    var seq=++state.renderSeq;
+    state._seq=seq;
+    if(state.tab==='home') return renderHomeTab(body,seq);
     if(state.tab==='settings') return renderSettings(body);
     if(state.tab==='bind') return renderBinds(body);
-    if(state.tab==='security') return renderSecurity(body);
-    if(state.tab==='members') return renderMembers(body);
+    if(state.tab==='security') return renderSecurity(body,seq);
+    if(state.tab==='members') return renderMembers(body,seq);
   }
+  function tabStillOn(tabName,seq){ return seq===state._seq && state.tab===tabName && !!$('tabBody'); }
 
-  async function renderHomeTab(body){
-    body.innerHTML='<div class="hint">正在加载 TA 的游戏与直播动态…</div>';
-    var r=await wbAuth.api('home_feed',{handle:state.data.profile.handle||handle});
+  function homeHtml(r){
     var g=(r&&r.gaming)||{totalGames:0,bestScore:0,bestAccuracy:0,rank:null,recent:[]};
     var live=(r&&r.liveNow)||[], reps=(r&&r.replays)||[];
     var html='';
@@ -642,7 +779,19 @@ input:disabled{opacity:.55}
 
     html+='<h4 style="margin:0 0 12px;font-size:14px;color:var(--muted);font-weight:600">📝 个人动态</h4>'+
       '<div class="empty-box" style="padding:30px"><div class="ico" style="font-size:26px">✨</div><div style="font-size:13.5px">动态功能正在筹备中，敬请期待</div></div>';
-    body.innerHTML=html;
+    return html;
+  }
+
+  async function renderHomeTab(body,seq){
+    if(state.homeFeed && state.homeFeed.ok){
+      body.innerHTML=homeHtml(state.homeFeed);
+      return;
+    }
+    body.innerHTML='<div class="hint">正在加载游戏与直播动态…</div>';
+    var r=await wbAuth.api('home_feed',{handle:state.data.profile.handle||handle});
+    if(!tabStillOn('home',seq))return;
+    if(r&&r.ok){ state.homeFeed=r; body.innerHTML=homeHtml(r); }
+    else body.innerHTML='<div class="empty-box" style="padding:26px">动态加载失败，点其他栏目再切回来即可重试</div>';
   }
 
   function renderSettings(body){
@@ -662,11 +811,18 @@ input:disabled{opacity:.55}
         '<div class="hint">'+(p.role==='super_admin'?'超级管理员专属 303号 lyxadmin 固定不可修改。':'8 位字母+数字（含至少 1 个字母和 1 个数字），全平台唯一。每 7 天可修改一次。')+''+(hLeft>0?' 当前冷却中，剩余约 '+fmtCooldown(hLeft):'')+'</div>'+
         '</div>'+
         (hLeft>0?'':'<button class="btn" id="sHandleSave">修改 303号</button>')+
+      '</div>'+
+      '<div style="margin-top:24px;border-top:1px solid var(--line);padding-top:18px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">'+
+        '<div><b style="font-size:14px">退出登录</b><div class="hint" style="margin-top:4px">退出当前设备上的本账号登录，清除本机缓存的账号数据</div></div>'+
+        '<button class="btn danger" id="setLogoutBtn">退出登录</button>'+
       '</div>';
     $('sSave').onclick=async function(){
       var r=await wbAuth.updateProfile({username:$('sNick').value.trim(),bio:$('sBio').value,notice:$('sNotice').value.trim()});
-      if(r&&r.ok){ toast('资料已保存'); wbAuth.refresh().then(()=>load()); }
-      else toast((r&&r.error)||'保存失败');
+      if(r&&r.ok){
+        state.data.profile=Object.assign({},state.data.profile,{username:r.account.username,bio:r.account.bio,notice:r.account.notice});
+        if(state.overview) state.overview.account=Object.assign({},state.overview.account||{},r.account);
+        toast('资料已保存'); render();
+      }else toast((r&&r.error)||'保存失败');
     };
     var hs=$('sHandleSave');
     if(hs)hs.onclick=async function(){
@@ -678,6 +834,7 @@ input:disabled{opacity:.55}
         toast('303号 已修改为 '+r.account.handle);
         history.replaceState(null,'','/'+r.account.handle);
         handle=r.account.handle;
+        wbAuth.markProfileCacheDirty();
         load();
       }else toast((r&&r.error)||'修改失败');
     };
@@ -691,8 +848,9 @@ input:disabled{opacity:.55}
       if(!r.ok){toast('头像上传失败');return;}
       var url='https://znqiksqldqthcnlbrwzi.supabase.co/storage/v1/object/public/chat-files/'+path;
       var up=await wbAuth.updateProfile({avatar_url:url});
-      if(up&&up.ok){ toast('头像已更新'); load(); } else toast('头像保存失败');
+      if(up&&up.ok){ state.data.profile.avatar_url=url; toast('头像已更新'); load(); } else toast('头像保存失败');
     };
+    $('setLogoutBtn').onclick=doLogout;
   }
 
   function renderBinds(body){
@@ -721,7 +879,7 @@ input:disabled{opacity:.55}
       var k=b.dataset.unbind;
       if(!confirm('确定解绑该登录方式？解绑后将不能再用这种方式登录本账号。'))return;
       var r=await wbAuth.api('unbind',{kind:k});
-      if(r&&r.ok){toast('已解绑');loadOverview().then(()=>{render();});}
+      if(r&&r.ok){toast('已解绑');wbAuth.markProfileCacheDirty();loadOverview().then(()=>{if(state.tab==='bind')render();});}
       else toast((r&&r.error)||'解绑失败');
     });
   }
@@ -737,12 +895,24 @@ input:disabled{opacity:.55}
   var AUDIT_LABELS={login:'账号登录',bind:'绑定登录方式',unbind:'解绑登录方式',merge:'合并账号',change_handle:'修改 303号',sudo_verified:'完成本人安全验证',request_deletion:'申请注销账号',cancel_deletion:'撤销注销申请',follow:'关注用户',announce_post:'发布公告',admin_revoke_sessions:'管理员强制下线会话',admin_disable:'管理员禁用账号',admin_enable:'管理员恢复账号'};
   function fmtUa(ua){ ua=String(ua||''); if(ua.includes('Edg/'))return 'Edge 浏览器'; if(ua.includes('Chrome/'))return 'Chrome 浏览器'; if(ua.includes('Safari/'))return 'Safari 浏览器'; return ua.slice(0,24)||'未知设备'; }
 
-  async function renderSecurity(body){
+  function paintAuditLogs(logs){
+    var box=$('auditBox'); if(!box)return;
+    box.innerHTML=logs.length?logs.map(function(l){
+      return '<div class="sess-row" style="padding:9px 0"><div>'+esc(AUDIT_LABELS[l.action]||l.action)+'<small>'+esc(fmtUa(l.user_agent))+'</small></div><small>'+fmtDateTime(l.created_at)+'</small></div>';
+    }).join(''):'<div class="hint">暂无安全记录</div>';
+  }
+
+  async function renderSecurity(body,seq){
     var ov=state.overview;
     if(!ov){body.innerHTML='<div class="empty-box">加载中…</div>';return;}
-    var html='<div class="hint" style="margin-bottom:10px">当前账号的活跃登录会话。发现陌生设备可立即下线。</div>';
+    var html='<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">'+
+      '<div class="hint" style="margin:0">当前账号的活跃登录会话，「当前设备」就是本机本次登录。</div>'+
+      '<button class="btn sm danger" id="secLogoutBtn">退出本机登录</button></div>';
     (ov.sessions||[]).forEach(function(s,i){
-      html+='<div class="sess-row"><div>设备 '+(i+1)+'<small>'+esc(fmtUa(s.user_agent))+'</small></div><div><small>'+fmtDateTime(s.created_at)+'</small> <button class="btn sm danger" data-rev="'+s.id+'" style="margin-left:6px">下线</button></div></div>';
+      html+='<div class="sess-row"><div>设备 '+(i+1)+(s.isCurrent?'<span class="tag" style="margin-left:8px">当前设备</span>':'')+'<small>'+esc(fmtUa(s.user_agent))+'</small></div>'+
+        '<div><small>'+fmtDateTime(s.created_at)+'</small>'+
+        (s.isCurrent?'<button class="btn sm danger" id="secCurSessOut" style="margin-left:6px">退出登录</button>':'<button class="btn sm danger" data-rev="'+s.id+'" style="margin-left:6px">下线</button>')+
+        '</div></div>';
     });
     var delAt=ov.deletionRequestedAt||state.data.deletionRequestedAt;
     html+='<div style="margin-top:24px;border-top:1px solid var(--line);padding-top:18px">'+
@@ -754,9 +924,13 @@ input:disabled{opacity:.55}
     html+='<div style="margin-top:24px;border-top:1px solid var(--line);padding-top:18px"><h4 style="margin:0 0 10px;font-size:14px">安全日志（最近 30 条）</h4><div id="auditBox"><div class="hint">加载中…</div></div></div>';
     body.innerHTML=html;
 
+    $('secLogoutBtn').onclick=doLogout;
+    var curOut=$('secCurSessOut'); if(curOut)curOut.onclick=doLogout;
     body.querySelectorAll('[data-rev]').forEach(b=>b.onclick=async function(){
+      b.disabled=true;
       var r=await wbAuth.api('revoke_session',{id:b.dataset.rev});
-      if(r&&r.ok){toast('已下线该会话');loadOverview().then(()=>render());}
+      if(r&&r.ok){toast('已下线该会话');wbAuth.markProfileCacheDirty();loadOverview().then(()=>{if(state.tab==='security')render();});}
+      else{b.disabled=false;toast((r&&r.error)||'下线失败');}
     });
     var bc1=$('btnCancelDel2'); if(bc1)bc1.onclick=cancelDeletion;
     var rd=$('btnReqDel');
@@ -765,11 +939,14 @@ input:disabled{opacity:.55}
       sessionStorage.setItem('crs_sudo_return',JSON.stringify({kind:'delete'}));
       wbAuth.goSudo('u.html?handle='+(state.data.profile.handle||handle)).then(function(r){ if(r&&r.error)toast(r.error); });
     };
+    if(Array.isArray(state.auditLogs)){
+      paintAuditLogs(state.auditLogs);
+      return;
+    }
     var ar=await wbAuth.api('my_audit_logs');
-    var logs=(ar&&ar.logs)||[];
-    $('auditBox').innerHTML=logs.length?logs.map(function(l){
-      return '<div class="sess-row" style="padding:9px 0"><div>'+esc(AUDIT_LABELS[l.action]||l.action)+'<small>'+esc(fmtUa(l.user_agent))+'</small></div><small>'+fmtDateTime(l.created_at)+'</small></div>';
-    }).join(''):'<div class="hint">暂无安全记录</div>';
+    if(!tabStillOn('security',seq))return;
+    state.auditLogs=(ar&&ar.logs)||[];
+    paintAuditLogs(state.auditLogs);
   }
 
   /* 合并确认（带 Sudo 本人二次验证） */
@@ -804,11 +981,20 @@ input:disabled{opacity:.55}
       '<div style="min-width:0;flex:1"><div class="mem-name">'+esc(u.username)+badge+'</div><div class="mem-sub">303号 '+esc(u.handle || '')+'</div></div></a>';
   }
 
-  async function renderMembers(body){
+  async function renderMembers(body,seq){
+    if(state.membersData && state.membersData.ok){
+      paintMembers(body,state.membersData);
+      return;
+    }
     body.innerHTML='<div class="hint">正在加载全服成员名录…</div>';
     var r=await wbAuth.api('members_overview',{});
-    if(!r||!r.ok){ body.innerHTML='<div class="empty-box">成员列表加载失败</div>'; return; }
+    if(!tabStillOn('members',seq))return;
+    if(!r||!r.ok){ body.innerHTML='<div class="empty-box">成员列表加载失败，请重新点击「全服成员」重试</div>'; return; }
     state.membersData=r;
+    paintMembers(body,r);
+  }
+
+  function paintMembers(body,r){
     var myRole=(r.me && r.me.role) || '';
     var sups=r.superAdmins||[], adms=r.admins||[], users=r.users||[];
 
@@ -866,14 +1052,21 @@ input:disabled{opacity:.55}
     if(!wbAuth.isLoggedIn()){ wbAuth.goLogin(location.pathname.slice(1)); return; }
     $('applyMask').classList.add('on');
     $('applyErr').textContent='';
-    $('applyCondList').innerHTML='<div class="hint">正在自动检测…</div>';
-    var r=await wbAuth.api('members_overview',{});
-    var m=r&&r.myApply;
-    if(!m){ $('applyCondList').innerHTML='<div class="hint">检测数据加载失败，请关闭后重试</div>'; return; }
-    renderCondItems($('applyCondList'), m);
     var sb=$('applySubmitBtn');
-    sb.disabled=!m.allPassed;
-    sb.textContent=m.allPassed?'符合全部条件 · 提交申请':'请先满足上方全部硬性条件';
+    function showCond(m){
+      if(!m) return;
+      renderCondItems($('applyCondList'), m);
+      sb.disabled=!m.allPassed;
+      sb.textContent=m.allPassed?'符合全部条件 · 提交申请':'请先满足上方全部硬性条件';
+    }
+    var cachedM=state.membersData&&state.membersData.myApply;
+    if(cachedM) showCond(cachedM);
+    else $('applyCondList').innerHTML='<div class="hint">正在自动检测…</div>';
+    var r=await wbAuth.api('members_overview',{});
+    if(!$('applyMask').classList.contains('on'))return;
+    var m=(r&&r.myApply)||cachedM;
+    if(!m){ $('applyCondList').innerHTML='<div class="hint">检测数据加载失败，请关闭后重试</div>'; return; }
+    showCond(m);
     sb.onclick=async function(){
       sb.disabled=true; sb.textContent='正在提交…'; $('applyErr').textContent='';
       var r2=await wbAuth.api('apply_admin',{reason:$('applyReason').value.trim()});
@@ -904,7 +1097,8 @@ input:disabled{opacity:.55}
     var sudoCtx=null;
     try{ sudoCtx=JSON.parse(sessionStorage.getItem('crs_sudo_return')||'null'); }catch(e){}
     if(sudoCtx) sessionStorage.removeItem('crs_sudo_return');
-    if(new URL(location.href).searchParams.get('tab')==='members'){ state.tab='members'; render(); }
+    var urlTab=new URL(location.href).searchParams.get('tab');
+  if(urlTab && ['home','settings','bind','security','members'].indexOf(urlTab)>=0 && urlTab!==state.tab){ state.tab=urlTab; render(); renderTabsActive(); }
     if(!bt) return;
 
     u.searchParams.delete('bind_ticket');
@@ -1073,8 +1267,14 @@ input:disabled{opacity:.55}
   $('listClose').onclick=function(){$('listMask').classList.remove('on');};
 
   var loadDebTimer=null;
+  var lastAuthUid=(window.wbAuth&&wbAuth.account()&&wbAuth.account().id)||null;
   window.addEventListener('wb-auth-changed',function(){
-    clearTimeout(loadDebTimer); loadDebTimer=setTimeout(function(){ load(); },80);
+    renderTopAuth();
+    var curUid=(window.wbAuth&&wbAuth.account()&&wbAuth.account().id)||null;
+    if(curUid!==lastAuthUid){
+      lastAuthUid=curUid;
+      clearTimeout(loadDebTimer); loadDebTimer=setTimeout(function(){ load(); },60);
+    }
   });
   function mountBell(){ if(window.wbAuth) wbAuth.mountAccountWidget({slot:'#uBellSlot'}); else setTimeout(mountBell,150); }
   mountBell();
