@@ -116,6 +116,19 @@
 
   /* 页面加载时：若 URL 带 wb_code，用一次性中转码换会话，然后清掉地址栏 */
   function exchangeFromUrl() {
+    if (window.__wbExchangePromise) {
+      return window.__wbExchangePromise.then(function (res) {
+        if (!res || !res.ok || !res.token) { clearSession(); return null; }
+        var next = window.__wbEarlyNext || '';
+        if (next && /^[\w\-./?=&%]+$/.test(next) && next.indexOf('//') !== 0) {
+          var target = next.charAt(0) === '/' ? next : '/' + next;
+          if (target !== location.pathname + location.search) { location.replace(target); return res.account; }
+        }
+        if (document.body && document.body.getAttribute('data-wb-reload-on-login') === '1') { location.reload(); return res.account; }
+        try { window.dispatchEvent(new CustomEvent('wb-auth-changed', { detail: res.account })); } catch (e) {}
+        return res.account;
+      });
+    }
     var u = new URL(location.href);
     var code = u.searchParams.get('wb_code');
     if (!code) return Promise.resolve(null);

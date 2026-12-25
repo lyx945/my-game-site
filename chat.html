@@ -1,6 +1,38 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+<script>
+(function(){
+  try{
+    var u=new URL(location.href), code=u.searchParams.get('wb_code');
+    if(!code) return;
+    u.searchParams.delete('wb_code');
+    var next=u.searchParams.get('next')||'';
+    u.searchParams.delete('next');
+    history.replaceState(null,'',u.pathname+(u.search||'')+u.hash);
+    window.__wbEarlyNext=next;
+    var KEY='sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg';
+    var BR='https://znqiksqldqthcnlbrwzi.supabase.co/functions/v1/auth-bridge';
+    function run(left){
+      return fetch(BR,{method:'POST',headers:{'apikey':KEY,'Content-Type':'application/json'},body:JSON.stringify({action:'exchange',code:code})})
+        .then(function(r){return r.json();}).then(function(res){
+          if(res&&res.ok&&res.token){
+            try{
+              localStorage.setItem('wb_session_token',res.token);
+              localStorage.setItem('wb_account',JSON.stringify(res.account));
+              localStorage.setItem('qiaohua_session',JSON.stringify({id:res.account.id,username:res.account.username,role:res.account.role}));
+            }catch(e){}
+            window.dispatchEvent(new CustomEvent('wb-auth-changed',{detail:res.account}));
+            return res;
+          }
+          if(left>0){return new Promise(function(r){setTimeout(r,500);}).then(function(){return run(left-1);});}
+          return res;
+        }).catch(function(){ if(left>0)return new Promise(function(r){setTimeout(r,500);}).then(function(){return run(left-1);}); return {ok:false}; });
+    }
+    window.__wbExchangePromise=run(1);
+  }catch(e){}
+})();
+</script>
 <script src="/assets/diag-log.js"></script>
 <meta charset="UTF-8">
 <script src="/assets/qh-log.js" data-page="chat" data-ver="2026.11.28.1"></script>
