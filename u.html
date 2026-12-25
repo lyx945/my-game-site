@@ -101,6 +101,20 @@ input:disabled{opacity:.55}
 .feedback-entry a{color:inherit;text-decoration:none;cursor:pointer;transition:color .2s}
 .feedback-entry a:hover{color:var(--gold)}
 .hidden{display:none !important}
+
+.wrap.admin-wide{max-width:1600px}
+.layout.admin-mode{grid-template-columns:238px 1fr;gap:18px}
+@media(max-width:960px){.layout.admin-mode{grid-template-columns:1fr}}
+.super-admin-nav{background:linear-gradient(160deg,#182129,#1c1814 70%);border:1px solid rgba(56,189,248,.32);border-radius:20px;padding:16px 12px;margin-top:18px}
+.super-admin-nav h4{margin:0 0 10px;padding:0 8px;font-size:12.5px;color:#7dd3fc;letter-spacing:.05em;display:flex;align-items:center;gap:6px}
+.super-admin-nav button{display:flex;align-items:center;gap:9px;width:100%;text-align:left;border:1px solid transparent;background:transparent;color:var(--fg);border-radius:11px;padding:10px 12px;font-size:13.5px;cursor:pointer;margin-bottom:4px;font-family:inherit;transition:all .18s ease}
+.super-admin-nav button:hover{background:rgba(56,189,248,.08)}
+.super-admin-nav button.on{background:linear-gradient(90deg,rgba(56,189,248,.22),rgba(216,180,108,.12));border-color:rgba(56,189,248,.4);color:#7dd3fc;font-weight:600}
+.super-admin-nav .cnt{margin-left:auto;background:#e5484d;color:#fff;font-size:10px;border-radius:999px;padding:1px 6px}
+.admin-embed-wrap{background:var(--card);border:1px solid rgba(56,189,248,.3);border-radius:20px;padding:18px 20px;overflow:hidden}
+.admin-embed-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:12px;flex-wrap:wrap}
+.admin-embed-head b{font-size:15px;color:#7dd3fc}
+#adminFrame{width:100%;border:0;background:transparent;min-height:760px;display:block}
 </style>
 </head>
 <body>
@@ -201,6 +215,7 @@ input:disabled{opacity:.55}
   }
   async function loadInner(){
     if (!window.wbAuth) { setTimeout(load, 100); return; }
+    if (wbAuth.isLoggedIn()) { try { await wbAuth.refresh(); } catch(e){} }
     renderTopAuth();
     var urlH = handle || (wbAuth.account() && wbAuth.account().handle) || '';
     if (!urlH) {
@@ -254,15 +269,31 @@ input:disabled{opacity:.55}
 
     var leftPanel = '<div class="panel"><h3>个人资料</h3>'+
       '<div class="kv"><span>303号</span><span style="color:var(--gold)">'+esc(p.handle)+'</span></div>'+
+      '<div class="kv"><span>平台身份</span><span style="display:inline-flex;align-items:center">'+(p.role==='super_admin'?(wbAuth.roleBadgeHtml('super_admin',false)):(p.role==='admin'?wbAuth.roleBadgeHtml('admin',false):(p.role==='ai'?'AI 助手':'普通用户')))+'</span></div>'+
       '<div class="kv"><span>注册时间</span><span>'+fmtDate(p.created_at)+'</span></div>'+
       '<div class="kv"><span>关注 / 粉丝</span><span><a href="javascript:void 0" id="leftFollowLink" style="color:var(--gold)">'+d.following+' / '+d.followers+'</a></span></div>'+
       (bindTags?'<div style="margin-top:12px;font-size:12px;color:var(--muted)">已绑定方式</div><div class="tags">'+bindTags+'</div>':'')+
       '</div>';
 
-    var tabs = '<div class="panel"><div class="tabs">'+
+    var normalTabs = '<div class="panel"><div class="tabs">'+
       '<button data-tab="home" class="'+(state.tab==='home'?'on':'')+'">主页</button>'+
       (isSelf?'<button data-tab="settings" class="'+(state.tab==='settings'?'on':'')+'">账号设置</button><button data-tab="bind" class="'+(state.tab==='bind'?'on':'')+'">登录方式</button><button data-tab="security" class="'+(state.tab==='security'?'on':'')+'">安全与设备</button>':'')+
       '</div><div id="tabBody"></div></div>';
+    var isSuperSelf = !!(isSelf && window.wbAuth && wbAuth.account() && wbAuth.account().role==='super_admin');
+    if (isSuperSelf) {
+      var admTabs = [
+        ['overview','📊','站点总览'],['projects','🧩','项目管理'],['devices','💻','设备画像'],
+        ['contact','✉️','联系'],['announce','📢','全站公告'],['recorder','📹','记录管理']
+      ];
+      leftPanel += '<div class="super-admin-nav"><h4>💎 超级管理控制台</h4>' + admTabs.map(function(t){
+        return '<button type="button" data-adm-tab="'+t[0]+'" class="'+(state.tab==='admin:'+t[0]?'on':'')+'"><span>'+t[1]+'</span><span>'+t[2]+'</span>'+(t[0]==='contact'?'<span class="cnt" id="sideContactBadge" style="display:none"></span>':'')+'</button>';
+      }).join('') + '</div>';
+    }
+    var isAdminTabView = (state.tab.indexOf('admin:')===0 && isSuperSelf);
+    var tabs = isAdminTabView
+      ? '<div class="admin-embed-wrap"><div class="admin-embed-head"><b id="adminEmbedTitle">💎 超级管理控制台</b><div style="display:flex;gap:8px"><button class="btn sm" id="admReloadBtn">刷新模块</button><button class="btn sm" data-back-home="1">返回个人主页</button></div></div><iframe id="adminFrame" title="超级管理控制台"></iframe></div>'
+      : normalTabs;
+
 
     $('mainBox').innerHTML =
       '<div class="banner"></div>'+
@@ -270,7 +301,7 @@ input:disabled{opacity:.55}
         '<div class="head-row">'+
           '<div class="avatar">'+av+'</div>'+
           '<div>'+
-            '<div class="name-line"><span class="name">'+esc(p.username)+'</span>'+(p.role==='admin'?'<span class="badge">管理员</span>':'')+'</div>'+
+            '<div class="name-line"><span class="name">'+esc(p.username)+'</span>'+(window.wbAuth?wbAuth.roleBadgeHtml(p.role,false):(p.role==='admin'?'<span class="badge">管理员</span>':''))+'</div>'+
             '<div class="role-line">'+esc((p.bio||'这个人很低调，还没有写签名'))+'</div>'+
           '</div>'+
           '<div class="head-acts">'+headActs+'</div>'+
@@ -283,10 +314,17 @@ input:disabled{opacity:.55}
         (p.notice?'<div class="notice-bar">📢 公告：'+esc(p.notice)+'</div>':'')+
         (isSelf&&d.deletionRequestedAt?'<div class="notice-bar" style="border-left-color:var(--danger);background:rgba(226,104,92,.08)">⚠ 账号正在注销冷静期（7 天），逾期将永久注销并释放绑定方式。<button class="btn sm gold" id="btnCancelDel" style="margin-left:10px">立即撤销注销申请</button></div>':'')+
       '</div>'+
-      '<div class="layout">'+leftPanel+tabs+'</div>'+
+      '<div class="layout'+(isAdminTabView?' admin-mode':'')+'" id="mainLayout">'+leftPanel+tabs+'</div>'+
       '<div class="feedback-entry"><a id="openFeedbackLink" title="提交本机详细运行日志帮助排查问题">遇到问题？提交问题反馈</a></div>';
 
     document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{ state.tab=b.dataset.tab; renderTab(); renderTabsActive(); });
+    var mbEl = $('mainBox');
+    if (mbEl) mbEl.classList.toggle('admin-wide', isAdminTabView);
+    document.querySelectorAll('[data-adm-tab]').forEach(function(b){
+      b.classList.toggle('on', state.tab === 'admin:' + b.dataset.admTab);
+      b.onclick = function(){ state.tab = 'admin:' + b.dataset.admTab; render(); };
+    });
+    if (isAdminTabView) mountAdminFrame(state.tab.slice(6));
     document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{ state.tab=b.dataset.go; render(); });
     $('handlePill').onclick=copyLink;
     if ($('btnCopy')) $('btnCopy').onclick=openShare;
@@ -298,6 +336,68 @@ input:disabled{opacity:.55}
     if ($('openFeedbackLink')) $('openFeedbackLink').onclick=openFeedback;
     if ($('btnFollow')) $('btnFollow').onclick=toggleFollow;
     renderTab();
+  }
+
+
+  /* 同源隔离内嵌运行原后台全部功能：iframe 只加载一次，切菜单只切内部 Tab，状态与功能 100% 保留 */
+  var adminFrameReady = false, adminFrameTabPending = 'overview', adminHeightTimer = null;
+  function mountAdminFrame(tabKey){
+    var frame = document.getElementById('adminFrame');
+    if (!frame) return;
+    adminFrameTabPending = tabKey || 'overview';
+    if (!frame.dataset.loaded) {
+      frame.dataset.loaded = '1';
+      frame.src = '/console.html?embed=1&tab=' + encodeURIComponent(adminFrameTabPending);
+      frame.onload = function(){
+        adminFrameReady = true;
+        try{
+          if (frame.contentWindow.__setAdminTab) {
+            var t = frame.contentWindow.__setAdminTab(adminFrameTabPending);
+            var tEl = document.getElementById('adminEmbedTitle');
+            if (tEl && t) tEl.textContent = '💎 超级管理控制台 · ' + t;
+          }
+        }catch(e){}
+        startFrameSync();
+      };
+    } else if (adminFrameReady) {
+      try{
+        if (frame.contentWindow.__setAdminTab) {
+          var title = frame.contentWindow.__setAdminTab(adminFrameTabPending);
+          var tEl = document.getElementById('adminEmbedTitle');
+          if (tEl && title) tEl.textContent = '💎 超级管理控制台 · ' + title;
+        }
+      }catch(e){}
+      startFrameSync();
+    }
+    var rb = document.getElementById('admReloadBtn');
+    if (rb) rb.onclick = function(){
+      try{
+        if (frame.contentWindow.__setAdminTab) frame.contentWindow.__setAdminTab(adminFrameTabPending);
+      }catch(e){}
+    };
+    document.querySelectorAll('[data-back-home]').forEach(function(b){ b.onclick = function(){ state.tab = 'home'; render(); }; });
+  }
+  function startFrameSync(){
+    if (adminHeightTimer) return;
+    adminHeightTimer = setInterval(function(){
+      var frame = document.getElementById('adminFrame');
+      if (!frame || !adminFrameReady) return;
+      try{
+        var doc = frame.contentDocument;
+        if (!doc || !doc.body) return;
+        var active = doc.querySelector('.panel.on') || doc.body;
+        var h = Math.max(720, active.scrollHeight + 80);
+        if (Math.abs((frame.offsetHeight || 0) - h) > 8) frame.style.height = h + 'px';
+        if (frame.contentWindow.__getContactBadge) {
+          var cb = frame.contentWindow.__getContactBadge();
+          var sideBadge = document.getElementById('sideContactBadge');
+          if (sideBadge) {
+            sideBadge.style.display = (!cb.hidden && cb.text) ? 'inline-block' : 'none';
+            sideBadge.textContent = cb.text;
+          }
+        }
+      }catch(e){}
+    }, 700);
   }
 
   function renderTabsActive(){
@@ -479,7 +579,7 @@ input:disabled{opacity:.55}
       '<div style="margin-top:26px;border-top:1px solid var(--line);padding-top:18px">'+
         '<div class="field"><label>修改 303号（个人主页地址）</label>'+
         '<div style="display:flex;gap:8px;align-items:center"><span style="color:var(--muted);font-size:13px">303329.xyz/</span><input id="sHandle" maxlength="8" style="max-width:150px;font-family:monospace;text-transform:lowercase" value="'+esc(p.handle)+'" '+(hLeft>0?'disabled':'')+'></div>'+
-        '<div class="hint">8 位字母+数字（含至少 1 个字母和 1 个数字），全平台唯一。每 7 天可修改一次。'+(hLeft>0?' 当前冷却中，剩余约 '+fmtCooldown(hLeft):'')+'</div>'+
+        '<div class="hint">'+(p.role==='super_admin'?'超级管理员专属 303号 lyxadmin 固定不可修改。':'8 位字母+数字（含至少 1 个字母和 1 个数字），全平台唯一。每 7 天可修改一次。')+''+(hLeft>0?' 当前冷却中，剩余约 '+fmtCooldown(hLeft):'')+'</div>'+
         '</div>'+
         (hLeft>0?'':'<button class="btn" id="sHandleSave">修改 303号</button>')+
       '</div>';
@@ -717,6 +817,17 @@ input:disabled{opacity:.55}
       if(window.diagLog) window.diagLog('feedback_submit',{descLen:$('fbDesc').value.length,logCount:col.logs.length});
       // 再收集一次，确保包含刚写入的 feedback_submit 事件
       col=window.diagLogCollect?window.diagLogCollect(7*1024*1024):col;
+      // 若打开了内嵌超级管理控制台，把 iframe 内日志也一并带上（前缀标记来源）
+      try{
+        var fr=document.getElementById('adminFrame');
+        if(fr && fr.contentWindow && fr.contentWindow.diagLogCollect){
+          var sub=fr.contentWindow.diagLogCollect(2*1024*1024);
+          (sub.logs||[]).forEach(function(l){ l.frame='admin-console'; });
+          col.logs=col.logs.concat(sub.logs||[]).sort(function(a,b){ return String(a.t).localeCompare(String(b.t)); });
+          col.truncated=col.truncated||sub.truncated;
+          col.meta.adminFrameIncluded=true;
+        }
+      }catch(e){ col.meta.adminFrameErr=String(e&&e.message||e); }
       payload={
         description:$('fbDesc').value.trim(),
         page_url:location.href,

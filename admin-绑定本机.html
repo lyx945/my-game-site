@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>绑定本机 · LYX STUDIO Admin</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{background:#14110e;margin:0;min-height:100%;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:#e7d7b4}
+  .wrap{max-width:460px;margin:8vh auto;padding:24px}
+  .card{background:linear-gradient(160deg,#1d1812,#17130f);border:1px solid rgba(201,169,97,.28);border-radius:16px;
+    padding:30px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+  .badge{width:60px;height:60px;border-radius:50%;margin:0 auto 18px;display:flex;align-items:center;justify-content:center;
+    font-size:28px;background:radial-gradient(circle,#3a2f1a,#221c12);border:1px solid rgba(201,169,97,.4)}
+  h1{font-family:Georgia,"Songti SC",serif;font-size:22px;font-weight:500;text-align:center;color:#e8d5ac;margin:0 0 8px}
+  .desc{text-align:center;font-size:13px;color:#a89f8c;line-height:1.7;margin-bottom:22px}
+  .field{margin:14px 0}
+  .field label{display:block;font-size:12px;color:#9a8352;margin-bottom:7px;letter-spacing:.05em}
+  input{width:100%;padding:12px 14px;border-radius:9px;border:1px solid rgba(201,169,97,.3);background:#0e0c0a;
+    color:#f4eee2;font-size:15px;outline:none;font-family:inherit}
+  input:focus{border-color:rgba(201,169,97,.7)}
+  button{width:100%;padding:13px;border:none;border-radius:9px;cursor:pointer;font-size:15px;font-weight:600;
+    background:linear-gradient(135deg,#d8b46c,#c9a961);color:#1a150e;margin-top:8px;font-family:inherit}
+  button:active{transform:scale(.99)}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .msg{margin-top:14px;font-size:13px;line-height:1.6;text-align:center;min-height:20px}
+  .msg.ok{color:#7bed9f}.msg.err{color:#ff8b8e}
+  .step{font-size:12px;color:#8a7440;text-align:center;margin-top:18px;line-height:1.8}
+  .foot{text-align:center;margin-top:20px;font-size:11px;color:#6f695e}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <div class="badge">🔐</div>
+    <h1>绑定本机为管理员设备</h1>
+    <div class="desc">此页面只需运行一次。<br>绑定后，这台电脑的浏览器可免密进入管理后台，其他设备将无法显示。</div>
+    <div class="field">
+      <label>一次性配对码</label>
+      <input id="code" placeholder="输入我给你的配对码" autocomplete="off" spellcheck="false">
+    </div>
+    <button id="go">绑定本机</button>
+    <div class="msg" id="msg"></div>
+    <div class="step">绑定成功后配对码立即作废，无法再次绑定其他设备。<br>请确认你正在使用的是自己的电脑。</div>
+    <div class="foot">LYX STUDIO · Admin Device Setup</div>
+  </div>
+</div>
+<script>
+const URL='https://znqiksqldqthcnlbrwzi.supabase.co/functions/v1/admin-device';
+const HEAD={'apikey':'sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg','Authorization':'Bearer sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg','Content-Type':'application/json'};
+const KEY='lyx_admin_device_key';
+const $=id=>document.getElementById(id);
+const msg=(t,c)=>{const m=$('msg');m.textContent=t;m.className='msg '+(c||'');};
+
+function randomKey(){
+  const a=new Uint8Array(32); crypto.getRandomValues(a);
+  return Array.from(a).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function api(body){
+  const r=await fetch(URL,{method:'POST',headers:HEAD,body:JSON.stringify(body)});
+  return await r.json();
+}
+
+$('go').onclick=async function(){
+  const btn=this;btn.disabled=true;
+  try{
+    const code=$('code').value.trim();
+    if(!code){msg('请输入配对码','err');btn.disabled=false;return;}
+    // 先查是否已绑定
+    const st=await api({action:'status'});
+    if(st.bound){msg('已经绑定过设备了，无法重复绑定','err');btn.disabled=false;return;}
+    // 生成本机密钥
+    const key=randomKey();
+    const r=await api({action:'bind',code:code,deviceKey:key,label:'本机 · '+navigator.userAgent.match(/(Windows|Mac|Linux)/)?.[0]||'指定设备'});
+    if(!r.ok){msg('绑定失败：'+(r.error||'未知错误'),'err');btn.disabled=false;return;}
+    // 密钥存进当前浏览器（localStorage 只在本机本浏览器有效）
+    localStorage.setItem(KEY,key);
+    msg('✅ 绑定成功！这台电脑已获授权，现在可以打开管理后台了','ok');
+    btn.textContent='已完成绑定';
+    setTimeout(function(){location.href='https://303329.xyz/lyxadmin';},2500);
+  }catch(e){
+    msg('绑定异常：'+(e.message||e),'err');btn.disabled=false;
+  }
+};
+
+// 页面加载时提示当前浏览器是否已有密钥
+window.onload=function(){
+  const k=localStorage.getItem(KEY);
+  if(k) msg('当前浏览器已有设备密钥，可直接打开管理后台','ok');
+};
+</script>
+</body>
+</html>

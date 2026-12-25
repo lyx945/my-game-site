@@ -983,7 +983,7 @@
         var av=document.createElement('div');av.className='avatar msg-avatar';
         var nm=m.sender_name||'游客';av.style.background='#5b5bd6';av.textContent=(nm||'?').charAt(0).toUpperCase();
         var bub=document.createElement('div');bub.className='bubble';
-        var sn=document.createElement('div');sn.className='msg-sender';sn.textContent=nm;
+        var sn=document.createElement('div');sn.className='msg-sender';appendBadgeText(sn, nm, m.sender_id, '');
         var tx=document.createElement('div');tx.className='msg-text';
         tx.textContent=m.msg_type==='file'?('📎 '+(m.file_name||'文件')):(m.content||'');
         var tm=document.createElement('div');tm.className='msg-time';
@@ -1090,7 +1090,12 @@ const myId   = session ? session.id : guestId;
 const myNick = session ? session.username : (guestNick || '游客');
 const myRole = session ? session.role : 'guest';
 const isLoggedIn = !!session;
-const isAdmin = myRole === 'admin';
+const isAdmin = myRole === 'admin' || myRole === 'super_admin';
+
+function platformRoleOf(uid,fallbackRole){ const p=profileAccounts&&profileAccounts.get(uid); return (p&&p.role)||fallbackRole||''; }
+function badgeHtml(role){ try{ return (window.wbAuth&&wbAuth.roleBadgeHtml)?wbAuth.roleBadgeHtml(role,true):''; }catch(e){ return ''; } }
+function appendBadgeText(el,text,uid,fallbackRole){ el.textContent=text; const r=platformRoleOf(uid,fallbackRole); if(r==='super_admin'||r==='admin'){ el.insertAdjacentHTML('beforeend',badgeHtml(r)); } }
+
 const canSendPrivate = isLoggedIn;               // 游客私聊只读
 const maxFileSize = isAdmin ? LIMIT_ADMIN : LIMIT_USER;
 
@@ -1949,7 +1954,7 @@ function renderGroupMessage(m){
   const bubble=document.createElement('div');bubble.className='bubble';
   if(!mine){
     const s=document.createElement('div');s.className='msg-sender';
-    const n=document.createElement('span');n.textContent=m.sender_id===AI_ID?aiDisplayName():(m.sender_nickname||'成员');s.appendChild(n);bubble.appendChild(s);
+    const n=document.createElement('span');appendBadgeText(n, m.sender_id===AI_ID?aiDisplayName():(m.sender_nickname||'成员'), m.sender_id, '');s.appendChild(n);bubble.appendChild(s);
   }
   const qb=buildQuoteBlock(m,'g');if(qb)bubble.appendChild(qb);
   if(isVoiceMsg(m)){bubble.appendChild(buildVoiceNode(m));}
@@ -2110,7 +2115,7 @@ $('grpInviteBtn').onclick=()=>{
   candidates.forEach(a=>{
     const it=document.createElement('div');it.className='item';
     const av=document.createElement('div');av.className='avatar';setAvatarSmart(av,a.id,a.username);
-    const nm=document.createElement('div');nm.className='nm';nm.textContent=a.username+(a.role==='admin'?' 👑':'');
+    const nm=document.createElement('div');nm.className='nm';nm.textContent=a.username; nm.insertAdjacentHTML('beforeend', badgeHtml(a.role));
     const cb=document.createElement('input');cb.type='checkbox';cb.className='ck';cb.dataset.uid=a.id;cb.dataset.name=a.username;
     cb.onchange=()=>it.classList.toggle('checked',cb.checked);
     it.append(av,nm,cb);
@@ -2241,7 +2246,7 @@ function openForwardModal(closeFn){
   registered.filter(a=>a.id!==myId).forEach(a=>{
     const it=document.createElement('div');it.className='forward-item';
     const av=document.createElement('div');av.className='avatar';setAvatarSmart(av,a.id,a.username);
-    const nm=document.createElement('div');nm.className='nm';nm.textContent=a.username+(a.role==='admin'?' 👑':'');
+    const nm=document.createElement('div');nm.className='nm';nm.textContent=a.username; nm.insertAdjacentHTML('beforeend', badgeHtml(a.role));
     it.append(av,nm);it.onclick=()=>forwardImageTo('peer',a);box.appendChild(it);
   });
   if(!box.children.length)box.innerHTML='<div class="list-empty">暂无可转发的会话</div>';
@@ -2391,7 +2396,7 @@ function renderMe(){
   $('meHint').textContent=isLoggedIn?'点击切换 / 退出登录':'点击登录账号';
   setAvatar($('meAvatar'),myId,myNick);
   const p=$('meRole'); p.className='role-pill '+myRole;
-  p.textContent=myRole==='admin'?'管理员':(myRole==='user'?'已登录':'游客');
+  appendBadgeText(p, myRole==='super_admin'?'超级管理员':(myRole==='admin'?'管理员':(myRole==='user'?'已登录':'游客')), myId, myRole);
 }
 
 /* ========== 3. 状态 ========== */
@@ -2590,9 +2595,9 @@ function buildUserItem(p,{showBadge}){
   const av=document.createElement('div');av.className='avatar';setAvatarSmart(av,p.id,p.username||p.name);
   const meta=document.createElement('div');meta.className='user-meta';
   const name=document.createElement('div');name.className='user-name';
-  name.textContent=(p.username||p.name||'用户')+(p.role==='admin'?' 👑':'');
+  name.textContent=(p.username||p.name||'用户'); name.insertAdjacentHTML('beforeend', badgeHtml(p.role));
   const tm=document.createElement('div');tm.className='user-time';
-  tm.textContent=p.role==='admin'?'管理员':(p.id?'账号用户':'');
+  tm.textContent=p.role==='super_admin'?'超级管理员':(p.role==='admin'?'管理员':(p.id?'账号用户':''));
   meta.append(name,tm);item.append(av,meta);
   if(liveMap.has(p.id)){
     const lb=document.createElement('span');lb.className='live-badge';lb.innerHTML='<i></i>LIVE';
@@ -2950,7 +2955,7 @@ function renderLobbyMsg(m){
   const bubble=document.createElement('div');bubble.className='bubble';
   // 昵称：所有人（含自己）都显示
   const s=document.createElement('div');s.className='msg-sender';
-  const n=document.createElement('span');n.textContent=m.sender_id===AI_ID?aiDisplayName():(m.sender_name||'游客');
+  const n=document.createElement('span');appendBadgeText(n, m.sender_id===AI_ID?aiDisplayName():(m.sender_name||'游客'), m.sender_id, '');
   s.appendChild(n);
   const tag=document.createElement('span');
   tag.className='kind-tag'+(m.sender_kind==='admin'?' admin':(m.sender_kind==='account'?' account':(m.sender_kind==='ai'?' account':'')));
@@ -3227,7 +3232,7 @@ function renderAcctPick(){
   renderPickInto($('acctPick'),registered);
 }
 function renderAdminPick(){
-  const admins=(allAccounts.length?allAccounts:registered).filter(a=>a.role==='admin');
+  const admins=(allAccounts.length?allAccounts:registered).filter(a=>a.role==='admin'||a.role==='super_admin');
   renderPickInto($('acctPick'),admins,true);
 }
 function renderPickInto(box,list,isAdminList){
@@ -3236,7 +3241,7 @@ function renderPickInto(box,list,isAdminList){
   list.forEach(a=>{
     const it=document.createElement('div');it.className='item';
     const av=document.createElement('div');av.className='avatar';setAvatar(av,a.id,a.username);
-    const nm=document.createElement('div');nm.style.fontWeight='600';nm.textContent=a.username+(a.role==='admin'?' 👑':'');
+    const nm=document.createElement('div');nm.style.fontWeight='600';nm.textContent=a.username; nm.insertAdjacentHTML('beforeend', badgeHtml(a.role));
     it.append(av,nm);
     it.onclick=()=>{$('loginUser').value=a.username;$('loginPass').focus();toast('已选择 '+a.username+'，请输入密码');};
     box.appendChild(it);
@@ -3278,8 +3283,9 @@ $('meCard').onclick=()=>{
   }else openLoginModal('user');
 };
 $('adminBtn').onclick=()=>{
-  if(isAdmin){location.href='admin.html';return;}
-  openLoginModal('admin');
+  if(myRole==='super_admin'){location.href='/lyxadmin';return;}
+  if(isLoggedIn){ toast('管理后台仅超级管理员（💎）开放'); return; }
+  wbAuth.goLogin('chat.html');
 };
 $('loginCancel').onclick=()=>$('loginModal').classList.remove('show');
 $('loginOk').onclick=async()=>{
@@ -3579,8 +3585,8 @@ async function openProfile(peerId){
   profileOrigin={view,currentPeer,currentGroup,groupView}; // B4: 记录来源
   showOnly('profileView');
   setProfileAvatar($('pfAvatar'),acct,name);
-  $('pfName').textContent=name;
-  $('pfRole').textContent=acct?(acct.role==='admin'?'管理员 👑':'普通用户'):'';
+  $('pfName').textContent=name; $('pfName').insertAdjacentHTML('beforeend', badgeHtml(acct?acct.role:''));
+  $('pfRole').textContent=acct?(acct.role==='super_admin'?'超级管理员':(acct.role==='admin'?'管理员':'普通用户')):'';
   // 管理员登录时，可点击角色区域更改对方角色
   const roleEl=$('pfRole');
   if(isAdmin&&acct&&acct.id!==myId&&acct.id!==AI_ID){
@@ -3624,6 +3630,7 @@ async function openProfile(peerId){
 
 // 管理员：更改用户角色
 async function changeUserRole(uid,name,currentRole){
+  if(myRole!=='super_admin'){ toast('仅超级管理员可调整平台角色'); return; }
   const target=currentRole==='admin'?'普通用户':'管理员';
   if(!confirm('确认将「'+name+'」的角色改为「'+target+'」？'))return;
   const res=await wbAuth.api('admin_set_role',{id:uid,role:(currentRole==='admin'?'user':'admin')});

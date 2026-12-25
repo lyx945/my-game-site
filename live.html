@@ -692,7 +692,7 @@
   var isLoggedIn=!!(session&&session.id);
   var myId=isLoggedIn?session.id:null;
   var myNick=isLoggedIn?session.username:'游客';
-  var isAdmin=isLoggedIn&&session.role==='admin';
+  var isAdmin=isLoggedIn&&(session.role==='admin'||session.role==='super_admin');
 
   var state={role:null,room:null,channel:null,pc:null,viewerId:null,
     peers:new Map(),gen:0,
@@ -1720,8 +1720,8 @@
     else av.textContent=(name||'?').charAt(0).toUpperCase();
     $('pfName').textContent=name;
     var role=$('pfRole');
-    role.textContent=acct?(acct.role==='admin'?'管理员 👑':'普通用户'):'';
-    role.className='pf-role'+(acct&&acct.role==='admin'?' admin':'');
+    role.textContent=acct?(acct.role==='super_admin'?'超级管理员':(acct.role==='admin'?'管理员':'普通用户')):'';
+    role.className='pf-role'+(acct&&(acct.role==='admin'||acct.role==='super_admin')?' admin':'');
     var set=function(id,v){$(id).textContent=v||'未填写';};
     set('pfBio',acct&&acct.bio);set('pfIp',acct&&acct.ip_location);
     set('pfEmail',acct&&acct.email);set('pfWechat',acct&&acct.wechat);set('pfQq',acct&&acct.qq);
@@ -2105,7 +2105,7 @@
       if(a.avatar_url)av.innerHTML='<img src="'+esc(a.avatar_url)+'" alt="">';
       else av.textContent=(a.username||'?').charAt(0).toUpperCase();
       var nm=document.createElement('div');nm.className='nm';
-      nm.textContent=a.username+(a.role==='admin'?' 👑':'');
+      nm.textContent=a.username; if(window.wbAuth&&wbAuth.roleBadgeHtml)nm.insertAdjacentHTML('beforeend',wbAuth.roleBadgeHtml(a.role,true));
       var cb=document.createElement('input');cb.type='checkbox';cb.className='ck';
       cb.dataset.uid=a.id;cb.dataset.name=a.username;
       cb.onchange=function(){it.classList.toggle('on',cb.checked);};

@@ -97,7 +97,7 @@
   function account() { return readJSON(LS_ACCOUNT); }
   function session() { return readJSON(LS_SESSION); }
   function isLoggedIn() { return !!token() && !!session(); }
-  function isAdmin() { var s = session(); return !!(s && s.role === 'admin'); }
+  function isAdmin() { var s = session(); return !!(s && (s.role === 'admin' || s.role === 'super_admin')); }
 
   function dlog(tag, obj) { try { if (window.diagLog) window.diagLog(tag, obj); } catch (e) {} }
 
@@ -314,6 +314,29 @@
   }
 
 
+
+  /* ---------- 平台身份徽章：超级管理员=冰蓝切割钻石 / 管理员=琥珀金皇冠 ---------- */
+  var DIAMOND_SVG = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M6 3h12l4 6-10 12L2 9l4-6z" fill="rgba(255,255,255,.32)"/><path d="M2 9h20M6 3l6 18 6-18"/></svg>';
+  var CROWN_SVG = '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 12H5L3 7z"/></svg>';
+  function injectBadgeCss() {
+    if (document.getElementById('wbRoleBadgeCss')) return;
+    var st = document.createElement('style');
+    st.id = 'wbRoleBadgeCss';
+    st.textContent = [
+      '.wb-role-badge{display:inline-flex;align-items:center;gap:3px;vertical-align:middle;border-radius:999px;font-weight:600;line-height:1;white-space:nowrap;font-family:inherit;flex:0 0 auto;margin-left:5px}',
+      '.wb-role-super{background:linear-gradient(135deg,rgba(94,234,212,.22),rgba(56,189,248,.24));border:1px solid rgba(56,189,248,.65);color:#5eead4;box-shadow:0 0 10px rgba(56,189,248,.28);padding:2px 7px;font-size:10.5px}',
+      '.wb-role-admin{background:linear-gradient(135deg,rgba(245,158,11,.18),rgba(251,191,36,.14));border:1px solid rgba(245,158,11,.55);color:#fbbf24;padding:2px 6px;font-size:10.5px}',
+      '.wb-role-super.wb-compact,.wb-role-admin.wb-compact{padding:2px 5px;font-size:10px;margin-left:4px}'
+    ].join('\n');
+    if (document.head) document.head.appendChild(st); else document.addEventListener('DOMContentLoaded', function(){ document.head.appendChild(st); });
+  }
+  function roleBadgeHtml(role, compact) {
+    injectBadgeCss();
+    if (role === 'super_admin') return '<span class="wb-role-badge wb-role-super' + (compact ? ' wb-compact' : '') + '" title="超级管理员">' + DIAMOND_SVG + (compact ? '' : '超级管理员') + '</span>';
+    if (role === 'admin') return '<span class="wb-role-badge wb-role-admin' + (compact ? ' wb-compact' : '') + '" title="管理员">' + CROWN_SVG + (compact ? '' : '管理员') + '</span>';
+    return '';
+  }
+
   window.wbAuth = {
     HUB: HUB, BRIDGE: BRIDGE,
     api: api, token: token, account: account, session: session,
@@ -323,7 +346,7 @@
     signOut: signOut, updateProfile: updateProfile,
     profiles: profiles, profile: profile, searchUsers: searchUsers,
     requireLogin: requireLogin, clearSession: clearSession,
-    mountAccountWidget: mountAccountWidget
+    mountAccountWidget: mountAccountWidget, roleBadgeHtml: roleBadgeHtml
   };
 
   /* 模块就绪时广播一次，让早于 defer 脚本执行的内联脚本刷新登录按钮 */

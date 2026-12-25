@@ -8,6 +8,7 @@
   if (window.__crsDiagInstalled) return;
   window.__crsDiagInstalled = true;
 
+  var IN_IFRAME = (function(){ try { return window.self !== window.top; } catch (e) { return true; } })();
   var LS_KEY = 'crs_diag_v1';
   var MAX_MEM = 12000;      // 内存环形缓冲上限（条）
   var MAX_LS_CHARS = 4200000; // localStorage 安全字符预算（约 4MB）
@@ -18,7 +19,7 @@
   var dirty = false;
 
   try {
-    var old = JSON.parse(localStorage.getItem(LS_KEY) || '[]');
+    var old = IN_IFRAME ? [] : JSON.parse(localStorage.getItem(LS_KEY) || '[]');
     if (Array.isArray(old)) {
       buf = old.filter(function (x) { return x && x.t; }).slice(-6000);
       for (var i = 0; i < buf.length; i++) if (buf[i].s > seq) seq = buf[i].s;
@@ -98,6 +99,7 @@
   }
 
   function flushNow() {
+    if (IN_IFRAME) { dirty = false; return; }
     if (!dirty) return;
     dirty = false;
     try {

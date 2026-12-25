@@ -1,0 +1,3216 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-wb-no-widget="1">
+<head>
+<script src="/assets/diag-log.js"></script>
+<meta charset="UTF-8">
+<script>window.qhAct=window.qhAct||function(){};</script>
+<script defer src="/assets/qh-log.js" data-page="admin" data-ver="2026.11.28.1"></script>
+<script src="/assets/wb-auth.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LYX STUDIO · 管理后台</title>
+<link rel="stylesheet" href="/assets/quill/quill.snow.css">
+<script src="/assets/quill/quill.js"></script>
+<style>
+  :root{--bg:#f5f6fa;--panel:#fff;--panel-2:#fafbfe;--line:#e8eaf1;--text:#1f2434;--muted:#9198ab;
+    --brand:#5b5bd6;--brand-2:#7c6cf0;--brand-soft:#eeedff;--danger:#e5484d;--ok:#30c48d;--shadow:0 8px 30px rgba(31,36,52,.06)}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;min-height:100vh;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);font-size:14px}
+  button,input,select,textarea{font:inherit;color:inherit}
+  button{cursor:pointer}
+  #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1f2434;color:#fff;padding:10px 18px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:200}
+  #toast.show{opacity:1}
+  .hidden{display:none!important}
+
+  /* 登录 */
+  #loginCard{max-width:420px;margin:9vh auto;background:linear-gradient(160deg,#1c1a16,#12110e);border:1px solid #3a3327;color:#f4eee2;
+    border-radius:18px;padding:38px 34px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+  #loginCard h2{color:#f4eee2;font-size:20px;margin:0 0 8px;letter-spacing:.02em}
+  #loginCard .desc{color:#a89f8c;font-size:12px;margin:0 0 20px}
+  .fp-badge{display:flex;justify-content:center;margin-bottom:20px}
+  .fp-ring{width:82px;height:82px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#2c2820,#17140f);
+    border:1px solid rgba(216,180,108,.45);box-shadow:0 0 26px rgba(216,180,108,.18),inset 0 0 20px rgba(216,180,108,.08)}
+  .fp-ring span{font-size:34px}
+  .fp-status{text-align:center;font-size:12px;color:#8a7440;margin-top:14px}
+  .fp-foot{text-align:center;margin-top:18px;font-size:11px;color:#8a7440}
+  .fp-login .msg{font-size:12px;margin-top:12px;min-height:18px;text-align:center}
+  .fp-login .msg.err{color:#ff8a8a}.fp-login .msg.ok{color:#7ddba0}
+  #bindBox{margin-top:16px;border-top:1px solid rgba(201,169,97,.2);padding-top:14px}
+  #bindCode{width:100%;padding:10px 12px;border-radius:8px;border:1px solid rgba(201,169,97,.3);background:#0e0c0a;color:#f4eee2;font-size:14px;outline:none}
+  #bindBtn{width:100%;margin-top:8px;padding:10px;border:none;border-radius:8px;background:linear-gradient(135deg,#d8b46c,#c9a961);color:#1a150e;font-size:14px;font-weight:700}
+  .lk{display:inline-block;margin-top:16px;color:#c9a961;text-decoration:none;font-size:12px}
+
+  /* 全屏后台布局（仅适配电脑端） */
+  .shell{display:flex;min-height:100vh}
+  .side{width:230px;flex:0 0 230px;background:#171b26;color:#c9cfe0;padding:22px 0;position:sticky;top:0;height:100vh;overflow:auto}
+  .side .brand{display:flex;align-items:center;gap:11px;padding:0 22px 20px;border-bottom:1px solid rgba(255,255,255,.08);margin-bottom:14px}
+  .side .brand .logo{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,var(--brand),var(--brand-2));display:grid;place-items:center;color:#fff;font-weight:700;font-size:17px}
+  .side .brand b{color:#fff;font-size:15px;letter-spacing:.03em}
+  .side .brand small{display:block;color:#7f89a3;font-size:10px;margin-top:2px}
+  .side nav{padding:0 12px}
+  .side nav button{display:flex;align-items:center;gap:11px;width:100%;border:0;background:transparent;color:#aab2c8;padding:12px 13px;border-radius:10px;font-size:13.5px;text-align:left;margin-bottom:3px}
+  .side nav button:hover{background:rgba(255,255,255,.06);color:#fff}
+  .side nav button.on{background:linear-gradient(135deg,rgba(91,91,214,.35),rgba(124,108,240,.2));color:#fff;font-weight:600}
+  .side nav button .ico{width:20px;text-align:center;font-size:16px}
+  .side .foot{padding:18px 22px;margin-top:20px;border-top:1px solid rgba(255,255,255,.08);font-size:11px;color:#6c7690}
+  .main{flex:1;min-width:0;padding:30px 38px 80px}
+  .main-head{display:flex;align-items:center;gap:14px;margin-bottom:24px}
+  .main-head h1{font-size:23px;margin:0}
+  .main-head .sub{color:var(--muted);font-size:12px;margin-top:4px}
+  .main-head .spacer{margin-left:auto}
+  .link-btn{border:1px solid var(--line);background:#fff;border-radius:9px;padding:8px 13px;font-size:12.5px;font-weight:600;text-decoration:none;color:var(--brand)}
+  .link-btn:hover{border-color:var(--brand-2)}
+
+  .panel{display:none}.panel.on{display:block}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;box-shadow:var(--shadow);margin-bottom:18px}
+  .card h2{font-size:16px;margin:0 0 4px}
+  .card .desc{color:var(--muted);font-size:12px;margin-bottom:18px;line-height:1.6}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+
+  .stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
+  .stat-box{background:linear-gradient(150deg,#1c1a16,#141210);border:1px solid rgba(201,169,97,.22);border-radius:13px;padding:18px 14px;text-align:center}
+  .st-num{font-family:"Fraunces",Georgia,serif;font-size:30px;font-weight:600;color:#c9a961;line-height:1.2}
+  .st-label{font-size:11px;color:#a89f8c;margin-top:6px}
+  .sub-title{font-size:13px;font-weight:700;color:#8a7440;margin:20px 0 10px;padding-bottom:7px;border-bottom:1px solid rgba(201,169,97,.18);display:flex;align-items:center;gap:10px}
+  .sub-title .spacer{margin-left:auto}
+
+  .trend{display:flex;align-items:flex-end;gap:6px;height:130px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .trend-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px}
+  .trend-bar{width:100%;max-width:28px;background:linear-gradient(180deg,#d8b46c,#c9a961);border-radius:5px 5px 0 0;min-height:2px}
+  .trend-day{font-size:10px;color:var(--muted)}.trend-val{font-size:10px;color:#8a7440;font-weight:700}
+
+  /* 设备画像：紧凑摘要 + 展开弹层 */
+  .dev-summary{display:flex;flex-wrap:wrap;gap:8px}
+  .dev-chip{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:9px;padding:7px 11px;font-size:12px;background:var(--panel-2);cursor:pointer}
+  .dev-chip:hover{border-color:var(--brand-2);background:var(--brand-soft)}
+  .dev-chip .dot{width:7px;height:7px;border-radius:50%;background:var(--brand)}
+  .dev-chip .n{color:var(--muted);font-size:11px}
+  .modal-mask{position:fixed;inset:0;z-index:150;background:rgba(16,18,26,.6);backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center;padding:24px}
+  .modal-mask.on{display:flex}
+  .modal-box{background:#fff;border-radius:16px;width:min(780px,94vw);max-height:84vh;overflow:auto;padding:24px;box-shadow:0 30px 90px rgba(0,0,0,.3)}
+  .modal-box h3{margin:0 0 14px;font-size:17px}
+  .dev-card{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:10px;background:var(--panel-2)}
+  .dev-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+  .dev-id{font-family:monospace;font-size:12px;font-weight:700;color:var(--brand-2);word-break:break-all}
+  .dev-tag{font-size:10px;font-weight:700;padding:2px 8px;border-radius:10px;background:var(--brand-soft);color:var(--brand)}
+  .dev-tag.fp{background:#fff0e0;color:#b26a00}
+  .dev-meta{font-size:12px;color:#5a6172;line-height:1.85}.dev-meta b{color:var(--text)}
+  .close-x{float:right;border:0;background:var(--brand-soft);color:var(--brand);border-radius:9px;padding:6px 12px;font-weight:700}
+
+  /* 项目管理 */
+  .proj-row{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:11px;padding:12px 14px;margin-bottom:9px;background:var(--panel-2)}
+  .proj-row.drag{opacity:.45}
+  .proj-row .handle{cursor:grab;color:var(--muted);font-size:17px;user-select:none}
+  .proj-row .thumb{width:64px;height:48px;border-radius:8px;object-fit:cover;object-position:center top;background:#ddd;flex:0 0 auto;border:1px solid var(--line)}
+  .proj-row .info{flex:1;min-width:0}
+  .proj-row .info b{font-size:13.5px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .proj-row .info small{color:var(--muted);font-size:11px}
+  .toggle{position:relative;width:44px;height:24px;flex:0 0 auto}
+  .toggle input{opacity:0;width:0;height:0}
+  .toggle .sl{position:absolute;inset:0;background:#cbd0dc;border-radius:24px;transition:.2s}
+  .toggle .sl:before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+  .toggle input:checked+.sl{background:var(--ok)}
+  .toggle input:checked+.sl:before{transform:translateX(20px)}
+  .dl-mgr{display:flex;gap:16px;align-items:flex-start;border:1px solid var(--line);border-radius:11px;padding:14px;background:var(--panel-2)}
+  .dl-preview{width:180px;height:120px;flex:0 0 auto;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:#fff}
+  .dl-preview img{width:100%;height:100%;object-fit:cover;object-position:center top}
+  .dl-info{flex:1;min-width:0}
+  .dl-info b{font-size:14px;display:block}
+  .dl-meta,.dl-url{font-size:11px;color:var(--muted);margin-top:4px;word-break:break-all}
+  .dl-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .dl-actions .btn{position:relative;overflow:hidden;cursor:pointer}
+  .ver-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0 14px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2)}
+  .ver-badge{font-size:15px;font-weight:700;color:var(--brand);letter-spacing:.02em}
+  .ver-date{font-size:12px;color:var(--muted);flex:1}
+  .ver-head .rd-toggle{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+  .ver-meta{font-size:11px;color:var(--muted);word-break:break-all;margin-top:4px}
+  .btn{border:0;border-radius:10px;padding:10px 18px;color:#fff;font-weight:600;background:linear-gradient(135deg,var(--brand),var(--brand-2))}
+  .btn-sm{padding:7px 12px;font-size:12px;border-radius:8px}
+  .btn-outline{background:#fff;color:var(--brand);border:1px solid var(--line)}
+  .btn-no{background:var(--danger)}
+  .msg{font-size:12px;margin-top:10px;min-height:16px}.msg.err{color:var(--danger)}.msg.ok{color:var(--ok)}
+  .field{margin-bottom:12px}.field label{display:block;font-size:12px;font-weight:600;margin-bottom:6px}
+  .field input,.field textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 12px;outline:none;background:var(--panel-2)}
+  .field textarea{min-height:90px;resize:vertical}
+  .empty{color:var(--muted);text-align:center;padding:22px;font-size:13px}
+  .ann-item{border:1px solid var(--line);border-radius:11px;padding:13px 15px;margin-bottom:9px;background:var(--panel-2)}
+  .ann-item b{font-size:13.5px}.ann-item p{margin:6px 0 0;font-size:12.5px;color:#5a6172;line-height:1.7}
+  .ann-item .meta{font-size:11px;color:var(--muted);margin-top:7px}
+  .ann-item .acts{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}
+  .ann-item .btn-mini{border:1px solid var(--line);background:#fff;border-radius:7px;
+    padding:3px 10px;font-size:11px;cursor:pointer;color:var(--brand)}
+  .ann-item .btn-mini:hover{border-color:var(--brand);background:var(--brand-soft)}
+  .ann-item .btn-mini.danger{color:var(--danger)}
+  .ann-item .btn-mini.danger:hover{border-color:var(--danger);background:#ffeded}
+  /* 公告预览：与主页一致的富文本显示 */
+  .preview-wrap{padding:4px 2px}
+  .prev-body{font-size:13.5px;line-height:1.9;color:#3a4050;word-break:break-word}
+  .prev-body p{margin:.5em 0}
+  .prev-body a{color:var(--brand);text-decoration:underline}
+  .prev-body img{cursor:zoom-in;max-width:min(100%,560px);max-height:380px;width:auto;height:auto;object-fit:contain;
+    border-radius:8px;border:1px solid var(--line);display:block;margin:8px 0}
+  .prev-body h1,.prev-body h2,.prev-body h3{line-height:1.4;margin:.6em 0}
+  .prev-body blockquote{border-left:3px solid var(--brand-2);padding-left:.8em;color:#5a6172}
+  .prev-body pre{background:#f4f5f8;border-radius:8px;padding:10px 12px;overflow:auto;font-size:12px}
+  .modal-head{display:flex;align-items:center;justify-content:space-between}
+  .btn-icon{border:0;background:transparent;cursor:pointer;font-size:16px;color:var(--muted)}
+  .btn-icon:hover{color:var(--danger)}
+  /* 侧栏未读徽章 */
+  .nav-badge{background:#e5484d;color:#fff;font-size:10px;font-weight:700;border-radius:11px;
+    padding:1px 6px;min-width:17px;text-align:center;margin-left:auto;line-height:1.55}
+  /* 联系留言卡片 */
+  .ct-item{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:10px;background:var(--panel-2)}
+  .ct-item.unread{border-color:rgba(91,91,214,.45);background:#fff;box-shadow:0 2px 12px rgba(91,91,214,.07)}
+  .ct-head{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:8px}
+  .ct-name{font-weight:700;font-size:14px}
+  .ct-tag{font-size:10px;font-weight:600;padding:2px 8px;border-radius:10px;background:var(--brand-soft);color:var(--brand)}
+  .ct-mail{font-size:12px;color:var(--brand);text-decoration:none;word-break:break-all}
+  .ct-mail:hover{text-decoration:underline}
+  .ct-msg{font-size:13px;line-height:1.8;color:#4a5162;margin-top:7px;white-space:pre-wrap;word-break:break-word}
+  .ct-foot{display:flex;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap}
+  /* ===== 公告富文本编辑器（Quill） ===== */
+  .rt-wrap{border:1px solid var(--line);border-radius:10px;background:#fff;overflow:hidden}
+  .rt-wrap .ql-toolbar.ql-snow{border:0;border-bottom:1px solid var(--line);background:var(--panel-2);
+    font-family:inherit;padding:7px 9px}
+  .rt-wrap .ql-container.ql-snow{border:0;font-family:inherit;font-size:13.5px}
+  .rt-wrap .ql-editor{min-height:190px;max-height:380px;line-height:1.85;padding:13px 15px;color:var(--text)}
+  .rt-wrap .ql-editor.ql-blank::before{color:var(--muted);font-style:normal;left:15px;right:15px}
+  .rt-wrap .ql-editor img{cursor:zoom-in;max-width:min(100%,680px);max-height:420px;width:auto;height:auto;
+    object-fit:contain;border-radius:8px;margin:6px 0;border:1px solid var(--line);display:block}
+  .rt-wrap .ql-editor blockquote{border-left:3px solid var(--brand-2);color:#5a6172;padding-left:.9em;margin:.5em 0}
+  .rt-wrap .ql-editor pre.ql-syntax{background:#1f2434;color:#e7e9f0;border-radius:8px;padding:10px 12px;font-size:12.5px}
+  .rt-wrap .ql-editor a{color:var(--brand);text-decoration:underline}
+  .rt-wrap .ql-snow .ql-stroke{stroke:#5a6172}
+  .rt-wrap .ql-snow .ql-fill{fill:#5a6172}
+  .rt-wrap .ql-snow button:hover .ql-stroke,.rt-wrap .ql-snow button.ql-active .ql-stroke{stroke:var(--brand)}
+  .rt-wrap .ql-snow button:hover .ql-fill,.rt-wrap .ql-snow button.ql-active .ql-fill{fill:var(--brand)}
+
+  /* ===== 记录管理 ===== */
+  #recDeviceList{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+  .rec-device{position:relative;display:flex;flex-direction:column;gap:9px;border:1px solid var(--line);border-radius:13px;padding:16px;background:var(--panel-2);cursor:pointer;transition:.15s;min-height:118px}
+  .rec-device:hover{border-color:var(--brand-2);background:var(--brand-soft);transform:translateY(-2px);box-shadow:0 8px 20px rgba(91,91,214,.10)}
+  .rec-device .rd-ico{width:42px;height:42px;border-radius:11px;background:linear-gradient(135deg,#2b3142,#1f2434);display:grid;place-items:center;color:#c9a961;font-size:20px;flex:0 0 auto}
+  .rec-device .rd-main{width:100%;min-width:0}
+  .rec-device .rd-main b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:56px}
+  .rec-device .rd-main small{color:var(--muted);font-size:11px;display:block;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rec-device .rd-badge{position:absolute;top:16px;right:16px;font-size:10px;font-weight:700;padding:3px 9px;border-radius:10px;background:var(--brand-soft);color:var(--brand)}
+  .rec-device .rd-badge.err{background:#ffeded;color:var(--danger)}
+  .rec-device .rd-badge.off{background:#f2f3f6;color:#9198ab}
+  .rd-disable-btn{align-self:flex-start;border:1px solid var(--line);background:#fff;color:var(--danger);border-radius:7px;font-size:11px;font-weight:600;padding:4px 10px;cursor:pointer}
+  .rd-disable-btn:hover{border-color:var(--danger);background:#ffeded}
+  .rd-disable-btn[data-disabled="true"]{color:var(--ok);border-color:var(--ok)}
+  .rd-disable-btn[data-disabled="true"]:hover{border-color:var(--ok);background:#eef7f2}
+  .rd-diag-btn{align-self:flex-start;border:1px solid var(--line);background:#fff;color:var(--brand);border-radius:7px;font-size:11px;font-weight:600;padding:4px 10px;cursor:pointer}
+  .rd-diag-btn:hover{border-color:var(--brand);background:var(--brand-soft)}
+  /* 检测记录弹层 */
+  #recDiagModal{z-index:9000}
+  #recDiagModal .modal-box{width:min(860px,95vw);max-height:88vh;padding:18px 20px}
+  .diag-rec{display:flex;flex-direction:column;gap:6px}
+  .diag-row{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel-2)}
+  .diag-row .d-head{display:flex;align-items:center;gap:8px;font-size:12px;flex-wrap:wrap}
+  .diag-row .d-time{font-weight:700}
+  .diag-row .d-sum{color:var(--muted);font-size:11px}
+  .diag-row .d-trigger{font-size:10px;font-weight:700;padding:2px 7px;border-radius:8px;background:var(--brand-soft);color:var(--brand)}
+  .diag-row .d-trigger.remote{background:#fff0e0;color:#b26a00}
+  .diag-row .d-items{margin-top:8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:4px}
+  .diag-row .d-item{font-size:11px;display:flex;gap:5px;align-items:flex-start}
+  .diag-row .d-ic{font-weight:700;flex:0 0 12px;text-align:center}
+  .diag-row .d-ic.pass{color:var(--ok)}
+  .diag-row .d-ic.warn{color:#b26a00}
+  .diag-row .d-ic.fail{color:var(--danger)}
+  .diag-row .d-detail{color:var(--muted);word-break:break-all}
+  .diag-row .d-log{margin-top:8px}
+  .diag-row .d-log summary{cursor:pointer;color:var(--brand);font-size:11px;font-weight:600;list-style:none;display:inline-flex;align-items:center;gap:4px}
+  .diag-row .d-log summary::-webkit-details-marker{display:none}
+  .diag-row .d-log summary::before{content:'▸';display:inline-block;transition:transform .15s}
+  .diag-row .d-log[open] summary::before{transform:rotate(90deg)}
+  .diag-row .d-log pre{margin:6px 0 0;padding:10px;background:var(--panel);border:1px solid var(--line);border-radius:8px;white-space:pre-wrap;word-break:break-all;font-size:10px;line-height:1.5;max-height:360px;overflow:auto;color:var(--muted)}
+  #recDiagEmpty{padding:26px 8px;text-align:center;color:var(--muted);font-size:13px}
+
+  /* 定时录制 / 性能保护 */
+  .sch-list{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+  .sch-rule{border:1px solid var(--line);border-radius:9px;padding:8px;background:var(--panel-2)}
+  .sch-rule.off{opacity:.55}
+  .sch-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px}
+  .sch-head select,.sch-head input[type=time],.sch-head input[type=number]{border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--text);padding:4px 6px;font-size:11px}
+  .sch-del{margin-left:auto;border:none;background:none;color:var(--danger);font-size:11px;cursor:pointer}
+  .sch-days{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0;font-size:10px;color:var(--muted)}
+  .sch-days label{display:inline-flex;align-items:center;gap:2px;cursor:pointer}
+  .sch-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:6px}
+  .sch-grid input{width:100%;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--text);padding:4px 6px;font-size:11px;box-sizing:border-box}
+  .sch-opts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;font-size:10px;color:var(--muted)}
+  .sch-opts label{display:inline-flex;align-items:center;gap:3px;cursor:pointer}
+  .sch-rule input[type=text]{width:100%;margin-top:6px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--text);padding:4px 6px;font-size:11px;box-sizing:border-box}
+  .perf-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+  .perf-grid input{width:100%;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--text);padding:4px 6px;font-size:11px;box-sizing:border-box}
+
+  /* 设备详情全屏层 */
+  #recDetail{position:fixed;inset:0;z-index:8000;background:rgba(20,24,38,.55);display:flex;padding:16px;backdrop-filter:blur(2px)}
+  #recDetail.hidden{display:none}
+  .rd-modal{width:100%;max-width:1680px;margin:auto;height:100%;background:var(--bg);border-radius:16px;box-shadow:0 24px 70px rgba(0,0,0,.35);display:flex;flex-direction:column;overflow:hidden}
+  .rd-topbar{height:54px;flex:0 0 54px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 18px}
+  .rd-top-ico{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,#2b3142,#1f2434);display:grid;place-items:center;color:#c9a961;font-size:16px}
+  .rd-top-main{flex:1;min-width:0;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .rd-top-main b{font-size:15px}
+  .rd-top-main span{font-size:11px;color:var(--muted)}
+  .rd-top-main .rd-space{margin-left:auto;background:#f3f1fb;border:1px solid #e2dcf7;color:#4b3f8a;border-radius:8px;padding:5px 10px;font-size:11px;font-weight:700;white-space:nowrap}
+  .rd-close{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:9px;width:34px;height:34px;font-size:15px;cursor:pointer;flex:0 0 auto}
+  .rd-close:hover{color:var(--danger);border-color:var(--danger);background:#ffeded}
+  .rd-body{flex:1;display:flex;min-height:0}
+  .rd-body>*{flex:1 1 0;min-width:0}
+  .rd-body>*+*{border-left:1px solid var(--line)}
+  .rd-col{display:flex;flex-direction:column;overflow:hidden;background:#fff}
+  .rd-settings{background:#fff;overflow:auto;padding:14px}
+  .rd-settings-left,.rd-settings-right{border:0}
+  .rd-left{flex:1;min-width:0;display:flex;flex-direction:column;padding:12px 16px 16px;overflow:hidden}
+  .rd-view-tabs{display:none}
+  .cal-stream{flex:1;min-height:0;overflow-y:auto;padding:6px 10px 14px}
+  .cal-month{margin-bottom:16px}
+  .cal-month-head{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:700;color:var(--brand);padding:5px 2px 8px;border-bottom:1px solid var(--line);margin-bottom:7px}
+  #recFileList{padding:6px 0 14px;margin-top:8px;border-top:1px solid var(--line)}
+  .cal-cell{height:38px;font-size:11px}
+  .cal-num{font-size:15px}
+  .cal-cnt{font-size:9px}
+  .fm-upper{flex:3 1 0;min-height:0;display:flex;flex-direction:column}
+  .fm-lower{flex:1 1 0;min-height:0;display:flex;flex-direction:column;overflow:auto;border-top:2px solid var(--line);background:var(--panel-2)}
+  .fm-head,.fm-search,.fm-list,.fm-transfers{width:100%}
+  .fm-head{display:flex;align-items:center;gap:6px;padding:9px 10px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .fm-head b{font-size:13px}
+  .fm-meta{font-size:10px;color:var(--muted)}
+  .fm-search{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:7px 10px;font-size:12px;outline:none;background:var(--panel-2)}
+  .fm-th{display:grid;grid-template-columns:20px 1fr 62px 68px 50px;gap:6px;padding:5px 8px;background:#f5f6fa;border-bottom:1px solid var(--line);font-size:10px;font-weight:700;color:var(--muted)}
+  .fm-list{flex:1;min-height:0;overflow:auto;padding:0}
+  .fm-row{display:grid;grid-template-columns:20px 1fr 62px 68px 50px;gap:6px;align-items:center;padding:4px 8px;border-bottom:1px solid #f0f1f6;font-size:11px;min-height:28px}
+  .fm-row:hover{background:#eef3ff}
+  .fm-row.dir{background:#fafbff;cursor:pointer}
+  .fm-ico{width:18px;height:18px;border-radius:3px;display:grid;place-items:center;font-size:7px;font-weight:800;color:#fff;flex:none}
+  .fm-main{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .fm-name{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+  .fm-sub{font-size:9px;color:var(--muted)}
+  .fm-cell{font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .fm-act{text-align:right}
+  .fm-sec-title{font-size:11px;font-weight:700;padding:7px 10px 4px;color:var(--brand);display:flex;align-items:center;gap:6px}
+  .fa-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:2px 4px;padding:2px 10px 6px}
+  .fa-opt{display:flex;align-items:center;gap:3px;font-size:10px;cursor:pointer;white-space:nowrap}
+  .fa-opt input{width:12px;height:12px;margin:0}
+  .fm-bottom-list{padding:0 8px 8px}
+  .fm-bottom-row{display:flex;align-items:center;gap:6px;padding:4px 2px;border-bottom:1px solid var(--line);font-size:11px}
+  .fm-bottom-row .fm-main{flex:1}
+  #fileFetchModal{z-index:9500}
+  .ff-modal{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px;max-width:440px;width:calc(100% - 30px);box-shadow:0 18px 50px rgba(20,24,38,.25)}
+  .ff-modal h3{font-size:15px;margin:0 0 8px}
+  .ff-info{font-size:12px;color:var(--muted);line-height:1.8;word-break:break-all;background:var(--panel-2);padding:9px 11px;border-radius:8px;margin-bottom:12px}
+  .ff-opt{display:flex;align-items:flex-start;gap:8px;padding:7px 2px;font-size:12px;cursor:pointer}
+  .ff-opt input{margin-top:2px}
+  .ff-opt small{display:block;color:var(--muted);font-size:10px}
+  .rd-head{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+  .rd-head .spacer{margin-left:auto}
+  .rd-view-tabs{display:inline-flex;background:#eef0f6;border-radius:8px;padding:2px;gap:2px}
+  .rd-view-tab{border:none;background:transparent;color:var(--muted);font-size:11px;font-weight:600;padding:5px 10px;border-radius:6px;cursor:pointer}
+  .rd-view-tab.on{background:#fff;color:var(--brand);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+  .rd-sec{padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+  .rd-sec:last-child{border-bottom:none;margin-bottom:0}
+  .rd-sec-title{font-size:13px;margin:0 0 6px;color:var(--text);display:flex;align-items:center;gap:6px}
+  /* 设置大项折叠：默认收起，点击展开，动画流畅，展开状态记在浏览器本地 */
+  .rd-sec-head{display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none}
+  .rd-sec-head .rd-sec-title{margin:0;flex:1}
+  .sec-toggle{width:24px;height:24px;flex:0 0 auto;border:1px solid var(--line);border-radius:7px;background:#fafbff;color:var(--muted);cursor:pointer;display:grid;place-items:center;transition:transform .28s cubic-bezier(.22,1,.36,1),background .2s,color .2s,border-color .2s}
+  .sec-toggle:hover{background:var(--brand-soft);color:var(--brand);border-color:var(--brand-2)}
+  .sec-toggle svg{width:12px;height:12px;transition:transform .28s cubic-bezier(.22,1,.36,1)}
+  .rd-sec.open .sec-toggle{background:var(--brand-soft);color:var(--brand);border-color:var(--brand-2)}
+  .rd-sec.open .sec-toggle svg{transform:rotate(180deg)}
+  .rd-sec-body{display:grid;grid-template-rows:0fr;opacity:0;transform:translateY(-4px);transition:grid-template-rows .3s cubic-bezier(.22,1,.36,1),opacity .24s ease,transform .28s cubic-bezier(.22,1,.36,1)}
+  .rd-sec-body>div{min-height:0;overflow:hidden}
+  .rd-sec.open .rd-sec-body{grid-template-rows:1fr;opacity:1;transform:translateY(0)}
+  .rd-sec:not(.open){padding-bottom:11px;margin-bottom:11px}
+  .rd-sec:not(.open) .rd-sec-body .msg{margin-top:0}
+  .tip-q{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;border:1px solid var(--muted);color:var(--muted);font-size:10px;font-weight:700;line-height:1;cursor:pointer;flex:0 0 auto;background:transparent;transition:.15s;user-select:none}
+  .tip-q:hover,.tip-q.on{color:var(--brand);border-color:var(--brand);background:var(--brand-soft);box-shadow:0 0 0 3px rgba(108,92,231,.12)}
+  .tip-pop{position:absolute;z-index:9500;max-width:330px;background:#fff;border:1px solid var(--brand-2);border-radius:11px;box-shadow:0 10px 34px rgba(20,24,38,.22);padding:12px 14px;font-size:12px;line-height:1.7;color:var(--text);display:none}
+  .tip-pop.on{display:block}
+  .tip-pop b{display:block;font-size:12px;color:var(--brand);margin-bottom:5px}
+  .tip-pop .tip-close{float:right;border:none;background:transparent;color:var(--muted);cursor:pointer;font-size:13px;line-height:1;padding:0 0 0 8px}
+  .tip-pop code{background:var(--brand-soft);padding:1px 5px;border-radius:4px;font-size:11px}
+  .rd-toggle{display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)}
+  .rd-toggle:last-child{border-bottom:none}
+
+  /* 日历视图 */
+  .cal{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px 14px}
+  .cal-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+  .cal-head b{font-size:14px}
+  .cal-nav{border:1px solid var(--line);background:#fff;color:var(--brand);width:24px;height:24px;border-radius:6px;cursor:pointer;font-size:13px;line-height:1}
+  .cal-nav:hover{background:var(--brand-soft)}
+  .cal-tip{margin-left:auto;font-size:11px;color:var(--muted)}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+  .cal-scroll{transition:transform .18s ease,opacity .18s ease}
+  .cal-scroll.up{transform:translateY(10px);opacity:0}
+  .cal-scroll.down{transform:translateY(-10px);opacity:0}
+  .cal-tip{user-select:none}
+  .cal-dow{text-align:center;font-size:11px;color:var(--muted);font-weight:700;padding:2px 0}
+  .cal-cell{position:relative;height:50px;border:1px solid var(--line);border-radius:7px;background:var(--panel-2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:12px}
+  .cal-cell.empty{background:transparent;border-color:transparent}
+  .cal-cell.has{cursor:pointer;background:var(--brand-soft);border-color:var(--brand-2);color:var(--brand);font-weight:700}
+  .cal-cell.has:hover{background:#dedcff}
+  .cal-cell.sel{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .cal-num{line-height:1;font-size:19px;font-weight:600}
+  .cal-cnt{font-size:10px;font-weight:700;opacity:.85;line-height:1}
+  .cal-day-title{font-size:13px;font-weight:700;color:var(--brand);margin:18px 0 10px;padding-bottom:7px;border-bottom:2px solid var(--line)}
+  .rec-back{border:1px solid var(--line);background:#fff;color:var(--brand);border-radius:8px;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer;margin-bottom:14px}
+  .rec-group{margin-bottom:18px}
+  .rec-group-head{font-size:13px;font-weight:700;color:var(--brand-d);padding:6px 2px 9px;border-bottom:2px solid var(--line);margin-bottom:10px;display:flex;align-items:center;gap:8px}
+  .rec-group-count{font-size:10px;font-weight:600;color:var(--muted);background:var(--panel-2);padding:2px 8px;border-radius:9px}
+  .rec-file{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:10px;padding:11px 13px;margin-bottom:8px;background:var(--panel-2)}
+  .rec-file .rf-main{flex:1;min-width:0}
+  .rec-file .rf-main b{font-size:13px;display:block}
+  .rec-file .rf-main small{color:var(--muted);font-size:11px}
+  .rec-file .rf-acts{display:flex;gap:6px;flex-wrap:wrap}
+  .rec-mini{border:1px solid var(--line);background:#fff;border-radius:7px;padding:5px 10px;font-size:11px;cursor:pointer;color:var(--brand)}
+  .rec-mini:hover{border-color:var(--brand);background:var(--brand-soft)}
+  .rec-mini.danger{color:var(--danger)}.rec-mini.danger:hover{border-color:var(--danger);background:#ffeded}
+  /* 记录预览弹层：当前页解压 zip 展示图片/视频 */
+  /* 预览弹层必须盖过设备详情全屏层(8000) */
+  #recPreviewModal{z-index:9000}
+  #recPreviewModal .modal-box{width:min(940px,95vw);max-height:88vh;padding:18px 20px}
+  .zp-sec{margin:14px 0 8px;font-size:12px;font-weight:700;color:#4a5162;border-bottom:1px solid var(--line);padding-bottom:5px}
+  .zp-img{display:block;max-width:100%;border-radius:8px;border:1px solid var(--line)}
+  .zp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+  .zp-grid .zp-img{width:100%}
+  .zp-vid{width:100%;max-height:340px;border-radius:8px;border:1px solid var(--line);background:#000}
+  .zp-meta{font-size:11px;color:var(--muted);margin:3px 0 6px;word-break:break-all}
+  .zp-msg{padding:26px 8px;text-align:center;color:var(--muted);font-size:13px}
+  .rec-err{border:1px solid var(--line);border-left:3px solid var(--danger);border-radius:9px;padding:10px 13px;margin-bottom:8px;background:var(--panel-2)}
+  .rec-err.ok{border-left-color:var(--ok)}
+  .rec-err .e-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px}
+  .rec-err .e-stage{font-weight:700;color:var(--danger)}
+  .rec-err.ok .e-stage{color:var(--ok)}
+  .rec-err .e-msg{font-size:12px;color:#5a6172;margin-top:5px;word-break:break-all;line-height:1.6}
+  .rec-err .e-time{font-size:11px;color:var(--muted);margin-left:auto}
+  .rec-err .e-ver{font-size:10px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+  .rec-err .e-detail{font-size:11px;color:var(--muted);margin-top:6px;white-space:pre-wrap;word-break:break-all;line-height:1.5;max-height:160px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+  .rec-settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+  .rec-settings .field{margin-bottom:0}
+  .rec-saving{opacity:.45!important;filter:grayscale(.5);cursor:not-allowed!important}
+  .rec-pill{display:inline-block;font-size:10px;font-weight:700;padding:2px 8px;border-radius:9px;background:#eef7f2;color:#1a9c6a}
+  .rec-pill.off{background:#f2f3f6;color:#9198ab}
+  .rec-cam-row{display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;margin-top:5px;font-size:12px;transition:opacity .2s}
+  .rec-cam-row .cam-name{flex:1;color:var(--text)}
+  .rec-cam-row .cam-dim{color:var(--muted);font-size:11px}
+  .rec-cam-sw{position:relative;width:34px;height:19px;flex:0 0 auto;cursor:pointer}
+  .rec-cam-sw input{opacity:0;width:0;height:0}
+  .rec-cam-sw .sl{position:absolute;inset:0;background:#cbd0dc;border-radius:19px;transition:.2s}
+  .rec-cam-sw .sl:before{content:"";position:absolute;width:15px;height:15px;left:2px;top:2px;background:#fff;border-radius:50%;transition:.2s}
+  .rec-cam-sw input:checked+.sl{background:#1a9c6a}
+  .rec-cam-sw input:checked+.sl:before{transform:translateX(15px)}
+  .btn-danger{color:#e2685c !important;border-color:rgba(226,104,92,.4) !important}
+</style>
+
+<style id="embedModeStyle">
+body.embed-mode .side{display:none !important;}
+body.embed-mode .shell{display:block !important;min-height:0 !important;}
+body.embed-mode .main{padding:4px 4px 24px !important;margin:0 !important;max-width:none !important;width:100% !important;}
+body.embed-mode .main-head{display:none !important;}
+body.embed-mode{background:transparent !important;}
+</style>
+<script>
+(function(){
+  var p = new URLSearchParams(location.search);
+  var EMBED = p.get('embed') === '1';
+  window.addEventListener('DOMContentLoaded', function(){
+    if (EMBED) document.body.classList.add('embed-mode');
+  });
+  window.__setAdminTab = function(tabKey){
+    var btn = document.querySelector('.side nav button[data-tab="'+String(tabKey).replace(/"/g,'')+'"]');
+    if (btn) { btn.click(); var h = document.getElementById('pageTitle'); return h ? h.textContent : ''; }
+    return '';
+  };
+  window.__getContactBadge = function(){
+    var b = document.getElementById('contactBadge');
+    return b ? { hidden: !!b.hidden, text: b.textContent || '' } : { hidden: true, text: '' };
+  };
+})();
+</script>
+</head>
+<body>
+<div id="toast"></div>
+
+<!-- 登录：设备锁验证已移除，直接进入后台 -->
+<div id="loginCard" class="hidden">
+  <div class="fp-badge"><div class="fp-ring"><span>🔐</span></div></div>
+  <h2>管理员登录</h2>
+  <div class="desc">正在验证本机设备…</div>
+  <div class="msg" id="loginMsg"></div>
+  <div id="fpStatus" class="fp-status">请稍候</div>
+  <div id="bindBox" class="hidden">
+    <div style="font-size:12px;color:#9a8352;margin-bottom:8px">首次使用 · 绑定本机</div>
+    <input id="bindCode" placeholder="输入一次性配对码" autocomplete="off" spellcheck="false">
+    <button id="bindBtn">绑定本机并进入</button>
+  </div>
+  <div class="fp-foot">本站仅限指定设备进入 · 其他设备无法访问</div>
+  <div style="text-align:center"><a class="lk" href="chat.html">← 返回聊天页</a></div>
+</div>
+
+<!-- 全屏后台 -->
+<div id="shell" class="shell">
+  <aside class="side">
+    <div class="brand"><div class="logo">管</div><div><b>LYX STUDIO</b><small>Admin Console</small></div></div>
+    <nav>
+      <button data-tab="overview" data-title="站点总览" class="on"><span class="ico">📊</span>站点总览</button>
+      <button data-tab="projects" data-title="项目管理"><span class="ico">🧩</span>项目管理</button>
+      <button data-tab="devices" data-title="设备画像"><span class="ico">💻</span>设备画像</button>
+      <button data-tab="contact" data-title="联系"><span class="ico">✉️</span>联系<span class="nav-badge" id="contactBadge" hidden></span></button>
+      <button data-tab="announce" data-title="全站公告"><span class="ico">📢</span>全站公告</button>
+      <button data-tab="recorder" data-title="记录管理"><span class="ico">📹</span>记录管理</button>
+    </nav>
+    <div class="foot">LYX STUDIO · 2026<br>仅授权设备可访问</div>
+  </aside>
+  <main class="main">
+    <div class="main-head">
+      <div><h1 id="pageTitle">站点总览</h1><div class="sub" id="whoami">LYX STUDIO · 管理控制台</div></div>
+      <div class="spacer"></div>
+      <a class="link-btn" href="chat.html">去聊天页</a>
+      <button class="link-btn" id="logoutBtn">退出</button>
+    </div>
+
+    <!-- 总览 -->
+    <section class="panel on" id="p-overview">
+      <div class="card">
+        <h2>全站实时数据</h2>
+        <div class="desc">汇总各业务表的关键指标，点击刷新获取最新数据。</div>
+        <div class="stat-grid" id="ovGrid">
+          <div class="stat-box"><div class="st-num" id="ovUsers">—</div><div class="st-label">注册账号</div></div>
+          <div class="stat-box"><div class="st-num" id="ovMsgs">—</div><div class="st-label">聊天消息</div></div>
+          <div class="stat-box"><div class="st-num" id="ovRooms">—</div><div class="st-label">直播场次</div></div>
+          <div class="stat-box"><div class="st-num" id="ovScores">—</div><div class="st-label">游戏排行榜</div></div>
+          <div class="stat-box"><div class="st-num" id="ovVisits">—</div><div class="st-label">站点访问</div></div>
+          <div class="stat-box"><div class="st-num" id="ovReplays">—</div><div class="st-label">回放片段</div></div>
+        </div>
+        <div style="margin-top:16px"><button class="btn btn-sm" id="ovRefresh">刷新数据</button></div>
+      </div>
+      <div class="card">
+        <h2>近 14 天访问趋势</h2>
+        <div class="desc">按设备去重的人次统计</div>
+        <div class="trend" id="visitTrend"></div>
+      </div>
+      <div class="card">
+        <h2>统一账号与用户管理</h2>
+        <div class="desc">读取新账号体系（303号、绑定方式、活跃会话）。操作立即生效并写入安全审计日志。</div>
+        <div style="display:flex;gap:10px;align-items:center;margin:10px 0 14px;flex-wrap:wrap">
+          <input id="uSearch" placeholder="搜索昵称或 303号…" style="flex:1;min-width:180px;padding:8px 12px;border-radius:8px;border:1px solid rgba(216,180,108,.25);background:var(--bg);color:var(--text);font-size:13px">
+          <button class="btn btn-sm" id="uReload">刷新用户</button>
+          <button class="btn btn-sm" id="fbReloadBtn">反馈日志</button>
+        </div>
+        <div id="uAdminList"><div class="empty">加载中…</div></div>
+        <div id="fbAdminBox" style="display:none;margin-top:16px;border-top:1px solid rgba(216,180,108,.2);padding-top:12px"><div class="empty">点击「反馈日志」加载</div></div>
+      </div>
+    </section>
+
+    <!-- 项目管理 -->
+    <section class="panel" id="p-projects">
+      <div class="card">
+        <h2>主页项目上/下架与排序</h2>
+        <div class="desc">开关控制主页是否显示；拖动左侧手柄调整顺序。修改即时生效，刷新主页即可看到。</div>
+        <div id="projList"><div class="empty">加载中…</div></div>
+        <div class="msg" id="projMsg"></div>
+      </div>
+      <div class="card">
+        <h2>下载安装包管理</h2>
+        <div class="desc">管理主页「下载」分区的 CRS 卡片：上传新安装包替换、替换封面、或开关是否显示。上传后主页刷新即生效。</div>
+        <div class="dl-mgr">
+          <div class="dl-preview"><img id="dlCoverPreview" src="" alt="封面预览"></div>
+          <div class="dl-info">
+            <b id="dlTitle">CRS - 课堂记录系统</b>
+            <div class="dl-meta" id="dlMeta">版本 — · 大小 —</div>
+            <div class="dl-url" id="dlUrl">下载链接 —</div>
+            <div class="dl-actions">
+              <label class="btn btn-outline btn-sm">上传新安装包<input type="file" id="dlExeInput" accept=".exe" hidden></label>
+              <label class="btn btn-outline btn-sm">替换封面<input type="file" id="dlCoverInput" accept="image/*" hidden></label>
+              <button class="btn btn-outline btn-sm" id="dlRefresh">刷新状态</button>
+            </div>
+            <div class="field rd-toggle" style="margin-top:8px"><label>主页显示该安装包</label><label class="toggle"><input type="checkbox" id="dlVisible"><span class="sl"></span></label></div>
+            <div class="msg" id="dlMsg"></div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>版本与自动更新</h2>
+        <div class="desc">程序启动时静默检查此版本清单：发现更高版本即自动下载、校验 SHA256 并覆盖安装（旧安装包自动替换删除）。填写新版本号、日期与升级内容并保存后，在线设备下次启动即会自动升级。</div>
+        <div class="ver-head">
+          <span class="ver-badge" id="verBadge">v—</span>
+          <span class="ver-date" id="verDate">发布日期 —</span>
+          <div class="rd-toggle"><label>自动更新</label><label class="toggle"><input type="checkbox" id="verAuto"><span class="sl"></span></label></div>
+        </div>
+        <div class="field"><label>版本号（纯数字点分，需高于设备当前版本，如 1.0.1）</label><input id="verNum" placeholder="1.0.1"></div>
+        <div class="field"><label>发布日期</label><input type="date" id="verDateInput"></div>
+        <div class="field"><label>升级内容（每行一条，供后台留档与设备静默升级日志）</label><textarea id="verLog" rows="6" placeholder="例如：&#10;新增启动自动检查与静默更新&#10;修复……"></textarea></div>
+        <div class="ver-meta" id="verMeta">安装包信息：—</div>
+        <div class="dl-actions">
+          <button class="btn btn-outline btn-sm" id="verSave">保存版本信息</button>
+          <button class="btn btn-outline btn-sm" id="verRefresh">刷新</button>
+        </div>
+        <div class="msg" id="verMsg"></div>
+      </div>
+    </section>
+
+    <!-- 设备画像 -->
+    <section class="panel" id="p-devices">
+      <div class="card">
+        <h2>设备画像</h2>
+        <div class="desc">摘要显示设备数量；点击设备标签弹出详细画像。</div>
+        <div class="stat-grid" id="visitStatGrid">
+          <div class="stat-box"><div class="st-num" id="vsDevices">—</div><div class="st-label">设备总数</div></div>
+          <div class="stat-box"><div class="st-num" id="vsDays">—</div><div class="st-label">去重访问人次</div></div>
+          <div class="stat-box"><div class="st-num" id="vsHits">—</div><div class="st-label">原始打开次数</div></div>
+          <div class="stat-box"><div class="st-num" id="vsToday">—</div><div class="st-label">今日访问设备</div></div>
+        </div>
+        <div class="sub-title">设备摘要 <div class="spacer"></div><button class="btn btn-outline btn-sm" id="vsRefresh">刷新</button></div>
+        <div class="dev-summary" id="devSummary"><div class="empty">加载中…</div></div>
+      </div>
+    </section>
+
+    <!-- 公告 -->
+    <section class="panel" id="p-announce">
+      <div class="card">
+        <h2>发布全站公告</h2>
+        <div class="desc">公告会显示在主页「公告」分区，支持加粗、链接、图片与表情。</div>
+        <div class="field"><label>标题</label><input id="annTitle" maxlength="60" placeholder="例如：系统维护通知"></div>
+        <div class="field">
+          <label>内容</label>
+          <div class="rt-wrap">
+            <div id="annEditor"></div>
+          </div>
+          <input type="file" id="annImgInput" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
+          <div class="msg" id="rtMsg"></div>
+        </div>
+        <button class="btn" id="annPublish">发布公告</button>
+        <div class="msg" id="annMsg"></div>
+      </div>
+      <div class="card">
+        <h2>公告列表 <span id="annEditTag" class="dev-tag" hidden>编辑模式</span></h2>
+        <div id="annList"><div class="empty">加载中…</div></div>
+      </div>
+    </section>
+
+    <!-- 图片放大灯箱：后台预览/编辑器图片双击放大 -->
+    <div class="modal-mask" id="imgZoomModal" style="z-index:30000;background:rgba(8,7,5,.94)">
+      <div style="position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:3vmin">
+        <button type="button" class="btn-icon" id="imgZoomClose" aria-label="关闭"
+          style="position:absolute;top:16px;right:20px;color:#fff;font-size:24px">✕</button>
+        <img id="imgZoomEl" src="" alt="放大预览"
+          style="max-width:100%;max-height:100%;object-fit:contain;border-radius:8px">
+      </div>
+    </div>
+
+    <!-- 公告预览：模拟主页效果，确认图片/链接显示正常 -->
+    <div class="modal-mask" id="annPreviewModal">
+      <div class="modal-box" style="max-width:720px">
+        <div class="modal-head"><b>公告预览</b>
+          <button type="button" class="btn-icon" id="annPrevClose" aria-label="关闭">✕</button></div>
+        <div class="preview-wrap">
+          <div class="notice-item" style="margin:0">
+            <div class="ni-head"><h3 id="prevTitle" class="ni-title"></h3>
+              <time id="prevTime" class="ni-time"></time></div>
+            <div id="prevBody" class="prev-body"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 记录管理：班级记录系统 -->
+    <section class="panel" id="p-recorder">
+      <div class="card">
+        <h2>设备列表</h2>
+        <div class="desc">班级记录程序已上报的设备。点击设备查看它的记录文件与远程设置。</div>
+        <div class="sub-title">在线设备 <span style="font-weight:400;color:var(--muted);font-size:11px">· 每 5 秒自动同步</span><div class="spacer"></div>
+          <button class="btn btn-outline btn-sm" id="recRefresh">刷新</button></div>
+        <div id="recDeviceList"><div class="empty">加载中…</div></div>
+      </div>
+
+      <!-- 设备详情：近乎全屏的详情层（顶部信息条 / 左侧文件+日历 / 右侧设置） -->
+      <div id="recDetail" class="hidden">
+        <div class="rd-modal">
+          <!-- 顶部窄信息条 -->
+          <div class="rd-topbar">
+            <div class="rd-top-ico">💻</div>
+            <div class="rd-top-main">
+              <b id="recDevTitle">设备记录</b>
+              <span id="recDevMeta"></span>
+              <span id="recDevSpace" class="rd-space"></span>
+            </div>
+            <button class="rd-close" id="recBack" title="关闭详情">✕</button>
+          </div>
+          <!-- 主体 -->
+          <div class="rd-body">
+            <!-- 左：常用设置 -->
+            <div class="rd-settings rd-settings-left">
+              <div class="rd-sec">
+                <button class="btn" id="recCmdRecord" style="background:#1a9c6a;color:#fff;border:none;width:100%">● 立即记录一条</button>
+                <div id="recCmdMsg" style="font-size:11px;color:var(--muted);margin-top:6px"></div>
+              </div>
+              <div class="rd-sec">
+                <h4 class="rd-sec-title">常用设置 <span class="tip-q" data-tip="common">?</span></h4>
+                <div class="desc" style="font-size:11px">修改后按 Enter 或点击其他地方即自动保存，设备数秒内拉取生效</div>
+                <div class="rec-settings" style="grid-template-columns:1fr 1fr;margin-top:10px">
+                  <div class="field"><label>间隔（分钟）</label><input id="recInterval" type="number" min="1" max="120" value="10"></div>
+                  <div class="field"><label>录像时长（秒）</label><input id="recVideoSec" type="number" min="1" max="600" value="10"></div>
+                </div>
+                <div style="margin-top:12px">
+                  <div class="field rd-toggle"><label><span id="recMasterState"></span></label><button class="btn btn-outline btn-sm" id="recMasterToggle">切换</button></div>
+                  <div class="field rd-toggle"><label><span id="recVideoState"></span></label><button class="btn btn-outline btn-sm" id="recVideoToggle">切换</button></div>
+                  <div class="field rd-toggle"><label><span id="recLocalState"></span></label><button class="btn btn-outline btn-sm" id="recLocalToggle">切换</button></div>
+                </div>
+                <div style="margin-top:12px"><label id="recCamState" style="font-size:12px"></label><div id="recCamList"></div></div>
+                <div class="msg" id="recSettingsMsg" style="margin-top:10px"></div>
+              </div>
+              <div class="rd-sec">
+                <h4 class="rd-sec-title">定时录制（高级） <span class="tip-q" data-tip="schedule">?</span></h4>
+                <div class="desc" style="font-size:11px">仅后台配置，程序界面无显示。视频从开始时间连续录到结束时间，每 10 分钟自动上传一段并开下一段（不重编码压缩）；后台按场次合并展示与下载完整视频。截图/拍照按间隔采集。</div>
+                <div class="field rd-toggle" style="margin-top:8px"><label><span id="recScheduleState"></span></label><button class="btn btn-outline btn-sm" id="recScheduleToggle">切换</button></div>
+                <div class="sch-list" id="recScheduleList"></div>
+                <button class="btn btn-outline btn-sm" id="recScheduleAdd" style="width:100%;margin-top:8px">+ 添加时间段</button>
+              </div>
+              <div class="rd-sec">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                  <h4 class="rd-sec-title" style="margin:0">时间戳设置 <span class="tip-q" data-tip="timestamp">?</span></h4>
+                  <button class="btn btn-outline btn-sm" id="recTsPreview">预览</button>
+                </div>
+                <div class="desc" style="font-size:11px">录制时把走动的计时叠加到录屏与摄像头视频左上角，像监控计时。已录制的视频不受影响，新录制自动应用。</div>
+                <div class="field rd-toggle" style="margin-top:8px"><label><span id="recTsState"></span></label><button class="btn btn-outline btn-sm" id="recTsToggle">切换</button></div>
+                <div class="field" style="margin-top:8px"><label>预设方案</label>
+                  <select id="recTsStyle" style="width:100%;padding:6px;border:1px solid var(--line);border-radius:6px;font-size:12px">
+                    <option value="classic">经典 · 白字黑底</option>
+                    <option value="monitor">监控 · 绿字黑底</option>
+                    <option value="minimal">极简 · 纯白字</option>
+                    <option value="date">日期 · 日期+时间</option>
+                  </select>
+                </div>
+                <div class="field" style="margin-top:8px"><label>位置</label>
+                  <select id="recTsPos" style="width:100%;padding:6px;border:1px solid var(--line);border-radius:6px;font-size:12px">
+                    <option value="tl">左上角</option>
+                    <option value="tr">右上角</option>
+                    <option value="bl">左下角</option>
+                    <option value="br">右下角</option>
+                  </select>
+                </div>
+                <div class="rec-settings" style="grid-template-columns:1fr 1fr;margin-top:8px">
+                  <div class="field"><label>字号（12-72）</label><input id="recTsSize" type="number" min="12" max="72" value="24"></div>
+                  <div class="field"><label>颜色</label>
+                    <select id="recTsColor" style="width:100%;padding:6px;border:1px solid var(--line);border-radius:6px;font-size:12px">
+                      <option value="white">白色</option>
+                      <option value="green">绿色</option>
+                      <option value="yellow">黄色</option>
+                      <option value="cyan">青色</option>
+                      <option value="red">红色</option>
+                      <option value="black">黑色</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div class="rd-sec">
+                <h4 class="rd-sec-title">系统音量 <span class="tip-q" data-tip="sysaudio">?</span></h4>
+                <div class="desc" style="font-size:11px">开启后，录屏文件 = 麦克风 + 系统声音；摄像头视频仍只有麦克风。需系统开启“立体声混音/虚拟音频”才能采到系统声。</div>
+                <div class="field rd-toggle" style="margin-top:8px"><label><span id="recSysAudioState"></span></label><button class="btn btn-outline btn-sm" id="recSysAudioToggle">切换</button></div>
+              </div>
+            </div>
+            <!-- 第二列：连续滚动月份日历 + 当日记录 -->
+            <div class="rd-col">
+              <div class="rd-head" style="padding:10px 12px 6px;margin:0">
+                <b style="font-size:13px">记录日历</b>
+                <div class="spacer"></div>
+                <button class="btn btn-outline btn-sm" id="recCalToday">最新</button>
+                <button class="btn btn-outline btn-sm" id="recGroupToggle" title="列表模式下切换按日/按月">按日</button>
+                <button class="btn btn-outline btn-sm" id="recFilesRefresh">刷新</button>
+                <button class="btn btn-outline btn-sm" id="recDelFailed" style="color:var(--danger)" title="删除当前设备全部失败记录及其云端文件">删除所有失败项</button>
+              </div>
+              <div id="recCalStream" class="cal-stream"><div id="recFileList"><div class="empty">加载中…</div></div></div>
+            </div>
+            <!-- 第三列：上 3/4 全盘文件（Windows 详细信息风格）；下 1/4 高级文件设置与新文件/已取回 -->
+            <div class="rd-col fm-col">
+              <div class="fm-upper">
+                <div class="fm-head"><b>此电脑 · 全盘文件</b><span class="fm-meta" id="fmStat">—</span><div class="spacer"></div><button class="btn btn-outline btn-sm" id="fmRefresh">重新扫描</button></div>
+                <input class="fm-search" id="fmSearch" placeholder="搜索文件名或路径…">
+                <div class="fm-th"><span></span><span>名称</span><span>大小</span><span>修改时间</span><span style="text-align:right">操作</span></div>
+                <div class="fm-list" id="fmList"><div class="empty">加载中…</div></div>
+              </div>
+              <div class="fm-lower">
+                <div class="fm-sec-title">高级文件设置<button class="btn btn-outline btn-sm" id="faToggle" style="padding:2px 7px;font-size:10px">收起</button></div>
+                <div id="faBox">
+                  <div class="fm-head" style="padding:3px 10px;border:0">
+                    <label class="fa-opt"><input type="checkbox" id="faEnabled"> 新变动文件自动上传</label>
+                    <div class="spacer"></div>
+                    <span class="fm-meta">保留 <input type="number" id="faKeepDays" min="1" max="90" style="width:40px;padding:1px 3px;font-size:10px"> 天</span>
+                  </div>
+                  <div class="fa-grid" id="faFormats"></div>
+                </div>
+                <div class="fm-sec-title">新文件与已取回 <span class="fm-meta" id="fmNewStat"></span><div class="spacer"></div><button class="btn btn-outline btn-sm" id="fmCleanup" style="padding:2px 7px;font-size:10px">清理过期</button></div>
+                <div class="fm-bottom-list" id="fmBottomList"><div class="empty">暂无</div></div>
+              </div>
+            </div>
+            <!-- 右：不常用设置 -->
+            <div class="rd-settings rd-settings-right">
+              <div class="rd-sec" data-sec="autoHide">
+                <h4 class="rd-sec-title">程序自动隐藏 <span class="tip-q" data-tip="autohide">?</span></h4>
+                <div class="desc" style="font-size:11px">开启后无操作达到设定秒数即自动隐藏回托盘；关闭开关则永久不自动隐藏。云端下发后程序立即应用。</div>
+                <div class="field rd-toggle" style="margin-top:8px"><label><span id="recAutoHideState"></span></label><button class="btn btn-outline btn-sm" id="recAutoHideToggle">切换</button></div>
+                <div class="field" style="margin-top:8px"><label>无操作后自动隐藏（秒）</label><input id="recAutoHideSec" type="number" min="1" max="120" value="5"></div>
+              </div>
+              <div class="rd-sec" data-sec="trayVisible">
+                <h4 class="rd-sec-title">托盘显示 <span class="tip-q" data-tip="trayvisible">?</span></h4>
+                <div class="field rd-toggle" style="margin-top:4px"><label class="fa-opt"><input type="checkbox" id="recTrayVisible"> 在托盘中显示程序图标（默认开启）</label></div>
+                <div class="desc" style="font-size:11px">关闭后程序立刻隐藏托盘图标；重新开启后在托盘中显示。启动与运行时均实时拉取云端生效。</div>
+              </div>
+              <div class="rd-sec" data-sec="quickActions">
+                <button class="btn btn-outline btn-sm" id="recDetailDiag" style="width:100%">🔍 查看检测记录</button>
+                <button class="btn btn-outline btn-sm" id="recDisableDevice" style="width:100%;margin-top:8px;color:var(--danger);border-color:var(--danger)">禁用此设备</button>
+                <div id="recDisableMsg" style="font-size:11px;color:var(--muted);margin-top:5px"></div>
+              </div>
+              <div class="rd-sec">
+                <h4 class="rd-sec-title">性能保护 <span class="tip-q" data-tip="perf">?</span></h4>
+                <div class="desc" style="font-size:11px">CPU/内存持续过高时自动暂停全部录制，恢复后自动继续</div>
+                <div class="field rd-toggle" style="margin-top:8px"><label><span id="recPerfState"></span></label><button class="btn btn-outline btn-sm" id="recPerfToggle">切换</button></div>
+                <div class="perf-grid">
+                  <div class="field"><label>CPU 阈值 %</label><input id="recPerfCpu" type="number" min="50" max="99" value="90"></div>
+                  <div class="field"><label>内存阈值 %</label><input id="recPerfMem" type="number" min="50" max="99" value="90"></div>
+                  <div class="field"><label>检测间隔 秒</label><input id="recPerfCheck" type="number" min="3" max="120" value="10"></div>
+                  <div class="field"><label>恢复确认 秒</label><input id="recPerfResume" type="number" min="5" max="300" value="30"></div>
+                </div>
+              </div>
+              <div class="rd-sec">
+                <h4 class="rd-sec-title">智能截图 Auto Capture <span class="tip-q" data-tip="autocap">?</span></h4>
+                <div class="field rd-toggle" style="margin-top:8px"><label><span id="recAutoState"></span></label><button class="btn btn-outline btn-sm" id="recAutoToggle">切换</button></div>
+                <div class="sub-title" style="font-size:11px;margin:10px 0 4px">基础</div>
+                <div class="perf-grid">
+                  <div class="field"><label>变化阈值 %</label><input id="recAutoThreshold" type="number" min="1" max="100" value="12"></div>
+                  <div class="field"><label>最小变化区域 %</label><input id="recAutoMinArea" type="number" min="0" max="50" value="2"></div>
+                  <div class="field"><label>像素容差</label><input id="recAutoTolerance" type="number" min="0" max="128" value="24"></div>
+                  <div class="field"><label>每小时上限</label><input id="recAutoMax" type="number" min="1" max="1000" value="120"></div>
+                </div>
+                <div class="sub-title" style="font-size:11px;margin:10px 0 4px">事件驱动</div>
+                <div class="perf-grid">
+                  <div class="field"><label>静止采样 秒</label><input id="recAutoSample" type="number" min="1" max="60" value="5"></div>
+                  <div class="field"><label>高频采样 毫秒</label><input id="recAutoActiveMs" type="number" min="100" max="5000" value="500"></div>
+                  <div class="field"><label>高频持续 秒</label><input id="recAutoHold" type="number" min="1" max="60" value="8"></div>
+                  <div class="field"><label>稳定确认 帧</label><input id="recAutoStable" type="number" min="1" max="10" value="2"></div>
+                  <div class="field"><label>冷却期 秒</label><input id="recAutoCooldown" type="number" min="0" max="3600" value="30"></div>
+                </div>
+                <div class="sub-title" style="font-size:11px;margin:10px 0 4px">关键帧分类</div>
+                <div class="field" style="margin-top:4px"><label>分类模式</label>
+                  <select id="recAutoKeyframe" style="width:100%;padding:6px;border:1px solid var(--line);border-radius:6px;font-size:12px">
+                    <option value="off">关闭 · 不分类</option>
+                    <option value="basic">基础 · 翻页/书写</option>
+                    <option value="full">完整 · 含平移检测</option>
+                  </select>
+                </div>
+                <div class="perf-grid" style="margin-top:6px">
+                  <div class="field"><label>整屏替换 %</label><input id="recAutoReplace" type="number" min="20" max="100" value="70"></div>
+                  <div class="field rd-toggle"><label><span id="recAutoPanState"></span></label><button class="btn btn-outline btn-sm" id="recAutoPanToggle">切换</button></div>
+                </div>
+              </div>
+              <div class="rd-sec">
+                <h4 class="rd-sec-title" style="color:var(--danger)">数据删除 <span class="tip-q" data-tip="delete">?</span></h4>
+                <div class="desc" style="font-size:11px">云端直删；本地由设备收到指令后永久删除（不进回收站）</div>
+                <div class="rec-settings" style="grid-template-columns:1fr 1fr;margin-top:10px">
+                  <div class="field"><label>开始日期</label><input type="date" id="recDelFrom"></div>
+                  <div class="field"><label>结束日期</label><input type="date" id="recDelTo"></div>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
+                  <button class="btn btn-outline btn-sm rec-del-cloud" data-scope="range">删范围云端</button>
+                  <button class="btn btn-outline btn-sm rec-del-local" data-scope="range">删范围本地</button>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+                  <button class="btn btn-outline btn-sm rec-del-cloud" data-scope="all" style="color:var(--danger);border-color:var(--danger)">删全部云端</button>
+                  <button class="btn btn-outline btn-sm rec-del-local" data-scope="all" style="color:var(--danger);border-color:var(--danger)">本地删全部</button>
+                </div>
+                <div class="msg" id="recDelMsg"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>报错日志 <span id="recErrCount" class="dev-tag" hidden></span></h2>
+        <div class="desc">程序自动静默上报的异常，按时间倒序。可标记已解决或删除。</div>
+        <div class="sub-title">最近报错 <div class="spacer"></div>
+          <button class="btn btn-outline btn-sm" id="recErrRefresh">刷新</button>
+          <button class="btn btn-outline btn-sm" id="recErrResolveAll">全部标记已解决</button></div>
+        <div id="recErrList"><div class="empty">加载中…</div></div>
+      </div>
+    </section>
+
+    <!-- 联系：主页底部表单提交的留言 -->
+    <section class="panel" id="p-contact">
+      <div class="card">
+        <h2>联系留言</h2>
+        <div class="desc">主页底部「发送项目简报」表单提交的内容，按时间倒序。点「已读」可标记处理状态。</div>
+        <div class="stat-grid" id="ctStats">
+          <div class="stat-box"><div class="st-num" id="ctTotal">—</div><div class="st-label">留言总数</div></div>
+          <div class="stat-box"><div class="st-num" id="ctUnread">—</div><div class="st-label">未读</div></div>
+        </div>
+        <div class="sub-title">全部留言 <div class="spacer"></div><button class="btn btn-outline btn-sm" id="ctRefresh">刷新</button></div>
+        <div id="ctList"><div class="empty">加载中…</div></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- 记录预览弹层（当前页解压 zip 展示图片/视频） -->
+<!-- 设备检测记录弹层 -->
+<div class="modal-mask" id="recDiagModal">
+  <div class="modal-box">
+    <div class="modal-head"><b id="recDiagTitle">设备检测记录</b>
+      <button type="button" class="btn-icon" id="recDiagClose" aria-label="关闭">✕</button></div>
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px">
+      <button class="btn btn-sm" id="recDiagRun" style="background:#1a9c6a;color:#fff;border:none">● 远程发起检测</button>
+      <span id="recDiagMsg" style="font-size:11px;color:var(--muted)"></span>
+      <div class="spacer" style="flex:1"></div>
+      <button class="btn btn-outline btn-sm" id="recDiagRefresh">刷新</button>
+    </div>
+    <div class="diag-rec" id="recDiagList"><div id="recDiagEmpty">加载中…</div></div>
+  </div>
+</div>
+
+<div class="modal-mask" id="recPreviewModal">
+  <div class="modal-box">
+    <div class="modal-head"><b id="recPrevTitle">记录预览</b>
+      <button type="button" class="btn-icon" id="recPrevClose" aria-label="关闭">✕</button></div>
+    <div id="recPreviewBody"></div>
+  </div>
+</div>
+
+<!-- 文件取回弹层：显示大小、预估取回时间与下载后云端留存策略 -->
+<div class="modal-mask" id="fileFetchModal" style="z-index:9500">
+  <div class="ff-modal">
+    <h3>取回文件</h3>
+    <div class="ff-info" id="ffInfo"></div>
+    <div style="font-size:12px;font-weight:600;margin-bottom:4px">下载后云端副本如何处理</div>
+    <label class="ff-opt"><input type="radio" name="ffKeep" value="keep7d" checked><span>下载后保留 7 天（默认）<small>一周内可重复下载，到期自动删除</small></span></label>
+    <label class="ff-opt"><input type="radio" name="ffKeep" value="delete"><span>下载后立即删除<small>不保留云端副本，仅保留取回记录</small></span></label>
+    <label class="ff-opt"><input type="radio" name="ffKeep" value="keep"><span>一直保留<small>直到手动删除，适合需反复使用的课件</small></span></label>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+      <button class="btn btn-outline btn-sm" id="ffCancel">取消</button>
+      <button class="btn btn-sm" id="ffConfirm">确认取回</button>
+    </div>
+    <div class="msg" id="ffMsg"></div>
+  </div>
+</div>
+
+<div class="modal-mask" id="tsPreviewModal" style="z-index:12000">
+  <div class="modal-box" style="width:min(1100px,96vw);max-height:92vh;padding:16px 18px;overflow:auto">
+    <div class="modal-head"><b>时间戳预览 · 已保存配置</b>
+      <button type="button" class="btn-icon" id="tsPrevClose" aria-label="关闭">✕</button></div>
+    <div class="desc" style="font-size:11px;margin:6px 0 10px">按云端已保存的时间戳参数叠加到示例画面，与录像中的效果一致。计时从 00:00:00.000 开始，日期方案显示当前时间。</div>
+    <canvas id="tsPreviewCanvas" style="width:100%;height:auto;display:block;border-radius:10px;border:1px solid var(--line)"></canvas>
+    <div class="msg" id="tsPrevMsg"></div>
+  </div>
+</div>
+
+<!-- 设备详情弹层 -->
+<div class="modal-mask" id="devModal">
+  <div class="modal-box">
+    <button class="close-x" id="devClose">关闭</button>
+    <h3>设备详细画像</h3>
+    <div id="devDetail"></div>
+  </div>
+</div>
+
+<script type="module">
+const SB='https://znqiksqldqthcnlbrwzi.supabase.co';
+const KEY='sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg';
+const $=id=>document.getElementById(id);
+let sb=null;
+const sbReady=(async()=>{for(const u of ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm','https://esm.sh/@supabase/supabase-js@2']){
+  try{const m=await import(u);sb=m.createClient(SB,KEY);return;}catch(e){}}})();
+
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2300);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function arrJson(v){try{const a=JSON.parse(v||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
+const PROJ_META={
+  aurora:{title:'悄悄话 · 聊天工具',cover:'/assets/chat-tool.png'},
+  orbit:{title:'12班我最溜 · 合成大西瓜',cover:'/assets/watermelon-game.png'},
+  badge:{title:'校徽 3D 打印',cover:'/assets/school-badge-preview.jpg'},
+  duofangge:{title:'躲方格 2024',cover:'/assets/duofangge-cover.png'},
+  xingjie:{title:'星界审判',cover:'/assets/xingjie-cover.png'},
+  crab:{title:'巨钳蟹笔架',cover:'/assets/crab-cover.jpg'},
+  live:{title:'直播',cover:'/assets/live-cover.jpg'}
+};
+const HEAD={'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json'};
+const DEV_URL=SB+'/functions/v1/admin-device';
+const DEV_KEY='lyx_admin_device_key';
+async function devApi(body){const r=await fetch(DEV_URL,{method:'POST',headers:HEAD,body:JSON.stringify(body)});return await r.json();}
+/* 后台写操作统一走此函数：带设备密钥鉴权，服务端用 service_role 绕过 RLS */
+const WRITE_URL=SB+'/functions/v1/admin-write';
+async function adminWrite(op,extra){
+  const tok=(window.wbAuth&&wbAuth.token())||'';
+  const r=await fetch(WRITE_URL,{method:'POST',headers:Object.assign({},HEAD,{'x-session-token':tok}),body:JSON.stringify(Object.assign({op},extra||{}))});
+  return await r.json();
+}
+
+/* ===== 管理员登录：统一账号（WorkBuddy 四种登录方式）+ 服务端校验 role=admin ===== */
+async function autoVerify(){
+  const el=$('fpStatus'),msg=$('loginMsg');
+  const card=$('loginCard');
+  try{
+    if(!window.wbAuth||!wbAuth.isLoggedIn())throw new Error('no_session');
+    const acc=await wbAuth.refresh();
+    if(!acc)throw new Error('no_session');
+    if(acc.role!=='super_admin')throw new Error('not_admin');
+    qhAct('admin_login_ok',{method:'workbuddy'});
+    enterAdmin();
+  }catch(e){
+    if(new URLSearchParams(location.search).get('embed')!=='1' && e && (e.message==='not_admin' || e.message==='no_session')){
+      location.replace('https://303329.xyz/lyxadmin');
+      return;
+    }
+    if(card){
+      const desc=card.querySelector('.desc');
+      if(desc)desc.textContent='管理后台已迁移至超级管理员个人主页（/lyxadmin）';
+    }
+    if(e&&e.message==='not_admin'){
+      el.textContent='当前账号不是管理员';
+      msg.textContent='请使用管理员账号登录（第一个注册的账号即为管理员）';msg.className='msg err';
+    }else{
+      el.textContent='尚未登录';
+      msg.textContent='点击下方按钮前往登录，登录后自动返回后台';msg.className='msg';
+    }
+    const bindBox=$('bindBox');
+    if(bindBox){
+      bindBox.classList.remove('hidden');
+      bindBox.innerHTML='<button class="btn" id="wbAdminLogin" style="width:100%;background:#6c5ce7;color:#fff;border:none">🔐 使用统一账号登录</button>';
+      const b=$('wbAdminLogin');
+      if(b)b.onclick=()=>{ if(window.wbAuth)wbAuth.goLogin('admin.html'); };
+    }
+  }
+}
+$('bindBtn').onclick=async function(){
+  const b=this;b.disabled=true;
+  try{
+    const code=$('bindCode').value.trim();if(!code)throw new Error('请输入配对码');
+    const a=new Uint8Array(32);crypto.getRandomValues(a);
+    const key=Array.from(a).map(x=>x.toString(16).padStart(2,'0')).join('');
+    const r=await devApi({action:'bind',code,deviceKey:key,label:'本机'});
+    if(!r||!r.ok)throw new Error(r.error||'绑定失败');
+    localStorage.setItem(DEV_KEY,key);qhAct('admin_bind_ok',{});enterAdmin();
+  }catch(e){$('loginMsg').textContent='绑定失败：'+(e.message||e);$('loginMsg').className='msg err';b.disabled=false;}
+};
+
+/* ===== 进入后台 ===== */
+/* 自动修复老旧公告里的 base64 图片：转成 Storage 短 URL，避免正文数 MB 拖慢移动端 */
+async function autoFixAnnouncementImages(){
+  try{
+    const {data:rows,error}=await sb.from('site_announcements').select('id,content').limit(20);
+    if(error||!rows)return;
+    for(const a of rows){
+      const c=String(a.content||'');
+      if(c.indexOf('data:image/')<0||c.length<5000)continue;   // 只处理大体积 base64
+      const matches=[...c.matchAll(/<img[^>]*src="data:image\/([a-z]+);base64,([^"]+)"[^>]*>/g)];
+      if(!matches.length)continue;
+      let fixed=c,changed=false;
+      for(const m of matches){
+        try{
+          const bin=atob(m[2]);const arr=new Uint8Array(bin.length);
+          for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
+          const blob=new Blob([arr],{type:'image/'+m[1]});
+          // 走 Supabase Storage 上传
+          const name='n-auto-'+Date.now()+'-'+Math.random().toString(36).slice(2,7)+'.jpg';
+          const up=await fetch(SB+'/storage/v1/object/notice-images/'+name,{
+            method:'POST',headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'image/'+m[1]},body:blob});
+          if(!up.ok)continue;
+          const url=SB+'/storage/v1/object/public/notice-images/'+name;
+          fixed=fixed.replace(m[0],'<img src="'+url+'" alt="公告图片">');
+          changed=true;
+        }catch(e){}
+      }
+      if(changed){
+        const res=await adminWrite('announce_update',{id:a.id,content:fixed});
+        if(res&&res.ok){toast('已优化公告图片，正文体积大幅减小');}
+      }
+    }
+  }catch(e){}
+}
+async function enterAdmin(){
+  await sbReady;
+  $('loginCard').classList.add('hidden');
+  $('shell').classList.remove('hidden');
+  loadOverview();loadProjects();loadDownloadCfg();loadVersion();loadDevices();loadAnnouncements();loadContact(true);
+  setTimeout(autoFixAnnouncementImages,1500);
+  loadUsersAdmin();
+  var _embTab=new URLSearchParams(location.search).get('tab');
+  if(_embTab){ setTimeout(function(){ window.__setAdminTab(_embTab); }, 120); }
+}
+$('logoutBtn').onclick=()=>location.reload();
+
+/* Tab 切换 */
+document.querySelectorAll('.side nav button').forEach(btn=>{
+  btn.onclick=function(){
+    document.querySelectorAll('.side nav button').forEach(b=>b.classList.remove('on'));
+    document.querySelectorAll('.panel').forEach(p=>p.classList.remove('on'));
+    this.classList.add('on');
+    $('p-'+this.dataset.tab).classList.add('on');
+    $('pageTitle').textContent=this.dataset.title||this.textContent.trim();
+    // 公告编辑器懒初始化：容器可见后再建 Quill，避免隐藏状态下尺寸/工具栏异常
+    if(this.dataset.tab==='announce'&&typeof ensureQuill==='function')ensureQuill();
+    if(this.dataset.tab==='contact')loadContact();
+    if(this.dataset.tab==='recorder'&&typeof loadRecDevices==='function'){loadRecDevices();loadRecErrors();}
+  };
+});
+
+/* ===== 站点总览 ===== */
+async function loadOverview(){
+  if(!sb)return;
+  try{
+    const [u,m,rm,sc,vi,rp]=await Promise.all([
+      (window.wbAuth?wbAuth.api('admin_stats'):Promise.resolve({ok:false})),
+      sb.from('messages').select('id',{count:'exact',head:true}),
+      sb.from('live_rooms').select('id',{count:'exact',head:true}),
+      sb.from('class12_scores').select('id',{count:'exact',head:true}),
+      sb.from('site_visits').select('id',{count:'exact',head:true}),
+      sb.from('live_replays').select('id',{count:'exact',head:true})
+    ]);
+    $('ovUsers').textContent=((u&&u.ok)?(u.total||0):0).toLocaleString();
+    $('ovMsgs').textContent=(m.count||0).toLocaleString();
+    $('ovRooms').textContent=(rm.count||0).toLocaleString();
+    $('ovScores').textContent=(sc.count||0).toLocaleString();
+    $('ovVisits').textContent=(vi.count||0).toLocaleString();
+    $('ovReplays').textContent=(rp.count||0).toLocaleString();
+    // 趋势
+    const {data:vs}=await sb.from('device_visits').select('visit_date,device_id').order('visit_date',{ascending:false});
+    const days=[],map={};
+    for(let i=13;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const k=d.toISOString().slice(0,10);days.push(k);map[k]=new Set();}
+    (vs||[]).forEach(v=>{if(map[v.visit_date])map[v.visit_date].add(v.device_id);});
+    const max=Math.max(1,...days.map(k=>map[k].size));
+    $('visitTrend').innerHTML=days.map(k=>{const n=map[k].size,h=Math.round(n/max*100);
+      return '<div class="trend-col"><span class="trend-val">'+(n||'')+'</span><div class="trend-bar" style="height:'+Math.max(2,h)+'%"></div><span class="trend-day">'+k.slice(5)+'</span></div>';}).join('');
+  }catch(e){toast('总览加载失败：'+e.message);}
+}
+$('ovRefresh').onclick=function(){loadOverview();loadUsersAdmin();};
+
+/* ===== 项目管理（上下架 + 拖拽排序） ===== */
+let PROJ_ROWS=[];
+async function loadProjects(){
+  if(!sb){$('projList').innerHTML='<div class="empty">服务未就绪</div>';return;}
+  try{
+    const {data,error}=await sb.from('site_projects').select('id,visible,sort_order').order('sort_order');
+    if(error)throw error;
+    const ids=['aurora','orbit','badge','duofangge','xingjie','crab','live'];
+    PROJ_ROWS=ids.map(id=>{const x=(data||[]).find(r=>r.id===id)||{id,visible:true,sort_order:99};return {...x};});
+    PROJ_ROWS.sort((a,b)=>a.sort_order-b.sort_order);
+    renderProjects();
+  }catch(e){$('projList').innerHTML='<div class="empty">加载失败：'+esc(e.message)+'</div>';}
+}
+function renderProjects(){
+  const box=$('projList');
+  box.innerHTML=PROJ_ROWS.map((p,i)=>{
+    const meta=PROJ_META[p.id]||{title:p.id,cover:''};
+    return '<div class="proj-row" draggable="true" data-id="'+p.id+'">'+
+      '<span class="handle" title="拖动排序">⠿</span>'+
+      '<img class="thumb" src="'+esc(meta.cover)+'" alt="">'+
+      '<div class="info"><b>'+esc(meta.title)+'</b><small>排序 '+(i+1)+' · '+esc(p.id)+'</small></div>'+
+      '<label class="toggle"><input type="checkbox" data-id="'+p.id+'" '+(p.visible?'checked':'')+'><span class="sl"></span></label>'+
+      '</div>';
+  }).join('');
+  box.querySelectorAll('.toggle input').forEach(inp=>{
+    inp.onchange=async function(){
+      const row=PROJ_ROWS.find(r=>r.id===this.dataset.id);row.visible=this.checked;
+      const res=await adminWrite('project_visible',{id:this.dataset.id,visible:this.checked});
+      const ok=!!(res&&res.ok);
+      $('projMsg').textContent=ok?((this.checked?'已上架':'已下架')+'（主页刷新生效）'):('保存失败：'+(res&&res.error||'未知'));
+      $('projMsg').className='msg '+(ok?'ok':'err');
+      if(!ok)this.checked=!this.checked;   // 失败回滚开关
+    };
+  });
+  bindDrag();
+}
+
+
+/* ===== 统一账号用户管理（读 auth-bridge 真实绑定数据） ===== */
+var UA_USERS=[];
+async function loadUsersAdmin(){
+  const box=$('uAdminList'); if(!box) return;
+  box.innerHTML='<div class="empty">加载中…</div>';
+  const r=window.wbAuth?await wbAuth.api('admin_list_users'):{error:'账号模块未加载'};
+  if(!r||!r.ok){box.innerHTML='<div class="empty">'+((r&&r.error)||'加载失败')+'</div>';return;}
+  UA_USERS=r.users||[];
+  renderUsersAdmin();
+}
+function renderUsersAdmin(){
+  const box=$('uAdminList');
+  const kw=(($('uSearch')&&$('uSearch').value)||'').trim().toLowerCase();
+  const list=UA_USERS.filter(u=>!kw||String(u.username||'').toLowerCase().includes(kw)||String(u.handle||'').includes(kw));
+  if(!list.length){box.innerHTML='<div class="empty">没有匹配的账号</div>';return;}
+  box.innerHTML=list.map(function(u){
+    let statusHtml='';
+    if(u.role==='deleted')statusHtml='<span class="rec-pill off">已注销</span>';
+    else if(u.disabled_at)statusHtml='<span class="rec-pill off">已禁用</span>';
+    else if(u.deletion_requested_at)statusHtml='<span class="rec-pill" style="color:#f0a35e;border-color:#f0a35e">注销冷静期</span>';
+    else statusHtml='<span class="rec-pill">正常</span>';
+    const roleTxt=u.role==='ai'?'AI 系统':(u.role==='admin'?'管理员':(u.role==='deleted'?'墓碑':'用户'));
+    return '<div style="display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid rgba(216,180,108,.1);flex-wrap:wrap">'+
+      '<div style="width:36px;height:36px;border-radius:50%;background:rgba(216,180,108,.18);display:grid;place-items:center;font-weight:700;color:var(--gold);overflow:hidden;flex:0 0 auto">'+(u.avatar_url?'<img src="'+String(u.avatar_url).replace(/"/g,'')+'" style="width:100%;height:100%;object-fit:cover">':String(u.username||'U').slice(0,1))+'</div>'+
+      '<div style="flex:1;min-width:200px"><div style="font-weight:600;font-size:14px">'+u.username+' <span style="font-weight:400;color:var(--muted);font-size:12px">@'+u.handle+' · '+roleTxt+'</span> '+statusHtml+'</div>'+
+      '<div style="font-size:12px;color:var(--muted);margin-top:4px">'+(u.contactsMasked||'（未绑定登录方式）')+' · 活跃会话 '+u.activeSessions+'</div></div>'+
+      '<div style="display:flex;gap:6px;flex-wrap:wrap">'+
+        (u.handle?'<a class="btn btn-sm" href="/'+u.handle+'" target="_blank" style="text-decoration:none">主页</a>':'')+
+        (u.role==='user'||u.role==='admin'?'<button class="btn btn-sm" data-urole="'+u.id+'" data-r="'+u.role+'">'+(u.role==='admin'?'取消管理员':'设为管理员')+'</button>':'')+
+        (u.role==='user'||u.role==='admin'?'<button class="btn btn-sm" data-urev="'+u.id+'">强制下线</button>':'')+
+        (u.role==='user'||u.role==='admin'?'<button class="btn btn-sm '+(u.disabled_at?'':'btn-danger')+'" data-udis="'+u.id+'" data-d="'+(u.disabled_at?'0':'1')+'">'+(u.disabled_at?'恢复登录':'禁用')+'</button>':'')+
+        '<button class="btn btn-sm" data-ulog="'+u.id+'" data-n="'+u.username+'">安全日志</button>'+
+      '</div></div>';
+  }).join('');
+  box.querySelectorAll('[data-urole]').forEach(b=>b.onclick=async function(){
+    const next=b.dataset.r==='admin'?'user':'admin';
+    if(!confirm('确定把该账号设为'+(next==='admin'?'管理员':'普通用户')+'？'))return;
+    const r=await wbAuth.api('admin_set_role',{id:b.dataset.urole,role:next});
+    toast(r&&r.ok?'角色已更新':('失败：'+((r&&r.error)||''))); loadUsersAdmin();
+  });
+  box.querySelectorAll('[data-urev]').forEach(b=>b.onclick=async function(){
+    const r=await wbAuth.api('admin_revoke_user',{id:b.dataset.urev});
+    toast(r&&r.ok?'已下线该账号所有设备':'操作失败：'+((r&&r.error)||'')); loadUsersAdmin();
+  });
+  box.querySelectorAll('[data-udis]').forEach(b=>b.onclick=async function(){
+    const dis=b.dataset.d==='1';
+    if(!confirm(dis?'禁用后该账号立即退出且无法登录，确定？':'确定恢复该账号登录？'))return;
+    const r=await wbAuth.api('admin_set_disabled',{id:b.dataset.udis,disabled:dis});
+    toast(r&&r.ok?(dis?'已禁用登录':'已恢复登录'):('失败：'+((r&&r.error)||''))); loadUsersAdmin();
+  });
+  box.querySelectorAll('[data-ulog]').forEach(b=>b.onclick=async function(){
+    const r=await wbAuth.api('admin_user_security',{id:b.dataset.ulog});
+    const logs=(r&&r.logs)||[];
+    const labels={login:'登录',bind:'绑定',unbind:'解绑',merge:'合并',change_handle:'改303号',sudo_verified:'本人验证',request_deletion:'申请注销',cancel_deletion:'撤销注销',follow:'关注',admin_disable:'禁用',admin_enable:'恢复',admin_revoke_sessions:'强制下线'};
+    alert('「'+b.dataset.n+'」最近安全日志：\n\n'+(logs.length?logs.map(l=>'· '+(labels[l.action]||l.action)+' — '+new Date(l.created_at).toLocaleString('zh-CN',{hour12:false})).join('\n'):'暂无记录'));
+  });
+}
+if($('uReload'))$('uReload').onclick=loadUsersAdmin;
+if($('uSearch'))$('uSearch').oninput=renderUsersAdmin;
+
+
+/* 用户反馈日志查看（管理员） */
+if($('fbReloadBtn'))$('fbReloadBtn').onclick=async function(){
+  const box=$('fbAdminBox'); box.style.display='block'; box.innerHTML='<div class="empty">加载中…</div>';
+  const r=await wbAuth.api('admin_list_feedbacks');
+  if(!r||!r.ok){box.innerHTML='<div class="empty">加载失败</div>';return;}
+  const list=r.list||[];
+  if(!list.length){box.innerHTML='<div class="empty">暂无用户提交的反馈</div>';return;}
+  box.innerHTML='<div style="font-size:13px;font-weight:600;margin-bottom:8px">最近用户反馈（点击「复制完整日志」后直接发给 WorkBuddy 即可分析）</div>'+list.map(function(f){
+    return '<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid rgba(216,180,108,.1);font-size:12.5px;flex-wrap:wrap">'+
+      '<div><b>'+(f.description||'（未填写描述）').replace(/</g,'&lt;')+'</b><div style="color:var(--muted);margin-top:3px">编号 '+f.id.slice(0,8).toUpperCase()+' · '+(f.username||'')+' · '+f.log_count+' 条日志 · '+new Date(f.created_at).toLocaleString('zh-CN',{hour12:false})+'</div></div>'+
+      '<button class="btn btn-sm" data-fbid="'+f.id+'">复制完整日志</button></div>';
+  }).join('');
+  box.querySelectorAll('[data-fbid]').forEach(btn=>btn.onclick=async function(){
+    btn.disabled=true;btn.textContent='加载中…';
+    const one=await wbAuth.api('admin_get_feedback',{id:btn.dataset.fbid});
+    btn.disabled=false;btn.textContent='复制完整日志';
+    if(!one||!one.ok||!one.item){toast('读取日志失败');return;}
+    const item=one.item;
+    const text='请分析这份 303329.xyz 用户反馈日志（编号 '+item.id.slice(0,8).toUpperCase()+'）：\n用户描述：'+(item.description||'无')+'\n\n完整数据（JSON）：\n'+JSON.stringify({summary:item.summary,logs:item.logs},null,1);
+    try{ await navigator.clipboard.writeText(text); toast('已复制反馈编号 '+item.id.slice(0,8).toUpperCase()+' 的完整日志到剪贴板'); }
+    catch(e){ prompt('请全选复制下面的日志：',text); }
+  });
+};
+/* ===== 下载安装包管理 ===== */
+const DL_BUCKET='app-downloads';
+let DL_CFG=null;
+function dlMsg(text,cls){const el=$('dlMsg');if(!el)return;el.textContent=text;el.className='msg'+(cls?' '+cls:'');}
+async function loadDownloadCfg(){
+  if(!sb){dlMsg('服务未就绪','err');return;}
+  try{
+    const {data,error}=await sb.from('site_downloads').select('*').eq('id','crs').maybeSingle();
+    if(error)throw error;
+    DL_CFG=data||null;
+    renderDownloadCfg();
+  }catch(e){dlMsg('加载失败：'+e.message,'err');}
+}
+function renderDownloadCfg(){
+  const c=DL_CFG;if(!c)return;
+  $('dlCoverPreview').src=c.cover_url||'/assets/crs-cover.svg';
+  $('dlTitle').textContent=c.title||'CRS - 课堂记录系统';
+  $('dlMeta').textContent='版本 '+(c.version||'—')+' · 大小 '+(c.file_size_mb||'—');
+  $('dlUrl').textContent='下载链接：'+(c.download_url||'—');
+  $('dlVisible').checked=c.visible!==false;
+}
+/* 上传文件到公开桶：返回公开 URL */
+async function dlUpload(file,path,contentType){
+  const r=await fetch(SB+'/storage/v1/object/'+DL_BUCKET+'/'+path,{
+    method:'POST',
+    headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':contentType,'x-upsert':'true'},
+    body:file
+  });
+  if(!r.ok){let t='';try{t=await r.text();}catch(_){}throw new Error((t||('HTTP '+r.status)).slice(0,180));}
+  return SB+'/storage/v1/object/public/'+DL_BUCKET+'/'+path;
+}
+/* 更新配置 */
+async function dlPatch(patch){
+  const res=await adminWrite('site_download_save',{patch:Object.assign({},patch)});
+  if(!res||!res.ok)throw new Error((res&&res.error)||'保存下载配置失败');
+}
+$('dlVisible').onchange=async function(){
+  const v=this.checked;
+  try{await dlPatch({visible:v});dlMsg(v?'已设为显示（主页刷新生效）':'已隐藏（主页刷新生效）','ok');}
+  catch(e){this.checked=!v;dlMsg('保存失败：'+e.message,'err');}
+};
+$('dlExeInput').onchange=async function(){
+  const f=this.files&&this.files[0];if(!f)return;
+  if(!/\.exe$/i.test(f.name)){dlMsg('请选择 .exe 安装包','err');return;}
+  if(f.size>200*1024*1024){dlMsg('安装包超过 200 MB 上限','err');return;}
+  dlMsg('正在上传安装包并计算校验值，请稍候…');
+  try{
+    const url=await dlUpload(f,'CRS-Setup.exe','application/octet-stream');
+    const mb=(f.size/1024/1024).toFixed(1)+' MB';
+    let sha='';
+    try{sha=await sha256OfFile(f);}catch(_){}
+    const up={download_url:url,size_bytes:f.size,sha256:sha,updated_at:new Date().toISOString()};
+    const r=await adminWrite('app_version_save',{exists:true,patch:up});
+    if(!r||!r.ok)throw new Error((r&&r.error)||'写入版本失败');
+    await dlPatch({download_url:url,file_size_mb:mb});
+    DL_CFG=Object.assign({},DL_CFG||{},{download_url:url,file_size_mb:mb});
+    renderDownloadCfg();loadVersion();
+    dlMsg('✅ 安装包已替换（'+mb+'），旧包已覆盖删除；请在「版本与自动更新」填写新版本号与升级内容后下发','ok');
+  }catch(e){dlMsg('上传失败：'+e.message,'err');}
+  this.value='';
+};
+$('dlCoverInput').onchange=async function(){
+  const f=this.files&&this.files[0];if(!f)return;
+  if(!/^image\//.test(f.type)){dlMsg('请选择图片文件','err');return;}
+  if(f.size>5*1024*1024){dlMsg('封面图片请小于 5 MB','err');return;}
+  dlMsg('正在上传封面…');
+  try{
+    const ext=(f.name.split('.').pop()||'png').toLowerCase().replace(/[^a-z0-9]/g,'')||'png';
+    const url=await dlUpload(f,'crs-cover.'+ext,f.type);
+    // 换封面时若扩展名变化，清理旧扩展名文件，避免残留占位
+    const oldExt=(DL_CFG&&DL_CFG.cover_url||'').match(/crs-cover\.([a-z0-9]+)/);
+    if(oldExt&&oldExt[1]!==ext){
+      try{await fetch(SB+'/storage/v1/object/'+DL_BUCKET+'/crs-cover.'+oldExt[1],{method:'DELETE',headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}});}catch(_){}
+    }
+    await dlPatch({cover_url:url});
+    DL_CFG=Object.assign({},DL_CFG||{},{cover_url:url});
+    renderDownloadCfg();
+    dlMsg('✅ 封面已替换，主页刷新生效','ok');
+  }catch(e){dlMsg('上传失败：'+e.message,'err');}
+  this.value='';
+};
+$('dlRefresh').onclick=()=>loadDownloadCfg();
+
+/* ===== 版本与自动更新（与客户端 update.rs 共用 app_versions 表） ===== */
+let VER_DATA=null;
+function verMsg(text,cls){const el=$('verMsg');if(!el)return;el.textContent=text;el.className='msg'+(cls?' '+cls:'');}
+async function sha256OfFile(file){
+  const buf=await file.arrayBuffer();
+  const digest=await crypto.subtle.digest('SHA-256',buf);
+  return [...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function loadVersion(){
+  if(!sb){verMsg('服务未就绪','err');return;}
+  try{
+    const {data,error}=await sb.from('app_versions').select('*').eq('id','crs').maybeSingle();
+    if(error)throw error;
+    VER_DATA=data||null;
+    renderVersion();
+  }catch(e){verMsg('加载失败：'+e.message,'err');}
+}
+function renderVersion(){
+  const v=VER_DATA;
+  $('verBadge').textContent=v?('v'+v.version):'v—';
+  $('verDate').textContent='发布日期 '+(v&&v.release_date||'—');
+  $('verNum').value=v?v.version:'';
+  $('verDateInput').value=v?v.release_date:'';
+  $('verLog').value=v?v.changelog:'';
+  $('verAuto').checked=!v||v.auto_update!==false;
+  const mb=v&&v.size_bytes?(v.size_bytes/1024/1024).toFixed(1)+' MB':'—';
+  const sha=v&&v.sha256?v.sha256:'未校验';
+  $('verMeta').textContent='安装包：'+mb+' · SHA256：'+sha+' · 链接：'+((v&&v.download_url)||'—');
+}
+$('verSave').onclick=async function(){
+  const version=$('verNum').value.trim().replace(/^v/i,'');
+  const release_date=$('verDateInput').value;
+  const changelog=$('verLog').value.trim();
+  const auto_update=$('verAuto').checked;
+  if(!/^\d+(\.\d+)*$/.test(version)){verMsg('版本号格式不正确，例如 1.0.1','err');return;}
+  if(!release_date){verMsg('请选择发布日期','err');return;}
+  if(!changelog){verMsg('请填写升级内容','err');return;}
+  const payload={version,release_date,changelog,auto_update,updated_at:new Date().toISOString()};
+  try{
+    const r=await adminWrite('app_version_save',{exists:!!VER_DATA,patch:Object.assign({},payload, VER_DATA?{}:{download_url:(DL_CFG&&DL_CFG.download_url)||'',sha256:'',size_bytes:0})});
+    if(!r||!r.ok)throw new Error((r&&r.error)||'保存版本失败');
+    await dlPatch({version:'v'+version});
+    verMsg('✅ 已保存 v'+version+'（'+release_date+'），设备下次启动自动检查更新','ok');
+    await Promise.all([loadVersion(),loadDownloadCfg()]);
+  }catch(e){verMsg('保存失败：'+e.message,'err');}
+};
+$('verRefresh').onclick=()=>loadVersion();
+
+function bindDrag(){
+  const rows=[...document.querySelectorAll('.proj-row')];
+  let dragEl=null;
+  rows.forEach(r=>{
+    r.ondragstart=e=>{dragEl=r;r.classList.add('drag');e.dataTransfer.effectAllowed='move';};
+    r.ondragend=()=>{r.classList.remove('drag');dragEl=null;};
+    r.ondragover=e=>{e.preventDefault();};
+    r.ondrop=async e=>{
+      e.preventDefault();if(!dragEl||dragEl===r)return;
+      const box=$('projList');
+      box.insertBefore(dragEl,r);                       // 先把拖动行插到目标位置
+      const all=[...box.children];                      // 插入后再取 DOM 顺序（之前在插入前取，导致重排无效）
+      PROJ_ROWS=all.map(x=>PROJ_ROWS.find(p=>p.id===x.dataset.id)).filter(Boolean);
+      for(let i=0;i<PROJ_ROWS.length;i++){
+        PROJ_ROWS[i].sort_order=i+1;
+        const row=all[i];const small=row.querySelector('.info small');
+        if(small)small.textContent='排序 '+(i+1)+' · '+PROJ_ROWS[i].id;
+      }
+      const res=await adminWrite('project_order',{orders:PROJ_ROWS.map(p=>({id:p.id,sort_order:p.sort_order}))});
+      const ok=!!(res&&res.ok);
+      $('projMsg').textContent=ok?'顺序已保存':('保存失败：'+(res&&res.error||'请重试'));
+      $('projMsg').className='msg '+(ok?'ok':'err');
+      dragEl=null;
+    };
+  });
+}
+
+/* ===== 设备画像：紧凑摘要 + 弹层详情 ===== */
+let DEVICES=[];
+async function loadDevices(){
+  if(!sb)return;
+  try{
+    const [{data:profiles},{data:visits}]=await Promise.all([
+      sb.from('device_profiles').select('*').order('last_seen',{ascending:false}),
+      sb.from('device_visits').select('device_id,visit_date,path,hits').order('visit_date',{ascending:false})
+    ]);
+    DEVICES=profiles||[];const vs=visits||[];
+    $('vsDevices').textContent=DEVICES.length.toLocaleString();
+    $('vsDays').textContent=vs.length.toLocaleString();
+    $('vsHits').textContent=vs.reduce((s,v)=>s+(v.hits||0),0).toLocaleString();
+    const today=new Date().toISOString().slice(0,10);
+    $('vsToday').textContent=vs.filter(v=>v.visit_date===today).length.toLocaleString();
+    const box=$('devSummary');
+    box.innerHTML=DEVICES.length?DEVICES.slice(0,30).map(p=>
+      '<div class="dev-chip" data-id="'+esc(p.device_id)+'"><span class="dot"></span><span>'+esc(String(p.device_id).slice(0,14))+'…</span>'+
+      '<span class="n">'+(p.active_days||0)+'天</span></div>').join('')+(DEVICES.length>30?'<div class="n" style="padding:7px">还有 '+(DEVICES.length-30)+' 台…</div>':'')
+      :'<div class="empty">暂无访问数据</div>';
+    box.querySelectorAll('.dev-chip').forEach(c=>c.onclick=()=>openDevDetail(c.dataset.id));
+  }catch(e){$('devSummary').innerHTML='<div class="empty">加载失败：'+esc(e.message)+'</div>';}
+}
+function openDevDetail(id){
+  const p=DEVICES.find(x=>x.device_id===id);if(!p)return;
+  const ips=arrJson(p.ip_prefixes),regions=arrJson(p.regions),paths=arrJson(p.paths);
+  const isFp=String(p.device_id).indexOf('fp-')===0;
+  $('devDetail').innerHTML='<div class="dev-card">'+
+    '<div class="dev-head"><span class="dev-id">'+esc(p.device_id)+'</span>'+
+    '<span class="dev-tag '+(isFp?'fp':'')+'">'+(isFp?'特征指纹':'稳定UUID')+'</span>'+
+    '<span class="dev-tag">'+esc(p.active_days||0)+' 天活跃</span></div>'+
+    '<div class="dev-meta">'+
+    '<div>🌐 IP：<b>'+esc(p.first_ip||'—')+'</b>'+(p.last_ip&&p.last_ip!==p.first_ip?' → '+esc(p.last_ip):'')+'</div>'+
+    '<div>📍 地区：<b>'+(regions.length?regions.map(esc).join(' / '):'未知')+'</b>　💻 设备：<b>'+esc(p.device_type||'—')+' · '+esc(p.os||'—')+' · '+esc(p.browser||'—')+'</b></div>'+
+    '<div>🕐 首次：<b>'+esc((p.first_seen||'').replace('T',' ').slice(0,16))+'</b>　最近：<b>'+esc((p.last_seen||'').replace('T',' ').slice(0,16))+'</b>　打开：<b>'+(p.total_hits||0)+'</b> 次</div>'+
+    '<div>🖥️ 屏幕：<b>'+esc(p.screen||'—')+'</b>　语言：<b>'+esc(p.language||'—')+'</b>　时区：<b>'+esc(p.timezone||'—')+'</b></div>'+
+    '<div>📄 访问页面：<b>'+paths.map(esc).join(', ')+'</b></div>'+
+    '<div style="font-size:11px;word-break:break-all;margin-top:4px">UA：'+esc((p.user_agent||'—').slice(0,180))+'</div>'+
+    '</div></div>';
+  $('devModal').classList.add('on');
+}
+$('devClose').onclick=()=>$('devModal').classList.remove('on');
+$('devModal').onclick=e=>{if(e.target===$('devModal'))$('devModal').classList.remove('on');};
+$('vsRefresh').onclick=loadDevices;
+
+/* ===== 全站公告 ===== */
+async function loadAnnouncements(){
+  if(!sb){$('annList').innerHTML='<div class="empty">服务未就绪</div>';return;}
+  try{
+    const {data,error}=await sb.from('site_announcements').select('*').order('created_at',{ascending:false}).limit(50);
+    if(error)throw error;
+    $('annList').innerHTML=(data||[]).length?data.map(function(a){
+      const raw=String(a.content||'');
+      const plain=raw.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
+      const brief=plain.length>90?plain.slice(0,90)+'…':(plain||'（图片公告）');
+      const hasImg=/<img/i.test(raw);
+      return '<div class="ann-item"><b>'+esc(a.title)+'</b>'+(a.active?'':' <span class="dev-tag">已下线</span>')+
+        (hasImg?' <span class="dev-tag">含图片</span>':'')+
+        '<p>'+esc(brief)+'</p><div class="meta">'+esc((a.created_at||'').replace('T',' ').slice(0,16))+'</div>'+
+        '<div class="acts">'+
+        '<button class="btn-mini" data-preview="'+a.id+'">预览</button>'+
+        '<button class="btn-mini" data-edit="'+a.id+'">编辑</button>'+
+        '<button class="btn-mini" data-toggle="'+a.id+'">'+(a.active?'下线':'上线')+'</button>'+
+        '<button class="btn-mini danger" data-del="'+a.id+'">删除</button>'+
+        '</div></div>';
+    }).join(''):'<div class="empty">暂无公告</div>';
+    document.querySelectorAll('[data-preview]').forEach(b=>b.onclick=function(){
+      const a=(data||[]).find(function(x){return x.id===+b.dataset.preview;});
+      if(!a)return;
+      $('prevTitle').textContent=a.title||'公告';
+      $('prevTime').textContent=String(a.created_at||'').replace('T',' ').slice(0,16);
+      $('prevBody').innerHTML=sanitizeNoticeHtml(a.content||'');
+      $('annPreviewModal').classList.add('show');
+    });
+    document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=function(){
+      const a=(data||[]).find(function(x){return x.id===+b.dataset.edit;});
+      if(!a)return;
+      if(!quill){toast('编辑器还在加载，请稍候');return;}
+      editingAnnId=a.id;
+      $('annTitle').value=a.title||'';
+      // 用 Quill 的 clipboard 转换，保证内部 delta 与 DOM 同步（直接改 innerHTML 会导致保存取到旧内容）
+      try{
+        var clean=sanitizeNoticeHtml(a.content||'');
+        var delta=quill.clipboard.convert({html:clean});
+        quill.setContents(delta,'silent');
+      }catch(e){quill.root.innerHTML=sanitizeNoticeHtml(a.content||'');}
+      $('annPublish').textContent='保存修改';
+      $('annEditTag').hidden=false;
+      $('annMsg').textContent='正在编辑「'+(a.title||'公告')+'」';$('annMsg').className='msg';
+      ensureQuill();
+      [...document.querySelectorAll('.side nav button')].find(function(x){return x.dataset.tab==='announce';}).click();
+      window.scrollTo(0,0);
+    });
+    document.querySelectorAll('[data-toggle]').forEach(b=>b.onclick=async function(){
+      const id=+this.dataset.toggle;
+      const res=await adminWrite('announce_toggle',{id});
+      if(res&&res.ok){loadAnnouncements();toast('已更新');}else toast('操作失败：'+(res&&res.error||'未知'));
+    });
+    document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async function(){
+      const id=+this.dataset.del;
+      if(!confirm('确定删除这条公告？删除后主页不再显示，且无法恢复。'))return;
+      const res=await adminWrite('announce_delete',{id});
+      if(res&&res.ok){loadAnnouncements();toast('已删除');}else toast('删除失败：'+(res&&res.error||'未知'));
+    });
+  }catch(e){$('annList').innerHTML='<div class="empty">加载失败：'+esc(e.message)+'</div>';}
+}
+/* ===== 联系留言 ===== */
+let CONTACT=[];
+async function loadContact(silent){
+  const res=await adminWrite('contact_list',{});
+  if(!res||!res.ok){
+    if(!silent&&$('ctList'))$('ctList').innerHTML='<div class="empty">加载失败：'+esc((res&&res.error)||'未知')+'</div>';
+    return;
+  }
+  CONTACT=res.rows||[];
+  const unread=res.unread||0;
+  const badge=$('contactBadge');
+  if(badge){ if(unread>0){badge.textContent=unread>99?'99+':String(unread);badge.hidden=false;}else{badge.hidden=true;} }
+  if(silent)return;
+  $('ctTotal').textContent=String(res.total||0);
+  $('ctUnread').textContent=String(unread);
+  renderContact();
+}
+function renderContact(){
+  const box=$('ctList');if(!box)return;
+  if(!CONTACT.length){box.innerHTML='<div class="empty">还没有人提交留言</div>';return;}
+  box.innerHTML=CONTACT.map(function(c){
+    return '<div class="ct-item'+(c.read?'':' unread')+'">'+
+      '<div class="ct-head"><span class="ct-name">'+esc(c.name)+'</span>'+
+        (c.project_type?'<span class="ct-tag">'+esc(c.project_type)+'</span>':'')+
+        (c.read?'':'<span class="ct-tag" style="background:#ffeded;color:var(--danger)">未读</span>')+
+        '<span style="margin-left:auto;font-size:11px;color:var(--muted)">'+esc((c.created_at||'').replace('T',' ').slice(0,16))+'</span></div>'+
+      '<a class="ct-mail" href="mailto:'+esc(c.email)+'">'+esc(c.email)+'</a>'+
+      '<div class="ct-msg">'+esc(c.message)+'</div>'+
+      '<div class="ct-foot">'+
+        '<button class="btn btn-sm btn-outline" data-read="'+c.id+'">'+(c.read?'标为未读':'标为已读')+'</button>'+
+        '<button class="btn btn-sm btn-no" data-delc="'+c.id+'">删除</button>'+
+        '<span style="font-size:11px;color:var(--muted)">来源 '+esc(c.source||'studio')+'</span>'+
+      '</div></div>';
+  }).join('');
+  box.querySelectorAll('[data-read]').forEach(function(b){b.onclick=async function(){
+    const id=+this.dataset.read;const row=CONTACT.find(function(x){return x.id===id;});
+    const r=await adminWrite('contact_read',{id:id,read:!row.read});
+    if(r&&r.ok){loadContact();toast(row.read?'已标为未读':'已标为已读');}else toast('操作失败：'+(r&&r.error||'未知'));
+  };});
+  box.querySelectorAll('[data-delc]').forEach(function(b){b.onclick=async function(){
+    const id=+this.dataset.delc;
+    if(!confirm('确定删除这条留言？删除后无法恢复。'))return;
+    const r=await adminWrite('contact_delete',{id:id});
+    if(r&&r.ok){loadContact();toast('已删除');}else toast('删除失败：'+(r&&r.error||'未知'));
+  };});
+}
+if($('ctRefresh'))$('ctRefresh').onclick=function(){loadContact();};
+
+/* 公告预览的富文本净化（与主页同源）：白名单标签/属性，链接图片限安全协议 */
+var NOTICE_TAGS={B:1,STRONG:1,I:1,EM:1,U:1,S:1,STRIKE:1,BR:1,P:1,DIV:1,A:1,IMG:1,UL:1,OL:1,LI:1,
+  BLOCKQUOTE:1,CODE:1,PRE:1,SPAN:1,H1:1,H2:1,H3:1,H4:1,HR:1};
+function sanitizeNoticeHtml(html){
+  var doc=document.createElement('div');
+  doc.innerHTML=String(html||'');
+  (function walk(node){
+    Array.prototype.slice.call(node.childNodes).forEach(function(n){
+      if(n.nodeType===3)return;
+      if(n.nodeType!==1){node.replaceChild(document.createTextNode(''),n);return;}
+      var tag=n.tagName;
+      if(!NOTICE_TAGS[tag]){node.replaceChild(document.createTextNode(n.textContent||''),n);return;}
+      var allowed=tag==='A'?['href']:(tag==='IMG'?['src','alt']:[]);
+      Array.prototype.slice.call(n.attributes).forEach(function(a){
+        if(allowed.indexOf(a.name.toLowerCase())<0)n.removeAttribute(a.name);
+      });
+      if(tag==='A'){
+        var h=n.getAttribute('href')||'';
+        if(/^(https?:\/\/|mailto:|\/|#)/i.test(h)){
+          n.setAttribute('target','_blank');n.setAttribute('rel','noopener noreferrer');
+        }else if(/^([\w-]+\.)+[a-z]{2,}(\/|$)/i.test(h)){
+          n.setAttribute('href','https://'+h);
+          n.setAttribute('target','_blank');n.setAttribute('rel','noopener noreferrer');
+        }else n.removeAttribute('href');
+      }
+      if(tag==='IMG'){
+        var src=n.getAttribute('src')||'';
+        if(!/^(https?:\/\/|data:image\/|\/)/i.test(src)){node.removeChild(n);return;}
+        n.setAttribute('loading','eager');n.setAttribute('decoding','async');
+        n.removeAttribute('width');n.removeAttribute('height');
+      }
+      walk(n);
+    });
+  })(doc);
+  return doc.innerHTML;
+}
+
+/* ===== 图片双击放大（后台预览 / 编辑器） ===== */
+(function(){
+  var modal=document.getElementById('imgZoomModal'),im=document.getElementById('imgZoomEl');
+  function open(src){if(!src)return;im.src=src;modal.classList.add('show');}
+  function close(){modal.classList.remove('show');im.src='';}
+  document.getElementById('imgZoomClose').addEventListener('click',close);
+  modal.addEventListener('click',function(e){if(e.target===modal||e.target.tagName==='IMG'&&e.target===im)close();});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&modal.classList.contains('show'))close();});
+  document.addEventListener('dblclick',function(e){
+    if(!e.target||e.target.tagName!=='IMG')return;
+    // 只处理公告预览 / 富文本编辑器里的图，别影响其他图片
+    if(!e.target.closest('#prevBody, .ql-editor'))return;
+    e.preventDefault();
+    open(e.target.getAttribute('src'));
+  });
+})();
+
+/* ===== 公告编辑 / 预览 ===== */
+let editingAnnId=null;
+$('annPrevClose').onclick=function(){$('annPreviewModal').classList.remove('show');};
+$('annPreviewModal').addEventListener('click',function(e){if(e.target===this)this.classList.remove('show');});
+document.addEventListener('keydown',function(e){
+  if(e.key==='Escape'&&$('annPreviewModal').classList.contains('show'))$('annPreviewModal').classList.remove('show');
+});
+
+/* ===== 公告富文本编辑器（Quill 2.0） ===== */
+var quill=null;
+function rtMsg(t,err){const m=$('rtMsg');if(!m)return;m.textContent=t;m.className='msg '+(err?'err':'ok');
+  clearTimeout(rtMsg._t);rtMsg._t=setTimeout(function(){if(m.textContent===t)m.textContent='';},3500);}
+/* 图片压缩：最大边 1600px、JPEG 质量 0.82 —— 避免编辑器里一张图撑破屏幕 */
+function compressImage(file, maxSide){
+  return new Promise(function(resolve,reject){
+    const img=new Image();
+    const url=URL.createObjectURL(file);
+    img.onload=function(){
+      try{
+        let w=img.naturalWidth,h=img.naturalHeight;
+        const scale=Math.min(1,maxSide/Math.max(w,h));
+        w=Math.max(1,Math.round(w*scale));h=Math.max(1,Math.round(h*scale));
+        const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+        cv.getContext('2d').drawImage(img,0,0,w,h);
+        cv.toBlob(function(b){
+          URL.revokeObjectURL(url);
+          if(b)resolve(b);else reject(new Error('图片处理失败'));
+        },'image/jpeg',.82);
+      }catch(e){URL.revokeObjectURL(url);reject(e);}
+    };
+    img.onerror=function(){URL.revokeObjectURL(url);reject(new Error('无法读取图片'));};
+    img.src=url;
+  });
+}
+async function uploadNoticeImage(file){
+  if(!file)return '';
+  if(!/^image\//.test(file.type))throw new Error('只支持图片文件');
+  if(file.size>20*1024*1024)throw new Error('原图不能超过 20MB');
+  // 先压缩再上传：正文里只存短 URL，编辑器里也不会显示成巨图
+  const blob=await compressImage(file,1600);
+  if(blob.size>3*1024*1024)throw new Error('压缩后仍过大，请换一张小图');
+  const name='n-'+Date.now()+'-'+Math.random().toString(36).slice(2,7)+'.jpg';
+  const r=await fetch(SB+'/storage/v1/object/notice-images/'+name,{
+    method:'POST',headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'image/jpeg','x-upsert':'false'},body:blob});
+  if(!r.ok){let t='';try{t=await r.text();}catch(_){}throw new Error((t||('HTTP '+r.status)).slice(0,120));}
+  return SB+'/storage/v1/object/public/notice-images/'+name;
+}
+function insertImageToQuill(url){
+  const range=quill.getSelection(true)||{index:Math.max(0,quill.getLength()-1)};
+  quill.insertEmbed(range.index,'image',url,'user');
+  quill.setSelection(range.index+1,0,'silent');
+}
+function pickNoticeImage(){
+  const input=$('annImgInput');
+  input.value='';
+  input.onchange=async function(){
+    const f=this.files&&this.files[0];if(!f)return;
+    rtMsg('正在上传图片…');
+    try{insertImageToQuill(await uploadNoticeImage(f));rtMsg('图片已插入');}
+    catch(e){rtMsg('上传失败：'+(e.message||e),1);}
+  };
+  input.click();
+}
+function initQuill(){
+  if(quill)return;
+  if(!window.Quill){rtMsg('编辑器脚本未加载，请刷新页面重试',1);return;}
+  quill=new Quill('#annEditor',{
+    theme:'snow',
+    placeholder:'输入公告内容…可直接 Ctrl+V 粘贴截图',
+    modules:{
+      toolbar:{
+        container:[
+          [{header:[1,2,3,false]}],
+          ['bold','italic','underline','strike'],
+          [{color:[]},{background:[]}],
+          [{list:'ordered'},{list:'bullet'}],
+          [{indent:'-1'},{indent:'+1'}],
+          [{align:[]}],
+          ['blockquote','code-block'],
+          ['link','image'],
+          ['clean']
+        ],
+        handlers:{image:pickNoticeImage}
+      }
+    }
+  });
+  // 粘贴图片：拦截默认的 base64 内联，改为上传后插入 URL
+  quill.root.addEventListener('paste',async function(e){
+    const items=e.clipboardData&&e.clipboardData.items;
+    if(!items)return;
+    for(let i=0;i<items.length;i++){
+      if(items[i].type&&items[i].type.indexOf('image')===0){
+        e.preventDefault();e.stopPropagation();
+        const f=items[i].getAsFile();
+        rtMsg('正在上传粘贴的图片…');
+        try{insertImageToQuill(await uploadNoticeImage(f));rtMsg('图片已插入');}
+        catch(err){rtMsg('上传失败：'+(err.message||err),1);}
+        return;
+      }
+    }
+  },true);
+}
+function ensureQuill(){if(!quill)initQuill();}
+
+$('annPublish').onclick=async function(){
+  if(!quill){rtMsg('编辑器尚未就绪，请稍候',1);return;}
+  const btn=this;
+  if(btn.disabled)return;                       // 防重复点击
+  const title=$('annTitle').value.trim();
+  const content=(quill.root.innerHTML||'').trim();
+  const text=(quill.getText()||'').trim();
+  const hasImg=quill.root.querySelectorAll('img').length>0;
+  if(!title||(!text&&!hasImg)){$('annMsg').textContent='标题和内容都要填';$('annMsg').className='msg err';toast('标题和内容都要填');return;}
+
+  const editing=!!editingAnnId;
+  const oldText=btn.textContent;
+  btn.disabled=true;
+  btn.textContent=editing?'保存中…':'发布中…';
+  btn.style.opacity='.6';
+  $('annMsg').textContent=editing?'正在保存修改…':'正在发布…';$('annMsg').className='msg';
+
+  try{
+    // 15 秒超时保护：云函数卡住时也能给出明确反馈
+    const res=await Promise.race([
+      editing ? adminWrite('announce_update',{id:editingAnnId,title,content})
+              : adminWrite('announce_add',{title,content}),
+      new Promise(function(_,rej){setTimeout(function(){rej(new Error('请求超时，请检查网络后重试'));},15000);})
+    ]);
+    if(!res||!res.ok)throw new Error((res&&res.error)||'未知错误');
+
+    editingAnnId=null;
+    $('annTitle').value='';quill.setContents([]);quill.setSelection(0,0);
+    $('annPublish').textContent='发布公告';$('annEditTag').hidden=true;
+    const okTxt=editing?'✅ 已保存修改':'✅ 公告已发布';
+    $('annMsg').textContent=okTxt;$('annMsg').className='msg ok';
+    toast(okTxt);                                // 屏幕中央也能看到
+    loadAnnouncements();
+    qhAct('admin_announce',{title:title.slice(0,20),edit:editing});
+  }catch(err){
+    const fail=(editing?'保存失败：':'发布失败：')+((err&&err.message)||'未知');
+    $('annMsg').textContent=fail;$('annMsg').className='msg err';
+    toast(fail);
+  }finally{
+    btn.disabled=false;
+    btn.style.opacity='';
+    if(btn.textContent.indexOf('中…')>=0)btn.textContent=oldText;
+  }
+};
+
+/* ================= 记录管理（班级记录系统） ================= */
+let REC_CUR=null;                       // 当前选中的设备
+function defaultRecSettings(){
+  return {intervalMin:10,videoEnabled:true,videoSeconds:10,cameras:[],localSave:true,recordEnabled:true,
+    scheduleEnabled:false,scheduleRules:[],
+    perfGuard:{enabled:true,cpuThreshold:90,memThreshold:90,checkSec:10,resumeSec:30},
+    autoCapture:{enabled:false,threshold:12,cooldownSec:30,sampleSec:5,maxPerHour:120,pixelTolerance:24,
+      activeSampleMs:500,activeHoldSec:8,stableFrames:2,keyframeMode:'basic',replaceRatio:70,panDetect:true,minChangeArea:2},
+    timestampOverlay:{enabled:true,style:'classic',position:'tl',fontSize:24,color:'white'},
+    systemAudio:{enabled:true,device:''},
+    fileAuto:{enabled:true,formats:[],keepDays:7},
+    autoHideEnabled:true,autoHideSec:5,trayVisible:true};
+}
+function mergeRecSettings(raw){
+  const base=defaultRecSettings();
+  const pg=Object.assign({},base.perfGuard,(raw&&raw.perfGuard)||{});
+  const ac=Object.assign({},base.autoCapture,(raw&&raw.autoCapture)||{});
+  const to=Object.assign({},base.timestampOverlay,(raw&&raw.timestampOverlay)||{});
+  const sa=Object.assign({},base.systemAudio,(raw&&raw.systemAudio)||{});
+  const fa=Object.assign({},base.fileAuto,(raw&&raw.fileAuto)||{});
+  const o=Object.assign(base,raw||{});
+  o.perfGuard=pg;
+  o.autoCapture=ac;
+  o.timestampOverlay=to;
+  o.systemAudio=sa;
+  o.fileAuto=fa;
+  if(!Array.isArray(o.scheduleRules))o.scheduleRules=[];
+  return o;
+}
+let REC_SETTINGS=defaultRecSettings();
+const recFmtTime=t=>{try{const d=new Date(t);return d.toLocaleString('zh-CN',{hour12:false});}catch(e){return String(t||'');}};
+const recFmtSize=n=>{n=Number(n||0);return n>=1048576?(n/1048576).toFixed(1)+' MB':(n>=1024?(n/1024).toFixed(0)+' KB':n+' B');};
+
+function recSettingsSummary(s){
+  s=s||{};
+  return '间隔 '+(s.intervalMin??10)+' 分 · 录像 '+(s.videoEnabled?'开('+(s.videoSeconds??10)+'s)':'关')+' · 本地 '+(s.localSave?'开':'关');
+}
+function recDevMetaText(d){
+  return '设备 ID：'+d.id+'　|　IP：'+(d.ip||'—')+'　|　计算机名：'+(d.hostname||'—')+'　|　系统：'+(d.os||'—')+'　|　版本：'+(d.app_ver||'—')+'　|　最近心跳：'+recFmtTime(d.last_seen);
+}
+async function loadRecDevices(){
+  if(!sb)return;
+  const box=$('recDeviceList');
+  try{
+    const {data,error}=await sb.from('recorder_devices').select('id,name,ip,hostname,os,app_ver,status,last_seen,settings').order('last_seen',{ascending:false});
+    if(error)throw error;
+    const rows=data||[];
+    if(!rows.length){
+      const h='<div class="empty">暂无设备上报，程序启动后会自动出现在这里</div>';
+      if(box._h!==h){box._h=h;box.innerHTML=h;}
+      return;
+    }
+    const html=rows.map(d=>{
+      const online=(Date.now()-new Date(d.last_seen).getTime()<5*60*1000);
+      const disabled=!!(d.settings&&d.settings.deviceDisabled===true);
+      const badge=disabled?'<span class="rd-badge err">已禁用</span>':(d.status==='error'?'<span class="rd-badge err">异常</span>':(online?'<span class="rd-badge">在线</span>':'<span class="rd-badge off">离线</span>'));
+      return '<div class="rec-device" data-id="'+esc(d.id)+'">'+
+        '<div class="rd-ico">💻</div>'+
+        '<div class="rd-main"><b>'+esc(d.name||d.hostname||'未命名设备')+'</b>'+
+        '<small>'+esc(d.ip||'—')+' · '+esc(String(d.id).slice(0,16))+'… · 最近 '+recFmtTime(d.last_seen)+'</small>'+
+        '<small style="color:#5a6172">'+esc(recSettingsSummary(d.settings))+'</small></div>'+
+        badge+
+        '<div style="display:flex;gap:6px;flex-wrap:wrap">'+
+        '<button class="rd-disable-btn" data-id="'+esc(d.id)+'" data-disabled="'+disabled+'">'+(disabled?'解除禁用':'禁用此设备')+'</button>'+
+        '<button class="rd-diag-btn" data-id="'+esc(d.id)+'">检测记录</button>'+
+        '</div>'+
+        '</div>';
+    }).join('');
+    if(box._h===html)return;
+    box._h=html;box.innerHTML=html;
+    box.querySelectorAll('.rec-device').forEach(el=>el.onclick=()=>openRecDevice(el.dataset.id));
+    box.querySelectorAll('.rd-disable-btn').forEach(btn=>btn.onclick=async(ev)=>{
+      ev.stopPropagation();
+      const id=btn.dataset.id, wasDisabled=btn.dataset.disabled==='true';
+      if(!wasDisabled&&!confirm('确定禁用此设备？设备将在 5 秒内关闭所有进程并移除托盘。\n恢复需解除禁用后手动重启设备程序。'))return;
+      btn.disabled=true;btn.classList.add('rec-saving');
+      try{
+        const res=await adminWrite('recorder_settings_set',{deviceId:id,settings:{deviceDisabled:!wasDisabled}});
+        if(!(res&&res.ok))throw new Error((res&&res.error)||'未知');
+        const {data:row}=await sb.from('recorder_devices').select('settings').eq('id',id).maybeSingle();
+        if(!row||(row.settings.deviceDisabled===true)!==(!wasDisabled))throw new Error('云端尚未确认，请稍候重试');
+        toast(wasDisabled?'已解除禁用':'已禁用该设备');box._h='';loadRecDevices();
+        if(REC_CUR&&REC_CUR.id===id)REC_SETTINGS.deviceDisabled=!wasDisabled;
+      }catch(e){toast('操作失败：'+(e.message||e),true);btn.disabled=false;btn.classList.remove('rec-saving');}
+    });
+    box.querySelectorAll('.rd-diag-btn').forEach(btn=>btn.onclick=(ev)=>{ev.stopPropagation();openRecDiag(btn.dataset.id);});
+  }catch(e){box.innerHTML='<div class="empty">加载失败：'+esc(e.message)+'</div>';}
+}
+
+let recDirty=false;        // 用户正在编辑设置时，自动刷新不覆盖输入框
+let REC_SAVED_JSON='';     // 最近一次成功写入云端的设置快照
+let recSavingEls=new Set(); // 正在提交中、临时禁用的控件
+let recEditing=false;       // 用户正在输入，自动刷新不抢焦点
+async function openRecDevice(id){
+  if(!sb)return;
+  try{
+    const {data:d}=await sb.from('recorder_devices').select('*').eq('id',id).maybeSingle();
+    if(!d)return;
+    REC_CUR=d;recDirty=false;
+    REC_SETTINGS=mergeRecSettings(d.settings);
+    REC_SAVED_JSON=JSON.stringify(REC_SETTINGS);
+    recSavingEls.clear();recEditing=false;
+    $('recDevTitle').textContent=(d.name||d.hostname||'未命名设备');
+    $('recDevMeta').textContent=recDevMetaText(d);
+    $('recDevSpace').textContent='💾 空间占用 计算中…';
+    $('recDetail').classList.remove('hidden');
+    $('recSettingsMsg').textContent='';
+    // 重置文件区状态
+    REC_FILES=[];REC_CAL_YM='';REC_CAL_DAY='';
+    $('recFileList')._sig='';
+    setRecView('calendar');
+    renderRecSettings();
+    await loadRecFiles(id);
+    loadDeviceFiles(id);
+  }catch(e){toast('打开设备失败：'+e.message);}
+}
+
+function newScheduleRule(){
+  return {id:'sch-'+Date.now()+'-'+Math.random().toString(16).slice(2),enabled:true,unit:'day',weekdays:[],
+    start:'08:00',end:'09:00',intervalMin:10,videoSeconds:10,
+    screenshot:true,screenVideo:false,cameraPhoto:true,cameraVideo:false,note:''};
+}
+function renderScheduleRules(){
+  const on=REC_SETTINGS.scheduleEnabled===true;
+  $('recScheduleState').innerHTML='定时录制 <span class="rec-pill '+(on?'':'off')+'">'+(on?'开':'关')+'</span>';
+  const box=$('recScheduleList');
+  const rules=Array.isArray(REC_SETTINGS.scheduleRules)?REC_SETTINGS.scheduleRules:[];
+  if(!rules.length){box.innerHTML='<div style="font-size:11px;color:var(--muted)">未配置时间段。添加后可设置每天/每周固定时段。</div>';return;}
+  const wd=['一','二','三','四','五','六','日'];
+  box.innerHTML=rules.map((r,i)=>{
+    const days=(r.weekdays||[]).map(Number);
+    const daysHtml=wd.map((w,idx)=>'<label><input type="checkbox" data-sch="weekday" data-idx="'+i+'" data-day="'+(idx+1)+'" '+(days.includes(idx+1)?'checked':'')+'>'+w+'</label>').join('');
+    const opt=(key,label,checked)=>'<label><input type="checkbox" data-sch="'+key+'" data-idx="'+i+'" '+(checked?'checked':'')+'>'+label+'</label>';
+    return '<div class="sch-rule '+((r.enabled!==false)?'':'off')+'">'+
+      '<div class="sch-head">'+
+        '<label><input type="checkbox" data-sch="enabled" data-idx="'+i+'" '+(r.enabled!==false?'checked':'')+'>启用</label>'+
+        '<select data-sch="unit" data-idx="'+i+'"><option value="day" '+(r.unit!=='week'?'selected':'')+'>每天</option><option value="week" '+(r.unit==='week'?'selected':'')+'>每周</option></select>'+
+        '<button class="sch-del" data-del="'+i+'">删除</button>'+
+      '</div>'+
+      '<div class="sch-days" style="'+(r.unit==='week'?'':'display:none')+'">'+daysHtml+'</div>'+
+      '<div class="sch-grid">'+
+        '<input type="time" data-sch="start" data-idx="'+i+'" value="'+esc(r.start||'08:00')+'">'+
+        '<input type="time" data-sch="end" data-idx="'+i+'" value="'+esc(r.end||'09:00')+'">'+
+        '<input type="number" data-sch="intervalMin" data-idx="'+i+'" min="1" max="240" value="'+Number(r.intervalMin||10)+'" title="截图/拍照间隔（分钟）">'+
+        '<input type="number" data-sch="videoSeconds" data-idx="'+i+'" min="1" max="600" value="'+Number(r.videoSeconds||10)+'" title="普通记录录像时长（定时全程录像时忽略）">'+
+      '</div>'+
+      '<div class="sch-opts">'+
+        opt('screenshot','截屏',r.screenshot!==false)+opt('screenVideo','录屏',r.screenVideo===true)+
+        opt('cameraPhoto','拍照',r.cameraPhoto!==false)+opt('cameraVideo','录像',r.cameraVideo===true)+
+      '</div>'+
+      '<input type="text" data-sch="note" data-idx="'+i+'" value="'+esc(r.note||'')+'" placeholder="备注（如：一节语文课）">'+
+    '</div>';
+  }).join('');
+  box.querySelectorAll('[data-sch]').forEach(el=>{
+    const handler=()=>{
+      const i=Number(el.getAttribute('data-idx'));const r=REC_SETTINGS.scheduleRules[i];if(!r)return;
+      const key=el.getAttribute('data-sch');
+      if(key==='weekday'){
+        const d=Number(el.getAttribute('data-day'));const arr=(r.weekdays||[]).map(Number);
+        r.weekdays=el.checked?Array.from(new Set(arr.concat(d))):arr.filter(x=>x!==d);
+      }else if(key==='enabled'||key==='screenshot'||key==='screenVideo'||key==='cameraPhoto'||key==='cameraVideo')r[key]=el.checked;
+      else if(key==='intervalMin'||key==='videoSeconds')r[key]=Math.max(1,Number(el.value)||1);
+      else r[key]=el.value;
+      recDirty=true;
+      if(key==='enabled'){const row=el.closest('.sch-rule');if(row)row.classList.toggle('off',!el.checked);}
+      if(key==='unit'){const row=el.closest('.sch-rule');const days=row&&row.querySelector('.sch-days');if(days)days.style.display=el.value==='week'?'':'none';}
+    };
+    const instant=(el.type==='checkbox'||el.tagName==='SELECT');
+    el.addEventListener(instant?'change':'input',handler);
+    el.addEventListener('change',()=>recAutoCommit(el));
+    if(!instant)el.addEventListener('keydown',(e)=>{if(e.key==='Enter'){e.preventDefault();recAutoCommit(el);}});
+  });
+  box.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{
+    REC_SETTINGS.scheduleRules.splice(Number(b.getAttribute('data-del')),1);recDirty=true;renderScheduleRules();recAutoCommit();
+  });
+}
+function renderPerfGuard(){
+  const g=REC_SETTINGS.perfGuard||defaultRecSettings().perfGuard;
+  $('recPerfState').innerHTML='性能保护 <span class="rec-pill '+(g.enabled?'':'off')+'">'+(g.enabled?'开':'关')+'</span>';
+  $('recPerfCpu').value=g.cpuThreshold??90;$('recPerfMem').value=g.memThreshold??90;
+  $('recPerfCheck').value=g.checkSec??10;$('recPerfResume').value=g.resumeSec??30;
+}
+function renderAutoCapture(){
+  const a=REC_SETTINGS.autoCapture||defaultRecSettings().autoCapture;
+  $('recAutoState').innerHTML='智能截图 <span class="rec-pill '+(a.enabled?'':'off')+'">'+(a.enabled?'开':'关')+'</span>';
+  $('recAutoThreshold').value=a.threshold??12;$('recAutoCooldown').value=a.cooldownSec??30;
+  $('recAutoSample').value=a.sampleSec??5;$('recAutoMax').value=a.maxPerHour??120;
+  $('recAutoTolerance').value=a.pixelTolerance??24;
+  $('recAutoMinArea').value=a.minChangeArea??2;
+  $('recAutoActiveMs').value=a.activeSampleMs??500;$('recAutoHold').value=a.activeHoldSec??8;
+  $('recAutoStable').value=a.stableFrames??2;$('recAutoKeyframe').value=a.keyframeMode||'basic';
+  $('recAutoReplace').value=a.replaceRatio??70;
+  $('recAutoPanState').innerHTML='平移检测 <span class="rec-pill '+(a.panDetect?'':'off')+'">'+(a.panDetect?'开':'关')+'</span>';
+}
+function renderTimestamp(){
+  const t=REC_SETTINGS.timestampOverlay||defaultRecSettings().timestampOverlay;
+  $('recTsState').innerHTML='时间戳 <span class="rec-pill '+(t.enabled?'':'off')+'">'+(t.enabled?'开':'关')+'</span>';
+  $('recTsStyle').value=t.style||'classic';
+  $('recTsPos').value=t.position||'tl';
+  $('recTsSize').value=t.fontSize??24;
+  $('recTsColor').value=t.color||'white';
+}
+function renderSystemAudio(){
+  const a=REC_SETTINGS.systemAudio||defaultRecSettings().systemAudio;
+  $('recSysAudioState').innerHTML='系统音量 <span class="rec-pill '+(a.enabled?'':'off')+'">'+(a.enabled?'开':'关')+'</span>';
+}
+function renderUiSettings(){
+  const on=REC_SETTINGS.autoHideEnabled!==false;
+  $('recAutoHideState').innerHTML='自动隐藏 <span class="rec-pill '+(on?'':'off')+'">'+(on?'开':'关')+'</span>';
+  $('recAutoHideSec').value=REC_SETTINGS.autoHideSec??5;
+  $('recTrayVisible').checked=REC_SETTINGS.trayVisible!==false;
+}
+
+function renderRecSettings(){
+  const dis=REC_SETTINGS.deviceDisabled===true;
+  $('recDisableDevice').textContent=dis?'解除禁用':'禁用此设备';
+  $('recDisableDevice').style.background=dis?'#1a9c6a':'';
+  $('recDisableDevice').style.color=dis?'#fff':'';
+  $('recDisableMsg').textContent=dis?'⚠ 该设备已禁用（程序已退出）':'';
+  $('recInterval').value=REC_SETTINGS.intervalMin??10;
+  $('recVideoSec').value=REC_SETTINGS.videoSeconds??10;
+  const masterOn=REC_SETTINGS.recordEnabled!==false;
+  $('recMasterState').innerHTML='记录总开关 <span class="rec-pill '+(masterOn?'':'off')+'">'+(masterOn?'开':'关')+'</span>';
+  $('recVideoState').innerHTML='附加录像 <span class="rec-pill '+(REC_SETTINGS.videoEnabled?'':'off')+'">'+(REC_SETTINGS.videoEnabled?'开':'关')+'</span>';
+  $('recLocalState').innerHTML='本地保存 <span class="rec-pill '+(REC_SETTINGS.localSave?'':'off')+'">'+(REC_SETTINGS.localSave?'开':'关')+'</span>';
+  const cams=REC_SETTINGS.cameras||[];
+  const onCount=cams.filter(c=>c.enabled!==false).length;
+  $('recCamState').innerHTML='摄像头 <span class="rec-pill '+(cams.length?'':'off')+'">'+(cams.length?(onCount+' / '+cams.length+' 路开启'):'自动枚举全部')+'</span>';
+  // 每个摄像头一个开关：关闭后设备端不再抓拍/录像该路
+  const camBox=$('recCamList');
+  if(cams.length){
+    camBox.innerHTML=cams.map((c,i)=>{
+      const on=c.enabled!==false;
+      return '<div class="rec-cam-row" style="'+(on?'':'opacity:.5')+'"><span>📷</span><span class="cam-name">'+esc(c.name||'摄像头')+'</span><span class="cam-dim">'+(c.width||0)+'×'+(c.height||0)+'</span><label class="rec-cam-sw" title="'+(on?'点击关闭':'点击开启')+'"><input type="checkbox" data-rec-cam="'+i+'" '+(on?'checked':'')+'><span class="sl"></span></label></div>';
+    }).join('');
+    camBox.querySelectorAll('input[data-rec-cam]').forEach(inp=>{
+      inp.onchange=()=>{
+        const idx=Number(inp.getAttribute('data-rec-cam'));
+        if(REC_SETTINGS.cameras&&REC_SETTINGS.cameras[idx]){
+          REC_SETTINGS.cameras[idx].enabled=inp.checked;
+          recDirty=true;
+          const row=inp.closest('.rec-cam-row');
+          if(row)row.style.opacity=inp.checked?'1':'.5';
+          const onN=(REC_SETTINGS.cameras||[]).filter(c=>c.enabled!==false).length;
+          $('recCamState').innerHTML='摄像头 <span class="rec-pill '+(onN?'':'off')+'">'+onN+' / '+REC_SETTINGS.cameras.length+' 路开启</span>';
+          recAutoCommit(inp);
+        }
+      };
+    });
+  }else{
+    camBox.innerHTML='<div style="font-size:11px;color:var(--muted)">设备尚未上报摄像头列表；设备下次记录时会自动上报，届时即可在此逐路开关。</div>';
+  }
+  renderScheduleRules();
+  renderPerfGuard();
+  renderAutoCapture();
+  renderTimestamp();
+  renderSystemAudio();
+  renderUiSettings();
+}
+
+/* ====== 设置即时自动保存：修改后按 Enter 或失焦即写入云端并下发设备 ====== */
+function recSyncFromDom(){
+  if(!REC_SETTINGS)return;
+  const num=(id,min,max,def)=>{
+    const el=$(id);if(!el)return def;
+    const n=Number(el.value);
+    return Math.max(min,Math.min(max,Number.isFinite(n)?n:def));
+  };
+  REC_SETTINGS.intervalMin=num('recInterval',1,120,10);
+  REC_SETTINGS.videoSeconds=num('recVideoSec',1,600,10);
+  if(!REC_SETTINGS.perfGuard)REC_SETTINGS.perfGuard=defaultRecSettings().perfGuard;
+  const g=REC_SETTINGS.perfGuard;
+  g.cpuThreshold=num('recPerfCpu',50,99,90);
+  g.memThreshold=num('recPerfMem',50,99,90);
+  g.checkSec=num('recPerfCheck',3,120,10);
+  g.resumeSec=num('recPerfResume',5,300,30);
+  if(!REC_SETTINGS.autoCapture)REC_SETTINGS.autoCapture=defaultRecSettings().autoCapture;
+  const a=REC_SETTINGS.autoCapture;
+  a.threshold=num('recAutoThreshold',1,100,12);
+  a.cooldownSec=num('recAutoCooldown',0,3600,30);
+  a.sampleSec=num('recAutoSample',1,60,5);
+  a.maxPerHour=num('recAutoMax',1,1000,120);
+  a.pixelTolerance=num('recAutoTolerance',0,128,24);
+  a.minChangeArea=num('recAutoMinArea',0,50,2);
+  a.activeSampleMs=num('recAutoActiveMs',100,5000,500);
+  a.activeHoldSec=num('recAutoHold',1,60,8);
+  a.stableFrames=num('recAutoStable',1,10,2);
+  a.keyframeMode=$('recAutoKeyframe').value||'basic';
+  a.replaceRatio=num('recAutoReplace',20,100,70);
+  REC_SETTINGS.autoHideSec=num('recAutoHideSec',1,120,5);
+  if($('recTrayVisible'))REC_SETTINGS.trayVisible=$('recTrayVisible').checked;
+}
+function recSetMsg(text,cls){
+  const el=$('recSettingsMsg');if(!el)return;
+  el.textContent=text;el.className='msg'+(cls?' '+cls:'');
+}
+/* 置灰/解锁严格以「数值是否与云端一致」为准：
+   - 触发置灰：本次数值与已确认快照不同（脚本自动保存之前，只要改动就锁住）
+   - 解除置灰：写入后回读云端，确认数值真的变成目标值才解锁；否则保持灰住并提示 */
+const REC_SYNC_KEYS=['intervalMin','videoSeconds','videoEnabled','localSave','recordEnabled',
+                     'cameras','scheduleEnabled','scheduleRules','perfGuard','autoCapture','timestampOverlay','systemAudio','fileAuto',
+                     'autoHideEnabled','autoHideSec','trayVisible'];
+function recKeysMatch(a,b){
+  return !!a&&!!b&&REC_SYNC_KEYS.every(k=>JSON.stringify(a[k])===JSON.stringify(b[k]));
+}
+function recUnlockAll(){
+  recSavingEls.forEach(x=>{x.disabled=false;x.classList.remove('rec-saving');});
+  recSavingEls.clear();
+}
+async function recAutoCommit(el){
+  if(!REC_CUR||!REC_SETTINGS)return;
+  if(el&&recSavingEls.has(el))return;
+  recSyncFromDom();
+  const snapshot=JSON.stringify(REC_SETTINGS);
+  // 云端已确认的值与当前相同：无需提交，也不置灰
+  if(snapshot===REC_SAVED_JSON){recSetMsg('');return;}
+  const targets=Array.isArray(el)?el:(el?[el]:[]);
+  // 数值确实不同 —— 立即置灰，防止再次点击
+  targets.forEach(x=>{recSavingEls.add(x);x.disabled=true;x.classList.add('rec-saving');});
+  recSetMsg('⏳ 正在应用并核对云端…');
+  let verified=false;
+  try{
+    const res=await adminWrite('recorder_settings_set',{deviceId:REC_CUR.id,settings:REC_SETTINGS});
+    if(!(res&&res.ok))throw new Error((res&&res.error)||'写入失败');
+    // 回读云端，确认数值真的更新了（比较关键字段，忽略指令/ACK 等系统字段）
+    const {data}=await sb.from('recorder_devices').select('settings').eq('id',REC_CUR.id).maybeSingle();
+    const remote=data&&data.settings?mergeRecSettings(data.settings):null;
+    verified=recKeysMatch(remote,REC_SETTINGS);
+    if(verified){
+      REC_SAVED_JSON=snapshot;recDirty=false;
+      recSetMsg('✅ 云端已确认 '+new Date().toLocaleTimeString('zh-CN',{hour12:false}),'ok');
+      recUnlockAll();   // 数值一致 → 解除锁定
+    }else{
+      recSetMsg('⏳ 已提交，等待云端确认…','');
+      // 不解锁：交给下方 5 秒轮询，等云端数值一致后自动解锁
+    }
+  }catch(e){
+    recSetMsg('保存失败：'+(e.message||e),'err');
+    recUnlockAll();   // 网络异常时解锁，允许重试（没有锁死风险）
+  }
+}
+function recWatchCommit(el){
+  if(!el)return;
+  el.addEventListener('input',()=>{recDirty=true;});
+  el.addEventListener('change',()=>recAutoCommit(el));
+  el.addEventListener('keydown',(e)=>{
+    if(e.key==='Enter'){e.preventDefault();recAutoCommit(el);}
+  });
+}
+(function recWatchFocus(){
+  const cols=Array.from(document.querySelectorAll('#recDetail .rd-settings'));
+  cols.forEach(col=>{
+    col.addEventListener('focusin',()=>{recEditing=true;});
+    col.addEventListener('focusout',(e)=>{
+      if(e.target&&/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)){
+        setTimeout(()=>{if(!cols.some(c=>c.contains(document.activeElement)))recEditing=false;},0);
+      }
+    });
+  });
+})();
+
+let REC_GROUP='day';   // 列表模式下：按日 / 按月
+let REC_VIEW='calendar'; // calendar / list
+let REC_CAL_YM='';       // 当前日历月份 YYYY-MM
+let REC_CAL_DAY='';      // 选中的日期 YYYY-MM-DD
+let REC_FILES=[];        // 当前设备记录（缓存，供日历/列表切换复用）
+function recGroupKey(iso){
+  const d=new Date(iso); if(isNaN(d))return '未知';
+  const y=d.getFullYear(), m=String(d.getMonth()+1).padStart(2,'0'), day=String(d.getDate()).padStart(2,'0');
+  return REC_GROUP==='month' ? (y+'-'+m) : (y+'-'+m+'-'+day);
+}
+function recGroupLabel(k){
+  if(k==='未知')return '未知时间';
+  if(REC_GROUP==='month'){const [y,m]=k.split('-');return y+' 年 '+Number(m)+' 月';}
+  const [y,m,d]=k.split('-');
+  const wd=['日','一','二','三','四','五','六'][new Date(y,Number(m)-1,Number(d)).getDay()];
+  return y+'-'+m+'-'+d+'　星期'+wd;
+}
+/* 定时录制每 10 分钟一段上传：后台按 session_key 合并为一条完整场次展示/预览/下载 */
+function mergeRecSegments(rows){
+  const groups=new Map();
+  rows.forEach(r=>{
+    if(!r.session_key)return;
+    if(!groups.has(r.session_key))groups.set(r.session_key,[]);
+    groups.get(r.session_key).push(r);
+  });
+  const consumed=new Set(),out=[];
+  groups.forEach(segs=>{
+    segs.sort((a,b)=>(a.segment_index||0)-(b.segment_index||0));
+    segs.forEach(s=>consumed.add(s.id));
+    const first=segs[0];
+    out.push(Object.assign({},first,{
+      size_bytes:segs.reduce((a,s)=>a+Number(s.size_bytes||0),0),
+      has_video:segs.some(s=>s.has_video),
+      camera_count:Math.max(0,...segs.map(s=>Number(s.camera_count||0))),
+      ok:segs.every(s=>s.ok),
+      note:'合并录制 · '+segs.length+' 段'+(segs.every(s=>s.ok)?'':'（含失败段，可删除所有失败项清理）'),
+      segments:segs,
+      segment_total:segs.length,
+    }));
+  });
+  rows.forEach(r=>{if(!consumed.has(r.id))out.push(r);});
+  out.sort((a,b)=>new Date(b.recorded_at)-new Date(a.recorded_at));
+  return out;
+}
+function recFileHtml(r){
+  const tags=[];
+  tags.push(r.ok?'<span class="rec-pill">成功</span>':'<span class="rec-pill off">失败</span>');
+  if(r.segments)tags.push('<span class="rec-pill">合并 '+r.segments.length+' 段</span>');
+  if(r.has_video)tags.push('<span class="rec-pill">含录像</span>');
+  if(r.camera_count)tags.push('<span class="rec-pill">'+r.camera_count+' 路摄像头</span>');
+  return '<div class="rec-file" data-id="'+r.id+'">'+
+    '<div class="rf-main"><b>'+recFmtTime(r.recorded_at)+'　'+tags.join(' ')+'</b>'+
+    '<small>'+recFmtSize(r.size_bytes)+' · '+esc(r.file_path)+(r.note?' · '+esc(r.note):'')+'</small></div>'+
+    '<div class="rf-acts">'+
+    '<button class="rec-mini" data-act="preview">预览</button>'+
+    '<button class="rec-mini" data-act="download">下载</button>'+
+    '<button class="rec-mini danger" data-act="delete">删除</button>'+
+    '</div></div>';
+}
+function recBindFiles(box,rows){
+  box.querySelectorAll('.rec-file').forEach(row=>{
+    const rid=row.dataset.id;
+    const rec=rows.find(x=>x.id==rid);
+    row.querySelectorAll('button[data-act]').forEach(btn=>{
+      btn.onclick=()=>recFileAction(btn.dataset.act,rec);
+    });
+  });
+}
+function recLocalDate(iso){
+  const d=new Date(iso); if(isNaN(d))return '';
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function ymShift(ym,delta){
+  const [y,m]=ym.split('-').map(Number);
+  const d=new Date(y,m-1+delta,1);
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+}
+function calMonthHtml(ym,dayCount,rows){
+  const [y,m]=ym.split('-').map(Number);
+  const firstDow=new Date(y,m-1,1).getDay();
+  const days=new Date(y,m,0).getDate();
+  const cnt=rows.filter(r=>recLocalDate(r.recorded_at).startsWith(ym)).length;
+  let h='<div class="cal-month" data-ym="'+ym+'"><div class="cal-month-head"><span>'+y+' 年 '+m+' 月</span><span class="cal-tip">'+cnt+' 条</span></div><div class="cal-grid">';
+  ['日','一','二','三','四','五','六'].forEach(w=>h+='<div class="cal-dow">'+w+'</div>');
+  for(let i=0;i<firstDow;i++)h+='<div class="cal-cell empty"></div>';
+  for(let d=1;d<=days;d++){
+    const key=ym+'-'+String(d).padStart(2,'0');
+    const c=dayCount[key]||0;
+    const sel=key===REC_CAL_DAY?' sel':'';
+    h+='<div class="cal-cell'+(c?' has':'')+sel+'" data-day="'+key+'" title="'+(c?c+' 条记录':'无记录')+'"><span class="cal-num">'+d+'</span>'+(c?'<span class="cal-cnt">'+c+'</span>':'')+'</div>';
+  }
+  return h+'</div></div>';
+}
+function renderCalDay(rows){
+  const box=$('recFileList');
+  if(!box)return;
+  if(REC_CAL_DAY){
+    const items=rows.filter(r=>recLocalDate(r.recorded_at)===REC_CAL_DAY);
+    box.style.display='';
+    box.innerHTML='<div class="cal-day-title">'+recFmtTime(REC_CAL_DAY+'T00:00:00')+' · '+items.length+' 条记录</div>'+items.map(recFileHtml).join('');
+    recBindFiles(box,rows);
+  }else{
+    box.style.display='none';
+    box.innerHTML='';
+  }
+}
+function renderCalView(rows){
+  const dayCount={};
+  let maxYm='';
+  rows.forEach(r=>{
+    const k=recLocalDate(r.recorded_at); if(!k)return;
+    dayCount[k]=(dayCount[k]||0)+1;
+    const ym=k.slice(0,7); if(!maxYm||ym>maxYm)maxYm=ym;
+  });
+  const nowYm=new Date().toISOString().slice(0,7);
+  const latestYm=maxYm&&maxYm>nowYm?maxYm:nowYm;
+  const stream=$('recCalStream');
+  const sig=REC_CUR?REC_CUR.id:'';
+  if(stream._for!==sig||!stream._yms){
+    stream._for=sig;
+    stream._latest=latestYm;
+    stream._initScrolled=false;
+    const yms=[];
+    for(let i=-5;i<=0;i++)yms.push(ymShift(latestYm,i));
+    stream._yms=yms;
+  }
+  const paint=()=>{
+    const dayBox=$('recFileList');
+    stream.innerHTML=stream._yms.map(ym=>calMonthHtml(ym,dayCount,rows)).join('');
+    if(dayBox){
+      const anchor=REC_CAL_DAY?stream.querySelector('[data-ym="'+REC_CAL_DAY.slice(0,7)+'"]'):null;
+      (anchor||stream).appendChild(dayBox);
+    }
+    stream.querySelectorAll('.cal-cell.has').forEach(cell=>cell.onclick=()=>{
+      REC_CAL_DAY=cell.dataset.day;
+      stream.querySelectorAll('.cal-cell.sel').forEach(c=>c.classList.remove('sel'));
+      cell.classList.add('sel');
+      renderCalDay(rows);
+      const anchor=stream.querySelector('[data-ym="'+REC_CAL_DAY.slice(0,7)+'"]');
+      const box=$('recFileList');
+      if(anchor&&box){anchor.appendChild(box);box.scrollIntoView({block:'nearest',behavior:'smooth'});}
+    });
+  };
+  paint();
+  if(!stream._initScrolled){stream._initScrolled=true;requestAnimationFrame(()=>{stream.scrollTop=stream.scrollHeight;});}
+  stream.onscroll=()=>{
+    if(stream._loading)return;
+    if(stream.scrollTop<50){
+      stream._loading=true;
+      const first=stream._yms[0];
+      for(let i=1;i<=3;i++)stream._yms.unshift(ymShift(first,-i));
+      const oldTop=stream.scrollTop,oldH=stream.scrollHeight;
+      paint();
+      stream.scrollTop=oldTop+(stream.scrollHeight-oldH);
+      setTimeout(()=>{stream._loading=false;},120);
+    }else if(stream.scrollHeight-stream.scrollTop-stream.clientHeight<50){
+      const last=stream._yms[stream._yms.length-1];
+      if(last<stream._latest){
+        stream._loading=true;
+        stream._yms.push(ymShift(last,1));
+        paint();
+        setTimeout(()=>{stream._loading=false;},120);
+      }
+    }
+  };
+  renderCalDay(rows);
+}
+function renderListView(rows){
+  const box=$('recFileList');
+  box.style.display='';
+  const groups=[]; const gmap={};
+  rows.forEach(r=>{const k=recGroupKey(r.recorded_at);if(!gmap[k]){gmap[k]=[];groups.push(k);}gmap[k].push(r);});
+  box.innerHTML=groups.map(k=>{
+    const items=gmap[k];
+    return '<div class="rec-group"><div class="rec-group-head">'+esc(recGroupLabel(k))+' <span class="rec-group-count">'+items.length+' 条</span></div>'+
+      items.map(recFileHtml).join('')+'</div>';
+  }).join('');
+  recBindFiles(box,rows);
+}
+function renderRecFiles(){
+  const box=$('recFileList');
+  const rows=REC_FILES;
+  if(!rows.length){box.style.display='';box.innerHTML='<div class="empty">该设备暂无记录文件</div>';return;}
+  if(REC_VIEW==='calendar')renderCalView(rows);
+  else renderListView(rows);
+}
+function renderRecSpace(bytes,count){
+  const el=$('recDevSpace');if(!el)return;
+  const b=Number(bytes||0);
+  const txt=b>=1073741824?(b/1073741824).toFixed(2)+' GB':(b/1048576).toFixed(1)+' MB';
+  el.textContent='💾 空间占用 '+txt+' · '+count+' 条';
+  el.title='该设备云端记录共 '+count+' 条，合计 '+b.toLocaleString()+' 字节（按记录大小统计）';
+}
+async function loadRecFiles(id){
+  const box=$('recFileList');
+  if(!sb)return;
+  try{
+    const {data,error}=await sb.from('recorder_records').select('id,recorded_at,file_path,size_bytes,camera_count,has_video,ok,note,session_key,segment_index,segment_total')
+      .eq('device_id',id).order('recorded_at',{ascending:false}).limit(500);
+    if(error)throw error;
+    const rows=data||[];
+    renderRecSpace(rows.reduce((a,r)=>a+Number(r.size_bytes||0),0), rows.length);
+    const merged=mergeRecSegments(rows);
+    const sig=JSON.stringify(rows);
+    // 数据未变则不重绘（避免每 5 秒自动刷新打断日历/列表交互）
+    if(box._sig===sig&&box._for===id&&box._view===REC_VIEW&&box._g===REC_GROUP)return;
+    box._sig=sig;box._for=id;box._view=REC_VIEW;box._g=REC_GROUP;
+    REC_FILES=merged;
+    renderRecFiles();
+  }catch(e){box.innerHTML='<div class="empty">加载失败：'+esc(e.message)+'</div>';}
+}
+
+/* ===== 定时分片合并：按段序拉取 TS → mux.js 无损转封装为完整 MP4（不重编码、不压缩） ===== */
+let MUX_PROMISE=null;
+function ensureMuxJs(){
+  if(window.mux&&window.mux.mp4&&window.mux.mp4.Transmuxer)return Promise.resolve(true);
+  if(!MUX_PROMISE){
+    MUX_PROMISE=new Promise(resolve=>{
+      const urls=['/assets/mux.min.js','https://cdn.jsdelivr.net/npm/mux.js@6.3.0/dist/mux.min.js'];
+      let i=0;
+      const next=()=>{
+        if(i>=urls.length){resolve(false);return;}
+        const s=document.createElement('script');s.src=urls[i++];
+        s.onload=()=>resolve(!!(window.mux&&window.mux.mp4&&window.mux.mp4.Transmuxer));
+        s.onerror=next;document.head.appendChild(s);
+      };
+      next();
+    });
+  }
+  return MUX_PROMISE;
+}
+async function buildMergedMedia(rec,onProgress){
+  const segs=rec.segments||[],chunks=[],images=[];
+  let totalBytes=0;
+  for(let i=0;i<segs.length;i++){
+    const seg=segs[i];
+    if(seg.ok===false)continue;
+    const res=await adminWrite('recorder_preview',{id:seg.id,path:seg.file_path});
+    if(!res||!res.ok)continue;
+    let entries=[];
+    if(res.kind==='zip'){
+      const r=await fetch(res.url);if(!r.ok)continue;
+      entries=(await readZipEntries(await r.arrayBuffer())).map(e=>({name:(i+1)+'-'+e.name,data:e.data,size:e.size}));
+    }else{
+      entries=(res.files||[]).map(f=>({name:(i+1)+'-'+f.name,url:f.url,size:f.size}));
+    }
+    for(const e of entries){
+      if(/\.ts$/i.test(e.name)){
+        const u=e.url||URL.createObjectURL(new Blob([e.data],{type:'video/mp2t'}));
+        try{
+          const r=await fetch(u);if(r.ok){const buf=new Uint8Array(await r.arrayBuffer());chunks.push(buf);totalBytes+=buf.length;}
+        }finally{if(!e.url){try{URL.revokeObjectURL(u);}catch(_){}}}
+      }else if(/\.(mp4|webm|mov)$/i.test(e.name)){
+        images.push({video:true,name:e.name,url:e.url,data:e.data,size:e.size});
+      }else if(/\.(png|jpe?g|webp|bmp)$/i.test(e.name)){
+        images.push({name:e.name,url:e.url,data:e.data,size:e.size});
+      }
+    }
+    if(onProgress)onProgress(i+1,segs.length);
+  }
+  let mp4Url=null,tsUrl=null;
+  if(chunks.length){
+    const hasMux=await ensureMuxJs();
+    if(hasMux){
+      const tr=new window.mux.mp4.Transmuxer();
+      const parts=[];let init=null;
+      await new Promise((resolve,reject)=>{
+        tr.on('data',s=>{if(s.initSegment&&!init)init=s.initSegment;if(s.data)parts.push(s.data);});
+        tr.on('done',resolve);tr.on('error',reject);
+        try{chunks.forEach(c=>tr.push(c));tr.flush();}catch(e){reject(e);}
+      });
+      mp4Url=URL.createObjectURL(new Blob([init,...parts].filter(Boolean),{type:'video/mp4'}));
+    }else{
+      tsUrl=URL.createObjectURL(new Blob(chunks,{type:'video/mp2t'}));
+    }
+  }
+  return {mp4Url,tsUrl,images,totalBytes};
+}
+async function downloadMergedRec(rec){
+  toast('正在按段序无损合并完整录像…');
+  try{
+    const m=await buildMergedMedia(rec);
+    const url=m.mp4Url||m.tsUrl;
+    if(!url)throw new Error('没有可合并的录像文件');
+    const name='合并录像-'+String(rec.recorded_at||'').replace(/[:T]/g,'-').slice(0,19)+(m.mp4Url?'.mp4':'.ts');
+    const a=document.createElement('a');a.href=url;a.download=name;a.target='_blank';a.click();
+    setTimeout(()=>{try{URL.revokeObjectURL(url);}catch(_){}},60000);
+  }catch(e){toast('合并下载失败：'+(e.message||e),true);}
+}
+
+async function recFileAction(act,rec){
+  if(act==='delete'){
+    const ids=rec.segments?rec.segments.map(s=>s.id):[rec.id];
+    if(!confirm('确定删除'+(ids.length>1?'这 '+ids.length+' 段合并记录':'这条记录')+'及其云端文件？此操作不可恢复。'))return;
+    let ok=true,err='';
+    for(const id of ids){
+      const res=await adminWrite('recorder_record_delete',{id});
+      if(!(res&&res.ok)){ok=false;err=(res&&res.error)||'未知';break;}
+    }
+    if(ok){toast('已删除'+(ids.length>1?' '+ids.length+' 段':''));loadRecFiles(REC_CUR.id);}
+    else toast('删除失败：'+err);
+    return;
+  }
+  if(act==='preview'){
+    if(rec.segments)openMergedRecPreview(rec);else openRecPreview(rec);
+    return;
+  }
+  if(rec.segments){await downloadMergedRec(rec);return;}
+  // 下载：云端按需打包成 zip（旧 zip 记录直接返回签名链接）
+  toast('正在生成压缩包…');
+  const res=await adminWrite('recorder_zip',{id:rec.id,path:rec.file_path,filename:rec.file_path.split('/').pop()||'record'});
+  if(!res||!res.ok){toast('打包失败：'+((res&&res.error)||'未知'));return;}
+  {const a=document.createElement('a');a.href=res.url;a.download=res.filename||'record.zip';a.target='_blank';a.click();}
+}
+
+/* ===== 记录文件预览（不跳转：当前页拉取 zip → 解压 → 展示图片/视频） ===== */
+const REC_PREVIEW={urls:[],open:false};
+function closeRecPreview(){
+  REC_PREVIEW.urls.forEach(u=>{try{URL.revokeObjectURL(u);}catch(_){}});
+  REC_PREVIEW.urls=[];REC_PREVIEW.open=false;
+  $('recPreviewModal').classList.remove('on');
+  $('recPreviewBody').innerHTML='';
+}
+$('recPrevClose').onclick=()=>closeRecPreview();
+$('recPreviewModal').addEventListener('click',e=>{if(e.target===$('recPreviewModal'))closeRecPreview();});
+
+/* 解析 zip（支持 stored / deflate，浏览器内置 DecompressionStream） */
+async function readZipEntries(buf){
+  const u8=new Uint8Array(buf),dv=new DataView(buf);
+  let eocd=-1;
+  for(let i=u8.length-22;i>=Math.max(0,u8.length-22-65536);i--){
+    if(dv.getUint32(i,true)===0x06054b50){eocd=i;break;}
+  }
+  if(eocd<0)throw new Error('不是有效的 zip 文件');
+  const count=dv.getUint16(eocd+10,true);
+  const cdOff=dv.getUint32(eocd+16,true);
+  if(cdOff===0xffffffff||count===0xffff)throw new Error('暂不支持 zip64');
+  const dec=new TextDecoder('utf-8');
+  const out=[];let p=cdOff;
+  for(let i=0;i<count;i++){
+    if(dv.getUint32(p,true)!==0x02014b50)break;
+    const method=dv.getUint16(p+10,true);
+    const compSize=dv.getUint32(p+20,true);
+    const uncompSize=dv.getUint32(p+24,true);
+    const nameLen=dv.getUint16(p+28,true);
+    const extraLen=dv.getUint16(p+30,true);
+    const comLen=dv.getUint16(p+32,true);
+    const lho=dv.getUint32(p+42,true);
+    const name=dec.decode(u8.subarray(p+46,p+46+nameLen));
+    p+=46+nameLen+extraLen+comLen;
+    if(name.endsWith('/'))continue;
+    if(dv.getUint32(lho,true)!==0x04034b50)continue;
+    const ln=dv.getUint16(lho+26,true),le=dv.getUint16(lho+28,true);
+    const start=lho+30+ln+le;
+    const src=u8.subarray(start,start+compSize);
+    let data;
+    if(method===0)data=src;
+    else if(method===8){
+      if(typeof DecompressionStream==='undefined')throw new Error('当前浏览器不支持解压，请用新版 Chrome / Edge');
+      const ds=new DecompressionStream('deflate-raw');
+      const ab=await new Response(new Blob([src]).stream().pipeThrough(ds)).arrayBuffer();
+      data=new Uint8Array(ab);
+    }else throw new Error('不支持的压缩方式：'+method);
+    out.push({name,data,size:uncompSize});
+  }
+  return out;
+}
+
+function renderRecPreviewEntries(entries,meta){
+  const images=entries.filter(e=>/\.(png|jpe?g|webp|bmp)$/i.test(e.name));
+  const videos=entries.filter(e=>/\.(mp4|webm|mov|ts)$/i.test(e.name));
+  const mf=entries.find(e=>e.name==='manifest.json');
+  const other=entries.filter(e=>!images.includes(e)&&!videos.includes(e)&&e!==mf);
+  let html='';
+  if(meta){
+    html+='<div class="zp-meta">记录时间：'+esc(meta.recorded_at||(typeof meta.timestamp==='string'?meta.timestamp:'—'))+'　·　摄像头：'+(meta.camera_count??0)+' 路　·　含录像：'+(meta.has_video?'是':'否')+((meta.notes&&meta.notes.length)?'　·　备注：'+esc(meta.notes.join('；')):'')+'</div>';
+  }
+  const blobUrl=(data,type)=>{const u=URL.createObjectURL(new Blob([data],{type}));REC_PREVIEW.urls.push(u);return u;};
+  const srcOf=(e,type)=>e.url||blobUrl(e.data,type);
+  if(images.length){
+    html+='<div class="zp-sec">图片（'+images.length+'）</div>';
+    const shot=images.filter(e=>/screenshot|auto-/i.test(e.name));
+    const cams=images.filter(e=>!/screenshot|auto-/i.test(e.name));
+    shot.forEach(e=>{
+      const ext=e.name.split('.').pop().toLowerCase();
+      html+='<div style="margin-bottom:12px"><div class="zp-meta">'+esc(e.name)+'</div><img class="zp-img" src="'+srcOf(e,ext==='png'?'image/png':'image/jpeg')+'"></div>';
+    });
+    if(cams.length){
+      html+='<div class="zp-grid">';
+      cams.forEach(e=>{
+        const ext=e.name.split('.').pop().toLowerCase();
+        html+='<div><div class="zp-meta">'+esc(e.name)+'</div><img class="zp-img" src="'+srcOf(e,ext==='png'?'image/png':'image/jpeg')+'"></div>';
+      });
+      html+='</div>';
+    }
+  }else html+='<div class="zp-meta">没有图片</div>';
+  if(videos.length){
+    html+='<div class="zp-sec">录像（'+videos.length+'）</div><div class="zp-grid">';
+    videos.forEach(e=>{
+      const ext=e.name.split('.').pop().toLowerCase();
+      const type=ext==='mp4'?'video/mp4':(ext==='webm'?'video/webm':(ext==='ts'?'video/mp2t':'video/'+ext));
+      html+='<div><div class="zp-meta">'+esc(e.name)+'（'+((e.size||0)/1048576).toFixed(2)+' MB）</div><video class="zp-vid" controls preload="metadata" src="'+srcOf(e,type)+'"></video></div>';
+    });
+    html+='</div>';
+  }
+  if(other.length)html+='<div class="zp-meta" style="margin-top:12px">其他文件：'+other.map(e=>esc(e.name)).join('、')+'</div>';
+  return html||'<div class="zp-msg">没有可预览内容</div>';
+}
+
+async function openMergedRecPreview(rec){
+  const modal=$('recPreviewModal'),body=$('recPreviewBody');
+  closeRecPreview();modal.classList.add('on');REC_PREVIEW.open=true;
+  $('recPrevTitle').textContent='合并记录预览 · '+recFmtTime(rec.recorded_at)+'（'+rec.segments.length+' 段）';
+  body.innerHTML='<div class="zp-msg">正在按段序无损合并视频…</div>';
+  try{
+    const m=await buildMergedMedia(rec,(i,n)=>{
+      if(REC_PREVIEW.open)body.innerHTML='<div class="zp-msg">正在合并第 '+i+' / '+n+' 段…</div>';
+    });
+    if(!REC_PREVIEW.open)return;
+    const entries=[];
+    if(m.mp4Url){REC_PREVIEW.urls.push(m.mp4Url);entries.push({name:'合并完整录像.mp4',url:m.mp4Url,size:m.totalBytes});}
+    if(m.tsUrl){REC_PREVIEW.urls.push(m.tsUrl);entries.push({name:'合并完整录像.ts',url:m.tsUrl,size:m.totalBytes});}
+    m.images.forEach(e=>entries.push({name:e.name||'图片',url:e.url,data:e.data,size:e.size}));
+    const meta={recorded_at:rec.recorded_at,camera_count:rec.camera_count,has_video:!!(m.mp4Url||m.tsUrl),notes:['由 '+rec.segments.length+' 段无损合并']};
+    body.innerHTML=renderRecPreviewEntries(entries,meta);
+  }catch(e){
+    body.innerHTML='<div class="zp-msg">合并预览失败：'+esc(e.message||e)+'</div>';
+  }
+}
+
+async function openRecPreview(rec){
+  const modal=$('recPreviewModal'),body=$('recPreviewBody');
+  closeRecPreview();
+  modal.classList.add('on');REC_PREVIEW.open=true;
+  $('recPrevTitle').textContent='记录预览 · '+recFmtTime(rec.recorded_at);
+  body.innerHTML='<div class="zp-msg">正在读取云端文件…</div>';
+  try{
+    const res=await adminWrite('recorder_preview',{id:rec.id,path:rec.file_path});
+    if(!res||!res.ok)throw new Error((res&&res.error)||'获取预览失败');
+    let entries=[],meta=null;
+    if(res.kind==='zip'){
+      const r=await fetch(res.url);
+      if(!r.ok)throw new Error('下载失败 HTTP '+r.status);
+      const buf=await r.arrayBuffer();
+      body.innerHTML='<div class="zp-msg">正在解压旧格式…</div>';
+      entries=await readZipEntries(buf);
+      const mf=entries.find(e=>e.name==='manifest.json');
+      if(mf){try{meta=JSON.parse(new TextDecoder().decode(mf.data));}catch(_){}}
+    }else{
+      entries=(res.files||[]).map(f=>({name:f.name,url:f.url,size:f.size}));
+      const mf=entries.find(e=>e.name==='manifest.json');
+      if(mf){try{const r=await fetch(mf.url);meta=await r.json();}catch(_){}}
+    }
+    if(!REC_PREVIEW.open)return;
+    body.innerHTML=renderRecPreviewEntries(entries,meta);
+  }catch(e){
+    body.innerHTML='<div class="zp-msg">预览失败：'+esc(e.message||e)+'</div>';
+  }
+}
+
+async function loadRecErrors(){
+  if(!sb)return;
+  const box=$('recErrList');
+  try{
+    const {data,error}=await sb.from('recorder_errors').select('id,device_id,level,stage,message,resolved,created_at,app_ver,detail')
+      .order('created_at',{ascending:false}).limit(300);
+    if(error)throw error;
+    const rows=data||[];
+    const open=rows.filter(r=>!r.resolved).length;
+    $('recErrCount').hidden=open===0;
+    $('recErrCount').textContent=open+' 条待处理';
+    if(!rows.length){box.innerHTML='<div class="empty">暂无报错，一切正常</div>';return;}
+    box.innerHTML=rows.map(r=>
+      '<div class="rec-err '+(r.resolved?'ok':'')+'">'+
+      '<div class="e-head"><span class="e-stage">'+esc(r.stage||r.level)+'</span>'+
+      (r.app_ver?'<span class="e-ver">v'+esc(r.app_ver)+'</span>':'')+
+      '<span>'+esc(r.device_id.slice(0,16))+'…</span>'+
+      '<span class="e-time">'+recFmtTime(r.created_at)+'</span></div>'+
+      '<div class="e-msg">'+esc(r.message)+'</div>'+
+      (r.detail?'<div class="e-detail">'+esc(r.detail)+'</div>':'')+
+      '<div class="rf-acts" style="margin-top:8px">'+
+      (r.resolved?'<button class="rec-mini" data-act="unresolve" data-id="'+r.id+'">重新打开</button>':'<button class="rec-mini" data-act="resolve" data-id="'+r.id+'">标记已解决</button>')+
+      '<button class="rec-mini danger" data-act="del" data-id="'+r.id+'">删除</button></div></div>'
+    ).join('');
+    box.querySelectorAll('button[data-act]').forEach(btn=>btn.onclick=async()=>{
+      const id=Number(btn.dataset.id),act=btn.dataset.act;
+      let res;
+      if(act==='del'){if(!confirm('删除这条报错？'))return;res=await adminWrite('recorder_error_delete',{ids:[id]});}
+      else if(act==='resolve')res=await adminWrite('recorder_error_resolve',{ids:[id],resolved:true});
+      else res=await adminWrite('recorder_error_resolve',{ids:[id],resolved:false});
+      if(res&&res.ok){toast('已更新');loadRecErrors();}else toast('操作失败：'+((res&&res.error)||'未知'));
+    });
+  }catch(e){box.innerHTML='<div class="empty">加载失败：'+esc(e.message)+'</div>';}
+}
+
+/* 绑定记录管理事件 */
+$('recRefresh').onclick=loadRecDevices;
+$('recFilesRefresh').onclick=()=>REC_CUR&&loadRecFiles(REC_CUR.id);
+$('recDelFailed').onclick=async()=>{
+  if(!REC_CUR)return;
+  const failed=(REC_FILES||[]).filter(r=>!r.ok);
+  if(!failed.length){toast('当前设备没有失败项');return;}
+  if(!confirm('确定删除当前设备全部 '+failed.length+' 条失败记录及其云端文件？此操作不可恢复。'))return;
+  const btn=$('recDelFailed');btn.disabled=true;
+  try{
+    const res=await adminWrite('recorder_delete_failed',{deviceId:REC_CUR.id});
+    if(res&&res.ok){
+      const box=$('recFileList');box._sig='';
+      toast('已删除 '+res.deleted+' 条失败项');
+      await loadRecFiles(REC_CUR.id);
+    }else toast('删除失败：'+((res&&res.error)||'未知'));
+  }catch(e){toast('删除失败：'+e.message);}
+  btn.disabled=false;
+};
+$('recCalToday').onclick=()=>{
+  const stream=$('recCalStream');
+  stream.scrollTo({top:stream.scrollHeight,behavior:'smooth'});
+};
+$('recGroupToggle').onclick=()=>{
+  REC_GROUP=REC_GROUP==='day'?'month':'day';
+  $('recGroupToggle').textContent=REC_GROUP==='day'?'按日':'按月';
+  // 分组只在列表视图有意义：若在日历视图，切过去
+  if(REC_VIEW==='calendar')setRecView('list');
+  else renderRecFiles();
+};
+function setRecView(v){
+  REC_VIEW=v;
+  document.querySelectorAll('.rd-view-tab').forEach(b=>b.classList.toggle('on',b.dataset.view===v));
+  $('recGroupToggle').style.visibility=v==='list'?'visible':'hidden';
+  renderRecFiles();
+}
+document.querySelectorAll('.rd-view-tab').forEach(b=>b.onclick=()=>setRecView(b.dataset.view));
+$('recCmdRecord').onclick=async()=>{
+  if(!REC_CUR)return;
+  const msg=$('recCmdMsg');
+  const btn=$('recCmdRecord');
+  btn.disabled=true;msg.textContent='指令已下发，等待设备执行…';
+  try{
+    const res=await adminWrite('recorder_cmd',{deviceId:REC_CUR.id});
+    if(res&&res.ok){msg.textContent='✅ 已下发，设备将在 5 秒内开始记录';toast('已下发立即记录指令');setTimeout(()=>{if(REC_CUR)loadRecFiles(REC_CUR.id);},8000);}
+    else{msg.textContent='下发失败：'+((res&&res.error)||'未知');}
+  }catch(e){msg.textContent='下发失败：'+e.message;}
+  btn.disabled=false;
+};
+$('recDisableDevice').onclick=async()=>{
+  if(!REC_CUR)return;
+  const disabled=REC_SETTINGS.deviceDisabled===true;
+  if(!disabled){
+    if(!confirm('确定禁用此设备？\n设备会在 5 秒内关闭所有进程并移除托盘图标，程序将不再运行。\n需要恢复时，请在此点「解除禁用」后手动重启设备程序。'))return;
+  }
+  const msg=$('recDisableMsg');
+  const btn=$('recDisableDevice');
+  btn.disabled=true;btn.classList.add('rec-saving');msg.textContent='⏳ 正在应用并核对云端…';
+  try{
+    const res=await adminWrite('recorder_settings_set',{deviceId:REC_CUR.id,settings:{deviceDisabled:!disabled}});
+    if(!(res&&res.ok))throw new Error((res&&res.error)||'未知');
+    const {data:row}=await sb.from('recorder_devices').select('settings').eq('id',REC_CUR.id).maybeSingle();
+    if(!row||(row.settings.deviceDisabled===true)!==(!disabled))throw new Error('云端尚未确认，请稍候重试');
+    REC_SETTINGS.deviceDisabled=!disabled;
+    renderRecSettings();
+    msg.textContent=disabled?'✅ 已解除禁用，重启设备程序即可恢复':'✅ 已禁用，设备将在 5 秒内退出';
+    toast(disabled?'已解除禁用':'已禁用该设备');
+  }catch(e){msg.textContent='操作失败：'+(e.message||e);}
+  btn.disabled=false;btn.classList.remove('rec-saving');
+};
+/* ===== 设备检测记录 ===== */
+let REC_DIAG_ID=null;
+function openRecDiag(id){
+  REC_DIAG_ID=id;
+  const dev=(typeof REC_CUR!=='undefined'&&REC_CUR&&REC_CUR.id===id)?REC_CUR:{};
+  const nm=document.querySelector('.rec-device[data-id="'+id+'"] b');
+  $('recDiagTitle').textContent='设备检测记录'+(nm?' · '+nm.textContent:'');
+  $('recDiagMsg').textContent='';
+  $('recDiagModal').classList.add('on');
+  loadRecDiag(id);
+}
+async function loadRecDiag(id){
+  const box=$('recDiagList');
+  if(!sb){box.innerHTML='<div id="recDiagEmpty">未连接</div>';return;}
+  try{
+    const {data,error}=await sb.from('recorder_diagnostics').select('id,created_at,trigger,summary,passed,warned,failed,results,log')
+      .eq('device_id',id).order('created_at',{ascending:false}).limit(50);
+    if(error)throw error;
+    const rows=data||[];
+    if(!rows.length){box.innerHTML='<div id="recDiagEmpty">该设备还没有检测记录。点击上方「远程发起检测」即可让设备执行一次检测。</div>';return;}
+    box.innerHTML=rows.map(r=>{
+      const items=Array.isArray(r.results)?r.results:[];
+      const rowsHtml=items.map(it=>{
+        const ic=it.status==='pass'?'✓':it.status==='warn'?'!':'✕';
+        return '<div class="d-item"><span class="d-ic '+esc(it.status||'')+'">'+ic+'</span><span><b>'+esc(it.name||'')+'</b> <span class="d-detail">'+esc(it.detail||'')+'</span></span></div>';
+      }).join('');
+      const logHtml=r.log?'<details class="d-log"><summary>查看详细日志</summary><pre>'+esc(r.log)+'</pre></details>':'';
+      return '<div class="diag-row"><div class="d-head">'+
+        '<span class="d-time">'+recFmtTime(r.created_at)+'</span>'+
+        '<span class="d-trigger '+(r.trigger==='remote'?'remote':'')+'">'+(r.trigger==='remote'?'远程检测':'本地检测')+'</span>'+
+        '<span class="d-sum">'+esc(r.summary||'')+'</span>'+
+        '</div>'+(rowsHtml?'<div class="d-items">'+rowsHtml+'</div>':'')+logHtml+'</div>';
+    }).join('');
+  }catch(e){box.innerHTML='<div id="recDiagEmpty">加载失败：'+esc(e.message||e)+'</div>';}
+}
+$('recDiagClose').onclick=()=>$('recDiagModal').classList.remove('on');
+$('recDiagModal').addEventListener('click',e=>{if(e.target===$('recDiagModal'))$('recDiagModal').classList.remove('on');});
+$('recDiagRefresh').onclick=()=>{if(REC_DIAG_ID)loadRecDiag(REC_DIAG_ID);};
+$('recDiagRun').onclick=async()=>{
+  if(!REC_DIAG_ID)return;
+  const msg=$('recDiagMsg');const btn=$('recDiagRun');
+  btn.disabled=true;msg.textContent='正在下发检测指令…';
+  try{
+    const res=await adminWrite('recorder_diag_cmd',{deviceId:REC_DIAG_ID});
+    if(res&&res.ok){msg.textContent='✅ 指令已下发，设备将在 5 秒内检测并上报结果…';
+      toast('已下发远程检测指令');
+      setTimeout(()=>{if(REC_DIAG_ID)loadRecDiag(REC_DIAG_ID);},7000);
+      setTimeout(()=>{if(REC_DIAG_ID)loadRecDiag(REC_DIAG_ID);},15000);
+    }else msg.textContent='下发失败：'+((res&&res.error)||'未知');
+  }catch(e){msg.textContent='下发失败：'+e.message;}
+  btn.disabled=false;
+};
+$('recDetailDiag').onclick=()=>{if(REC_CUR)openRecDiag(REC_CUR.id);};
+$('recErrRefresh').onclick=loadRecErrors;
+$('recBack').onclick=()=>{$('recDetail').classList.add('hidden');REC_CUR=null;};
+$('recErrResolveAll').onclick=async()=>{
+  if(!sb)return;
+  const {data}=await sb.from('recorder_errors').select('id').eq('resolved',false).limit(500);
+  const ids=(data||[]).map(r=>r.id);
+  if(!ids.length){toast('没有待处理的报错');return;}
+  const res=await adminWrite('recorder_error_resolve',{ids,resolved:true});
+  if(res&&res.ok){toast('已全部标记为已解决');loadRecErrors();}else toast('操作失败');
+};
+$('recVideoToggle').onclick=()=>{REC_SETTINGS.videoEnabled=!REC_SETTINGS.videoEnabled;recDirty=true;renderRecSettings();recAutoCommit($('recVideoToggle'));};
+$('recLocalToggle').onclick=()=>{REC_SETTINGS.localSave=!REC_SETTINGS.localSave;recDirty=true;renderRecSettings();recAutoCommit($('recLocalToggle'));};
+$('recMasterToggle').onclick=()=>{
+  if(!REC_CUR)return;
+  REC_SETTINGS.recordEnabled=REC_SETTINGS.recordEnabled===false;
+  renderRecSettings();
+  recAutoCommit($('recMasterToggle'));
+};
+/* 数据删除：云端直删 / 本地下发指令 */
+document.querySelectorAll('.rec-del-cloud,.rec-del-local').forEach(btn=>{
+  btn.onclick=async()=>{
+    if(!REC_CUR)return;
+    const scope=btn.dataset.scope;
+    const local=btn.classList.contains('rec-del-local');
+    let from='',to='';
+    if(scope==='range'){
+      from=($('recDelFrom').value||'').replace(/-/g,'');
+      to=($('recDelTo').value||'').replace(/-/g,'');
+      if(!from||!to){toast('请选择开始和结束日期');return;}
+    }
+    const target=local?'本地':'云端';
+    const scopeText=scope==='all'?'全部':'所选日期范围';
+    if(!confirm('确定删除【'+scopeText+'】的'+target+'文件？此操作不可恢复。'+(local?'\n本地文件将由设备永久删除（不进回收站）。':'')))return;
+    const msg=$('recDelMsg');msg.className='msg';msg.textContent='处理中…';
+    btn.disabled=true;
+    try{
+      const op=local?'recorder_delete_local':'recorder_delete_cloud';
+      const res=await adminWrite(op,{deviceId:REC_CUR.id,scope,from,to});
+      const ok=!!(res&&res.ok);
+      msg.className='msg '+(ok?'ok':'err');
+      if(ok){msg.textContent=local?'✅ 指令已下发，设备 5 秒内执行本地删除':('✅ 已删除云端 '+res.deleted+' 条记录');toast('删除完成');if(!local)setTimeout(()=>loadRecFiles(REC_CUR.id),1500);}
+      else msg.textContent='删除失败：'+((res&&res.error)||'未知');
+    }catch(e){msg.className='msg err';msg.textContent='删除失败：'+e.message;}
+    btn.disabled=false;
+  };
+});
+['recInterval','recVideoSec','recPerfCpu','recPerfMem','recPerfCheck','recPerfResume','recAutoThreshold','recAutoCooldown','recAutoSample','recAutoMax','recAutoTolerance','recAutoMinArea','recAutoActiveMs','recAutoHold','recAutoStable','recAutoReplace'].forEach(id=>recWatchCommit($(id)));
+recWatchCommit($('recAutoKeyframe'));
+$('recScheduleToggle').onclick=()=>{REC_SETTINGS.scheduleEnabled=!REC_SETTINGS.scheduleEnabled;recDirty=true;renderScheduleRules();recAutoCommit($('recScheduleToggle'));};
+$('recScheduleAdd').onclick=()=>{
+  if(!Array.isArray(REC_SETTINGS.scheduleRules))REC_SETTINGS.scheduleRules=[];
+  REC_SETTINGS.scheduleRules.push(newScheduleRule());recDirty=true;renderScheduleRules();recAutoCommit($('recScheduleAdd'));
+};
+$('recPerfToggle').onclick=()=>{
+  if(!REC_SETTINGS.perfGuard)REC_SETTINGS.perfGuard=defaultRecSettings().perfGuard;
+  REC_SETTINGS.perfGuard.enabled=!REC_SETTINGS.perfGuard.enabled;recDirty=true;renderPerfGuard();recAutoCommit($('recPerfToggle'));
+};
+$('recAutoToggle').onclick=()=>{
+  if(!REC_SETTINGS.autoCapture)REC_SETTINGS.autoCapture=defaultRecSettings().autoCapture;
+  REC_SETTINGS.autoCapture.enabled=!REC_SETTINGS.autoCapture.enabled;recDirty=true;renderAutoCapture();recAutoCommit($('recAutoToggle'));
+};
+$('recAutoPanToggle').onclick=()=>{
+  if(!REC_SETTINGS.autoCapture)REC_SETTINGS.autoCapture=defaultRecSettings().autoCapture;
+  REC_SETTINGS.autoCapture.panDetect=!REC_SETTINGS.autoCapture.panDetect;recDirty=true;renderAutoCapture();recAutoCommit($('recAutoPanToggle'));
+};
+/* 时间戳设置 */
+$('recTsToggle').onclick=()=>{
+  if(!REC_SETTINGS.timestampOverlay)REC_SETTINGS.timestampOverlay=defaultRecSettings().timestampOverlay;
+  REC_SETTINGS.timestampOverlay.enabled=!REC_SETTINGS.timestampOverlay.enabled;recDirty=true;renderTimestamp();recAutoCommit($('recTsToggle'));
+};
+['recTsStyle','recTsPos','recTsColor'].forEach(id=>$(id).addEventListener('change',()=>{
+  if(!REC_SETTINGS.timestampOverlay)REC_SETTINGS.timestampOverlay=defaultRecSettings().timestampOverlay;
+  const key=id==='recTsStyle'?'style':(id==='recTsPos'?'position':'color');
+  REC_SETTINGS.timestampOverlay[key]=$(id).value;recDirty=true;recAutoCommit($(id));
+}));
+recWatchCommit($('recTsSize'));
+$('recTsSize').addEventListener('input',()=>{
+  if(!REC_SETTINGS.timestampOverlay)REC_SETTINGS.timestampOverlay=defaultRecSettings().timestampOverlay;
+  REC_SETTINGS.timestampOverlay.fontSize=Math.max(12,Math.min(72,Number($('recTsSize').value)||24));
+});
+/* 系统音量 */
+$('recSysAudioToggle').onclick=()=>{
+  if(!REC_SETTINGS.systemAudio)REC_SETTINGS.systemAudio=defaultRecSettings().systemAudio;
+  REC_SETTINGS.systemAudio.enabled=!REC_SETTINGS.systemAudio.enabled;recDirty=true;renderSystemAudio();recAutoCommit($('recSysAudioToggle'));
+};
+/* 程序自动隐藏 / 托盘显示：云端下发后程序立即应用 */
+$('recAutoHideToggle').onclick=()=>{
+  REC_SETTINGS.autoHideEnabled=REC_SETTINGS.autoHideEnabled===false;
+  recDirty=true;renderUiSettings();recAutoCommit($('recAutoHideToggle'));
+};
+recWatchCommit($('recAutoHideSec'));
+$('recAutoHideSec').addEventListener('input',()=>{
+  REC_SETTINGS.autoHideSec=Math.max(1,Math.min(120,Number($('recAutoHideSec').value)||5));
+});
+$('recTrayVisible').onchange=()=>{
+  REC_SETTINGS.trayVisible=$('recTrayVisible').checked;
+  recDirty=true;recAutoCommit($('recTrayVisible'));
+};
+
+/* 时间戳预览：读云端「已保存」配置，从当前时刻起像监控一样实时走字。
+   渲染参数与 ffmpeg drawtext 一致：Consolas 等宽、相同文案/字号/颜色/位置/黑底。 */
+let tsPrevTimer=null, tsPrevImg=null, tsPrevCfg=null, tsPrevStart=0;
+function tsPrevElapsed(ms){
+  const h=Math.floor(ms/3600000),m=Math.floor(ms/60000)%60,s=Math.floor(ms/1000)%60,f=Math.floor(ms)%1000;
+  const p=(n,l)=>String(n).padStart(l,'0');
+  return p(h,2)+':'+p(m,2)+':'+p(s,2)+'.'+p(f,3);
+}
+function tsPrevLocal(d){
+  const p=n=>String(n).padStart(2,'0');
+  return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds());
+}
+function tsPrevDraw(){
+  const canvas=$('tsPreviewCanvas');
+  if(!canvas||!tsPrevImg||!tsPrevCfg)return;
+  const ctx=canvas.getContext('2d'),c=tsPrevCfg,W=canvas.width,H=canvas.height;
+  ctx.drawImage(tsPrevImg,0,0,W,H);
+  if(!c.enabled)return;
+  // 与视频一致：classic/monitor/minimal 用 %{pts:hms} 从 0 走时；date 用 %{localtime} 当前时间
+  const text=c.style==='date'?tsPrevLocal(new Date()):tsPrevElapsed(performance.now()-tsPrevStart);
+  ctx.font=c.size+'px Consolas, "Courier New", monospace';
+  ctx.textBaseline='top';
+  const tw=ctx.measureText(text).width,th=c.size*1.32;
+  let x=16,y=16;
+  if(c.pos==='tr'){x=W-tw-16;y=16;}
+  else if(c.pos==='bl'){x=16;y=H-th-16;}
+  else if(c.pos==='br'){x=W-tw-16;y=H-th-16;}
+  // ffmpeg box=1:boxcolor=black@0.55:boxborderw=8；minimal 方案无黑底
+  if(c.style!=='minimal'){
+    ctx.fillStyle='rgba(0,0,0,0.55)';
+    ctx.fillRect(x-8,y-8,tw+16,th+16);
+  }
+  ctx.fillStyle=c.color;
+  ctx.fillText(text,x,y);
+}
+async function openTsPreview(){
+  if(!REC_CUR){toast('请先打开一台设备');return;}
+  const modal=$('tsPreviewModal');modal.classList.add('on');
+  const msg=$('tsPrevMsg');msg.textContent='正在读取已保存配置…';msg.className='msg';
+  if(tsPrevTimer){clearInterval(tsPrevTimer);tsPrevTimer=null;}
+  try{
+    // 关键：读云端已保存值，而不是界面上尚未保存的改动
+    const {data}=await sb.from('recorder_devices').select('settings').eq('id',REC_CUR.id).maybeSingle();
+    const saved=mergeRecSettings(data&&data.settings).timestampOverlay;
+    if(!tsPrevImg){
+      const img=new Image();
+      await new Promise((res,rej)=>{
+        img.onload=res;img.onerror=()=>rej(new Error('示例图加载失败'));
+        img.src='/assets/crs-timestamp-sample.jpg?cb='+Date.now();
+      });
+      tsPrevImg=img;
+    }
+    const canvas=$('tsPreviewCanvas'),W=tsPrevImg.naturalWidth||1920,H=tsPrevImg.naturalHeight||1080;
+    canvas.width=W;canvas.height=H;
+    tsPrevCfg={
+      enabled:saved.enabled!==false,
+      size:Math.max(12,Math.min(72,Number(saved.fontSize)||24)),
+      style:saved.style||'classic',
+      pos:saved.position||'tl',
+      color:saved.color||'white'
+    };
+    tsPrevStart=performance.now();
+    tsPrevDraw();
+    tsPrevTimer=setInterval(()=>{
+      if(!$('tsPreviewModal').classList.contains('on')){clearInterval(tsPrevTimer);tsPrevTimer=null;return;}
+      tsPrevDraw();
+    },50);
+    msg.textContent=saved.enabled?('已按保存配置实时预览 · '+tsPrevCfg.style+' · '+tsPrevCfg.size+'px · '+tsPrevCfg.color):'时间戳当前为关闭状态（保存开启后新录制会显示）';
+    msg.className='msg ok';
+  }catch(e){msg.textContent='预览失败：'+e.message;msg.className='msg err';}
+}
+$('recTsPreview').onclick=openTsPreview;
+$('tsPrevClose').onclick=()=>$('tsPreviewModal').classList.remove('on');
+$('tsPreviewModal').addEventListener('click',e=>{if(e.target===$('tsPreviewModal'))$('tsPreviewModal').classList.remove('on');});
+
+/* 记录管理：每 5 秒自动同步设备列表 / 当前设备设置 / 文件 / 报错（仅在记录管理 tab 激活时） */
+setInterval(async ()=>{
+  const panel=$('p-recorder');
+  if(!panel||!panel.classList.contains('on')||!sb)return;
+  loadRecDevices();
+  loadRecErrors();
+  if(REC_CUR){
+    try{
+      const {data:d}=await sb.from('recorder_devices').select('*').eq('id',REC_CUR.id).maybeSingle();
+      if(d){
+        REC_CUR=d;
+        $('recDevTitle').textContent=(d.name||d.hostname||'未命名设备');
+        $('recDevMeta').textContent=recDevMetaText(d);
+        const incoming=mergeRecSettings(d.settings);
+        const incomingJson=JSON.stringify(incoming);
+        // 兜底：若有控件因等待云端确认而灰住，只要云端数值已与本地目标一致，立即解锁
+        if(recSavingEls.size && recKeysMatch(incoming,REC_SETTINGS)){
+          REC_SAVED_JSON=incomingJson;recDirty=false;
+          recUnlockAll();
+          recSetMsg('✅ 云端已确认 '+new Date().toLocaleTimeString('zh-CN',{hour12:false}),'ok');
+        }
+        // 只有云端设置确实变化、且当前没有正在提交/正在输入时才刷新，避免打断编辑
+        else if(incomingJson!==REC_SAVED_JSON && !recSavingEls.size && !recEditing){
+          REC_SETTINGS=incoming;REC_SAVED_JSON=incomingJson;recDirty=false;renderRecSettings();
+        }
+      }
+    }catch(_){}
+    loadRecFiles(REC_CUR.id);
+  }
+},5000);
+
+/* ===== 设置项问号教程 ===== */
+const TIP_CONTENT={
+  common:{t:'常用设置',h:'这里是最常用的录制参数，改完按 Enter 或点到别处就会自动保存，设备几秒内生效。'},
+  schedule:{t:'定时录制（高级）',h:'按天或按周，在固定时间段自动录制。视频从开始时间连续录到结束时间；截图/拍照按「间隔」采集。单次最长 4 小时。程序在上课后才启动、只要仍处于时间段内就会自动补录并从当前时刻录到结束时间；启用后时间段外不再自动录制（后台「立即记录」仍可随时触发）。'},
+  timestamp:{t:'时间戳设置',h:'录制时把走动的时钟叠加到画面角落，像监控计时。点「预览」可看实际效果（用已保存配置）。改完新录制才生效，已录视频不受影响。可内置四套方案并可自定义字号、颜色、位置。'},
+  sysaudio:{t:'系统音量',h:'开启后，录屏文件 = 麦克风 + 电脑系统声音；摄像头视频始终只有麦克风。要采到系统声，学校电脑需在声音设置里启用「立体声混音」或装虚拟音频驱动；没有该设备时不会报错，录屏退化成只有麦克风。'},
+  perf:{t:'性能保护',h:'CPU 或内存持续超过阈值时，自动暂停全部录制任务（含定时录制），避免拖垮教室电脑；低于阈值 15 个百分点并持续「恢复确认」秒数后自动继续。暂停/恢复都会静默记入报错日志，不弹窗。'},
+  autocap:{t:'智能截图 Auto Capture',h:'画面内容变化时自动截图，不依赖固定时间。原理：静止时低频采样；一旦变化超过阈值立刻进入高频采样，等画面稳定后才保存「变化完成」的那一帧，不会截到写一半的板书。关键帧分类会区分翻页/书写/平移，写进记录备注。'},
+  delete:{t:'数据删除',h:'云端直删：立即删除云端记录和文件。本地删除：下发指令，设备上线后执行，永久删除本地文件（不进回收站）。可按日期范围或全量操作。删除不可恢复。'},
+  autohide:{t:'程序自动隐藏',h:'程序窗口显示后，若无任何鼠标/键盘操作达到设定秒数，自动隐藏回托盘（默认 5 秒）。关闭开关则永久不自动隐藏，此时下方秒数仍会保存，方便以后重新开启。由云端实时下发，程序立即应用。'},
+  trayvisible:{t:'托盘显示',h:'控制程序图标是否显示在 Windows 托盘。关闭后程序立刻隐藏托盘图标；任意时刻重新开启，程序立即恢复托盘显示。程序启动与运行时都会实时拉取云端状态。'}
+};
+let tipPop=null,tipCur=null;
+function closeTip(){
+  if(tipPop){tipPop.classList.remove('on');tipPop.remove();tipPop=null;}
+  if(tipCur){tipCur.classList.remove('on');tipCur=null;}
+}
+document.addEventListener('click',e=>{
+  const q=e.target.closest('.tip-q');
+  if(!q){ if(tipPop)closeTip(); return; }
+  e.stopPropagation();
+  if(tipCur===q){closeTip();return;}
+  closeTip();
+  const key=q.getAttribute('data-tip'),c=TIP_CONTENT[key];
+  if(!c)return;
+  q.classList.add('on');tipCur=q;
+  tipPop=document.createElement('div');tipPop.className='tip-pop on';
+  tipPop.innerHTML='<button class="tip-close" type="button">✕</button><b>'+c.t+'</b>'+c.h;
+  document.body.appendChild(tipPop);
+  const r=q.getBoundingClientRect();
+  let left=r.right+8,top=r.top-6;
+  if(left+340>window.innerWidth)left=Math.max(8,r.left-338);
+  tipPop.style.left=left+'px';tipPop.style.top=top+'px';
+  tipPop.querySelector('.tip-close').onclick=ev=>{ev.stopPropagation();closeTip();};
+});
+window.addEventListener('resize',closeTip);
+
+/* ===== 文件管理：元数据清单展示 + 按需取回 ===== */
+let FM_FILES=[],FM_TRANSFERS=[],FM_AUTO=[],FM_OPEN={},FM_QUERY='',FM_TARGET='',FM_FETCH=null,FM_TRUNC=false;
+function fmSize(n){
+  const b=Number(n)||0;
+  if(b>=1073741824)return (b/1073741824).toFixed(2)+' GB';
+  if(b>=1048576)return (b/1048576).toFixed(1)+' MB';
+  if(b>=1024)return (b/1024).toFixed(1)+' KB';
+  return b+' B';
+}
+function fmTime(s){
+  const t=Number(s);if(!t)return '';
+  const d=new Date(t*1000);
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+}
+function fmIcon(ext){
+  const e=String(ext||'').toLowerCase();
+  if(['ppt','pptx','pps','ppsx'].includes(e))return{t:'PPT',c:'#d24726'};
+  if(['doc','docx','wps'].includes(e))return{t:'DOC',c:'#2b579a'};
+  if(['xls','xlsx','et','csv'].includes(e))return{t:'XLS',c:'#217346'};
+  if(e==='pdf')return{t:'PDF',c:'#c00000'};
+  if(['jpg','jpeg','png','gif','bmp','webp','svg','heic'].includes(e))return{t:'IMG',c:'#6b5ca5'};
+  if(['mp4','avi','mkv','mov','wmv','flv','m4v'].includes(e))return{t:'VID',c:'#b5651d'};
+  if(['mp3','wav','m4a','aac','flac'].includes(e))return{t:'AUD',c:'#2e8b7a'};
+  if(['zip','rar','7z','tar','gz'].includes(e))return{t:'ZIP',c:'#8a6d3b'};
+  if(['txt','md','rtf','log'].includes(e))return{t:'TXT',c:'#5b7083'};
+  return{t:(e||'FILE').slice(0,4).toUpperCase(),c:'#6b7280'};
+}
+function fmNorm(p){return String(p||'').replace(/\\/g,'/');}
+function fmReadyFor(path){
+  return FM_TRANSFERS.find(t=>fmNorm(t.file_path)===fmNorm(path)&&['ready','downloaded','deleted'].includes(t.status));
+}
+function fmRowHtml(it,depth,showPath){
+  const ico=it.is_dir?{t:'DIR',c:'#f0c419'}:fmIcon(it.ext);
+  const open=it.is_dir&&(FM_OPEN[it.path]===undefined?depth<2:!!FM_OPEN[it.path]);
+  const tr=fmReadyFor(it.path);
+  const act=it.is_dir
+    ?'<span class="fm-meta">'+(open?'▾':'▸')+'</span>'
+    :(tr?(tr.status==='ready'?'<button class="rec-mini" data-dl="'+tr.id+'">下载</button>':'<span class="fm-meta">已取回</span>')
+       :'<button class="rec-mini" data-fetch="'+esc(it.path)+'">取回</button>');
+  return '<div class="fm-row'+(it.is_dir?' dir':'')+'" data-dir="'+esc(it.path)+'">'+
+    '<span class="fm-ico" style="background:'+ico.c+'">'+(it.is_dir?(open?'▾':'▸'):ico.t)+'</span>'+
+    '<span class="fm-main"><span class="fm-name" title="'+esc(it.path)+'">'+esc(it.file_name)+'</span>'+(showPath?'<span class="fm-sub">'+esc(fmNorm(it.path))+'</span>':'')+'</span>'+
+    '<span class="fm-cell">'+(it.is_dir?'':fmSize(it.size_bytes))+'</span>'+
+    '<span class="fm-cell">'+(it.mtime?fmTime(it.mtime):'')+'</span>'+
+    '<span class="fm-cell fm-act">'+act+'</span></div>';
+}
+function renderDeviceFiles(){
+  const list=$('fmList'),stat=$('fmStat');
+  if(!stat||!list)return;
+  stat.textContent=FM_FILES.length?(FM_FILES.length+' 项'+(FM_TRUNC?'（已达上限）':'')):'暂无清单';
+  const q=FM_QUERY.trim().toLowerCase();
+  let html='';
+  if(q){
+    const hits=FM_FILES.filter(x=>!x.is_dir&&(x.file_name.toLowerCase().includes(q)||x.path.toLowerCase().includes(q))).slice(0,300);
+    html=hits.length?hits.map(x=>fmRowHtml(x,0,true)).join(''):'<div class="empty">没有匹配的文件</div>';
+  }else if(!FM_FILES.length){
+    html='<div class="empty">设备在线后自动扫描并上报文件清单<br><span style="font-size:10px">仅显示文件名与路径，不上传内容</span></div>';
+  }else{
+    const byParent=new Map();
+    FM_FILES.forEach(x=>{const p=fmNorm(x.parent);if(!byParent.has(p))byParent.set(p,[]);byParent.get(p).push(x);});
+    const renderBranch=(parent,depth)=>{
+      const items=(byParent.get(parent)||[]).slice().sort((a,b)=>a.is_dir===b.is_dir?a.file_name.localeCompare(b.file_name,'zh'):(a.is_dir?-1:1));
+      return items.map(it=>{
+        const row=fmRowHtml(it,depth,false);
+        if(it.is_dir&&(FM_OPEN[it.path]===undefined?depth<2:!!FM_OPEN[it.path])){
+          return row+renderBranch(fmNorm(it.path),depth+1);
+        }
+        return row;
+      }).join('');
+    };
+    html=renderBranch('',0);
+  }
+  list.innerHTML=html;
+  list.querySelectorAll('[data-dir]').forEach(row=>{
+    const p=row.getAttribute('data-dir');
+    const it=FM_FILES.find(x=>x.path===p);
+    if(it&&it.is_dir)row.onclick=()=>{
+      FM_OPEN[p]=!(FM_OPEN[p]===undefined?true:!!FM_OPEN[p]);
+      renderDeviceFiles();
+    };
+  });
+  list.querySelectorAll('[data-fetch]').forEach(b=>b.onclick=ev=>{
+    ev.stopPropagation();
+    const it=FM_FILES.find(x=>x.path===b.getAttribute('data-fetch'));
+    if(it)fmOpenFetch(it);
+  });
+  list.querySelectorAll('[data-dl]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();fmDownload(Number(b.getAttribute('data-dl')));});
+}
+function fmExpireText(iso){
+  if(!iso)return '';
+  const d=new Date(iso);if(isNaN(d))return '';
+  const days=Math.ceil((d.getTime()-Date.now())/86400000);
+  return days>0?('剩 '+days+' 天'):'已过期';
+}
+function renderBottom(){
+  const box=$('fmBottomList');if(!box)return;
+  const autos=(FM_AUTO||[]).filter(a=>a.status!=='deleted').slice(0,20);
+  const trs=(FM_TRANSFERS||[]).filter(t=>['ready','downloaded','requested','failed'].includes(t.status)).slice(0,20);
+  $('fmNewStat').textContent='('+autos.length+' 新 / '+trs.length+' 取回)';
+  if(!autos.length&&!trs.length){box.innerHTML='<div class="empty" style="padding:8px">暂无新上传或已取回文件</div>';return;}
+  let html='';
+  autos.forEach(a=>{
+    const ico=fmIcon(a.ext);
+    html+='<div class="fm-bottom-row"><span class="fm-ico" style="background:'+ico.c+'">'+ico.t+'</span>'+
+      '<span class="fm-main"><span class="fm-name" title="'+esc(a.path)+'">'+esc(a.file_name)+'</span>'+
+      '<span class="fm-sub">自动上传 · '+fmSize(a.size_bytes)+' · '+fmExpireText(a.expires_at)+'</span></span>'+
+      ((a.status==='ready'||a.status==='downloaded')?'<button class="rec-mini" data-adl="'+a.id+'">下载</button>':'')+
+      '<button class="rec-mini danger" data-adel="'+a.id+'">✕</button></div>';
+  });
+  trs.forEach(t=>{
+    const ext=String(t.file_name||'').split('.').pop()||'';
+    const ico=fmIcon(ext);
+    const label={requested:'等待上传',ready:'可取回',downloaded:'已取回',failed:'失败'}[t.status]||t.status;
+    html+='<div class="fm-bottom-row"><span class="fm-ico" style="background:'+ico.c+'">'+ico.t+'</span>'+
+      '<span class="fm-main"><span class="fm-name">'+esc(t.file_name)+'</span>'+
+      '<span class="fm-sub">'+label+' · '+fmSize(t.size_bytes)+(t.expires_at?' · '+fmExpireText(t.expires_at):'')+'</span></span>'+
+      (t.status==='ready'?'<button class="rec-mini" data-tdl="'+t.id+'">下载</button>':'')+
+      '<button class="rec-mini danger" data-tdel="'+t.id+'">✕</button></div>';
+  });
+  box.innerHTML=html;
+  box.querySelectorAll('[data-adl]').forEach(b=>b.onclick=()=>fmAutoDownload(Number(b.getAttribute('data-adl'))));
+  box.querySelectorAll('[data-adel]').forEach(b=>b.onclick=async()=>{await adminWrite('recorder_auto_file_delete',{id:Number(b.getAttribute('data-adel'))});loadDeviceFiles(FM_TARGET);});
+  box.querySelectorAll('[data-tdl]').forEach(b=>b.onclick=()=>fmDownload(Number(b.getAttribute('data-tdl'))));
+  box.querySelectorAll('[data-tdel]').forEach(b=>b.onclick=async()=>{await adminWrite('recorder_transfer_delete',{id:Number(b.getAttribute('data-tdel'))});loadDeviceFiles(FM_TARGET);});
+}
+const FA_FORMATS=['ppt','pptx','pps','ppsx','doc','docx','wps','xls','xlsx','et','csv','pdf','jpg','jpeg','png','gif','bmp','webp','svg','heic','mp4','avi','mkv','mov','wmv','flv','m4v','mp3','wav','m4a','aac','flac','zip','rar','7z','txt','md','rtf'];
+let FA_CFG=null;
+function renderFileAuto(){
+  if(recSavingEls.size)return; // 云端核对期间不重绘控件，避免打断置灰状态
+  const cfg=FA_CFG||{enabled:true,formats:[],keepDays:7};
+  $('faEnabled').checked=cfg.enabled!==false;
+  $('faKeepDays').value=cfg.keepDays||7;
+  const sel=new Set(cfg.formats||[]);
+  $('faFormats').innerHTML=FA_FORMATS.map(f=>'<label class="fa-opt"><input type="checkbox" data-fmt="'+f+'" '+(sel.has(f)?'checked':'')+'>'+f+'</label>').join('');
+  $('faFormats').querySelectorAll('[data-fmt]').forEach(el=>el.onchange=saveFileAuto);
+}
+function saveFileAuto(){
+  if(!REC_CUR)return;
+  const formats=[...$('faFormats').querySelectorAll('[data-fmt]:checked')].map(x=>x.getAttribute('data-fmt'));
+  const cfg={enabled:$('faEnabled').checked,formats,keepDays:Math.max(1,Math.min(90,Number($('faKeepDays').value)||7))};
+  FA_CFG=cfg;
+  REC_SETTINGS.fileAuto=cfg;
+  recDirty=true;
+  const targets=[$('faEnabled'),$('faKeepDays'),...$('faFormats').querySelectorAll('[data-fmt]')];
+  recAutoCommit(targets);
+}
+async function fmAutoDownload(id){
+  try{
+    const res=await adminWrite('recorder_auto_file_download',{id});
+    if(!res||!res.ok)throw new Error((res&&res.error)||'下载失败');
+    const a=document.createElement('a');a.href=res.url;a.download=res.filename||'file';document.body.appendChild(a);a.click();a.remove();
+    toast('已开始下载，云端副本保留至 '+String(res.expires_at||'').slice(0,10));
+    setTimeout(()=>loadDeviceFiles(FM_TARGET),1200);
+  }catch(e){toast('下载失败：'+e.message,true);}
+}
+async function loadDeviceFiles(id){
+  FM_TARGET=id;FM_OPEN={};
+  try{
+    const [f,r,a,d]=await Promise.all([
+      sb.from('recorder_files').select('path,parent,file_name,ext,size_bytes,mtime,is_dir').eq('device_id',id).order('path').limit(4000),
+      sb.from('recorder_file_transfers').select('*').eq('device_id',id).order('created_at',{ascending:false}).limit(50),
+      sb.from('recorder_auto_files').select('*').eq('device_id',id).order('created_at',{ascending:false}).limit(50),
+      sb.from('recorder_devices').select('settings').eq('id',id).maybeSingle()
+    ]);
+    if(f.error)throw f.error;
+    FM_FILES=f.data||[];FM_TRANSFERS=r.data||[];FM_AUTO=a.data||[];FM_TRUNC=FM_FILES.length>=4000;
+    FA_CFG=(d.data&&d.data.settings&&d.data.settings.fileAuto)||{enabled:true,formats:[],keepDays:7};
+    renderDeviceFiles();renderBottom();renderFileAuto();
+  }catch(e){$('fmStat').textContent='加载失败';}
+}
+$('faEnabled').onchange=saveFileAuto;
+$('faKeepDays').onchange=saveFileAuto;
+$('faToggle').onclick=()=>{const b=$('faBox');const hide=b.style.display==='none';b.style.display=hide?'':'none';$('faToggle').textContent=hide?'收起':'展开';};
+$('fmCleanup').onclick=async()=>{const r=await adminWrite('recorder_cleanup_expired',{});toast('已清理过期文件 '+((r&&r.cleaned)||0)+' 个');loadDeviceFiles(FM_TARGET);};
+function fmOpenFetch(it){
+  FM_FETCH=it;
+  const secs=Math.max(1,Math.ceil((Number(it.size_bytes)||0)/(2*1048576)));
+  const eta=secs>=60?('约 '+Math.floor(secs/60)+' 分 '+(secs%60)+' 秒'):('约 '+secs+' 秒');
+  $('ffInfo').innerHTML='<b>'+esc(it.file_name)+'</b><br>路径：'+esc(it.path)+'<br>大小：'+fmSize(it.size_bytes)+' · 预估取回时间：'+eta+'<br><span style="font-size:10px">按约 2 MB/s 估算，实际取决于网络；仅点击取回后设备才会上传内容</span>';
+  $('ffMsg').textContent='';$('ffMsg').className='msg';
+  $('fileFetchModal').classList.add('on');
+}
+async function fmDownload(id){
+  try{
+    const res=await adminWrite('recorder_transfer_download',{id});
+    if(!res||!res.ok)throw new Error((res&&res.error)||'下载失败');
+    const a=document.createElement('a');a.href=res.url;a.download=res.filename||'file';document.body.appendChild(a);a.click();a.remove();
+    toast(res.policy==='delete'?'已开始下载，云端副本已删除':'已开始下载，云端按所选策略保留');
+    setTimeout(()=>loadDeviceFiles(FM_TARGET),1200);
+  }catch(e){toast('下载失败：'+e.message,true);}
+}
+$('fmRefresh').onclick=async()=>{
+  if(!REC_CUR)return;
+  const ver=String(REC_CUR.app_ver||'');
+  if(/^\d+\.\d+\.\d+$/.test(ver)){
+    const p=ver.split('.').map(Number);
+    const ok=p[0]>1||(p[0]===1&&(p[1]>0||(p[1]===0&&p[2]>=3)));
+    if(!ok){toast('该设备当前为 v'+ver+'，需先升级到 v1.0.3 才支持文件扫描',true);return;}
+  }
+  const btn=$('fmRefresh');btn.disabled=true;btn.textContent='扫描中…';
+  try{
+    const res=await adminWrite('recorder_file_scan',{deviceId:REC_CUR.id});
+    if(!res||!res.ok)throw new Error((res&&res.error)||'下发失败');
+    toast('扫描指令已下发，等待设备上报…');
+    for(let i=0;i<6;i++){
+      await new Promise(r=>setTimeout(r,3000));
+      await loadDeviceFiles(REC_CUR.id);
+      if(FM_FILES.length)break;
+    }
+    toast(FM_FILES.length?('扫描完成，共 '+FM_FILES.length+' 项'):'设备暂未上报清单，请确认设备在线');
+  }catch(e){toast('下发失败：'+e.message,true);}
+  btn.disabled=false;btn.textContent='重新扫描';
+};
+$('fmSearch').oninput=function(){FM_QUERY=this.value;renderDeviceFiles();};
+$('ffCancel').onclick=()=>$('fileFetchModal').classList.remove('on');
+$('fileFetchModal').addEventListener('click',e=>{if(e.target===$('fileFetchModal'))$('fileFetchModal').classList.remove('on');});
+$('ffConfirm').onclick=async()=>{
+  const it=FM_FETCH;if(!it||!REC_CUR)return;
+  const keep=document.querySelector('input[name="ffKeep"]:checked').value;
+  const btn=$('ffConfirm');btn.disabled=true;$('ffMsg').textContent='正在下发取回指令…';$('ffMsg').className='msg';
+  try{
+    const res=await adminWrite('recorder_file_fetch',{deviceId:REC_CUR.id,filePath:it.path,fileName:it.file_name,sizeBytes:it.size_bytes,keepPolicy:keep});
+    if(!res||!res.ok)throw new Error((res&&res.error)||'下发失败');
+    $('fileFetchModal').classList.remove('on');
+    toast('取回指令已下发，设备在线时约数秒内上传');
+    setTimeout(()=>loadDeviceFiles(REC_CUR.id),5000);
+  }catch(e){$('ffMsg').textContent='失败：'+e.message;$('ffMsg').className='msg err';}
+  btn.disabled=false;
+};
+
+/* ===== 第 1 / 4 列设置大项折叠：默认收起，点击展开，状态记在浏览器本地 ===== */
+(function initRecSections(){
+  const LS_KEY='crs_rec_sections_v1';
+  let saved={};try{saved=JSON.parse(localStorage.getItem(LS_KEY)||'{}');}catch(e){saved={};}
+  const cols=document.querySelectorAll('#recDetail .rd-settings-left, #recDetail .rd-settings-right');
+  cols.forEach((col,ci)=>{
+    Array.from(col.querySelectorAll(':scope > .rd-sec')).forEach((sec,si)=>{
+      if(sec.dataset.secReady)return;
+      sec.dataset.secReady='1';
+      const title=sec.querySelector('.rd-sec-title');
+      const key=sec.dataset.sec||((ci?'R':'L')+'-'+(title?title.textContent.trim().replace(/\s+/g,' ').slice(0,24):si));
+      sec.dataset.secKey=key;
+      const head=document.createElement('div');head.className='rd-sec-head';
+      const btn=document.createElement('button');btn.type='button';btn.className='sec-toggle';
+      btn.setAttribute('aria-label','展开或收起');
+      btn.innerHTML='<svg viewBox="0 0 12 12" fill="none"><path d="M2 4.5L6 8.5L10 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      if(title&&title.parentNode===sec){title.parentNode.insertBefore(head,title);head.appendChild(title);}
+      else{const t=document.createElement('h4');t.className='rd-sec-title';t.textContent='快捷操作';head.appendChild(t);}
+      head.appendChild(btn);
+      const body=document.createElement('div');body.className='rd-sec-body';
+      const inner=document.createElement('div');
+      while(head.nextSibling)inner.appendChild(head.nextSibling);
+      body.appendChild(inner);sec.appendChild(body);
+      const setOpen=open=>{sec.classList.toggle('open',!!open);btn.setAttribute('aria-expanded',open?'true':'false');};
+      setOpen(!!saved[key]);   // 默认全部收起
+      const toggle=()=>{const next=!sec.classList.contains('open');setOpen(next);saved[key]=next;try{localStorage.setItem(LS_KEY,JSON.stringify(saved));}catch(e){}};
+      head.addEventListener('click',e=>{
+        if(e.target.closest('.tip-q')||e.target.closest('.tip-pop'))return;
+        if(e.target.closest('button')&&!e.target.closest('.sec-toggle'))return;
+        if(e.target.closest('input,select,textarea,a'))return;
+        toggle();
+      });
+      btn.addEventListener('click',e=>{e.stopPropagation();toggle();});
+    });
+  });
+})();
+
+/* 直接进入后台（已移除设备锁验证） */
+enterAdmin();
+</script>
+</body>
+</html>

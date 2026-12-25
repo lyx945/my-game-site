@@ -3002,9 +3002,26 @@ async function lbLoad(){
       {headers:LB_HEAD, cache:"no-store", signal:lbSignal()});
     if(!res.ok) throw new Error("http "+res.status);
     const rows = await res.json();
-    return rows.map(function(x){
+    const mapped = rows.map(function(x){
       return {id:x.id, n:x.name, s:x.score, acc:x.accuracy, qn:x.qcount, t:lbTime(x.created_at), account_id:x.account_id||null, handle:x.handle||""};
     });
+    const ids = [...new Set(mapped.map(r=>r.account_id).filter(Boolean))];
+    if(ids.length && window.wbAuth){
+      window.wbAuth.profiles(ids).then(function(profs){
+        const roles = {};
+        (profs||[]).forEach(function(p){ if(p && p.role) roles[p.id]=p.role; });
+        window.__lbRoles = Object.assign(window.__lbRoles||{}, roles);
+        // 仅局部补充徽章，不重新触发 lbLoad/showLB，避免无限重绘
+        const rowsEls = document.querySelectorAll("#lb-list .lb-row .nm");
+        mapped.slice(0,20).forEach(function(r, idx){
+          const rl = r.account_id && roles[r.account_id];
+          if((rl==='super_admin'||rl==='admin') && rowsEls[idx] && !rowsEls[idx].querySelector('.wb-role-badge') && window.wbAuth){
+            rowsEls[idx].insertAdjacentHTML('beforeend', window.wbAuth.roleBadgeHtml(rl,true));
+          }
+        });
+      }).catch(function(){});
+    }
+    return mapped;
   }catch(e){
     qhAct('lb_load_fail',{msg:(e&&e.message)||''});
     return lbLocalLoad().sort(function(a,b){ return b.s - a.s; }).slice(0,20);
@@ -3085,7 +3102,9 @@ async function showLB(highlight){
       const accTxt = (r.acc === null || r.acc === undefined) ? "—" :
         (r.acc + "%" + (r.qn ? '<span style="font-size:10px;color:#aaa"> (' + Math.round(r.acc*r.qn/100) + "/" + r.qn + "题)</span>" : ""));
       const scTxt = r.s < 0 ? '<span title="菜鸟榜">🥬</span>' + r.s : r.s;
-      const nmHtml = r.handle ? '<a class="lb-nm-link" href="/'+encodeURIComponent(r.handle)+'" title="查看该玩家个人主页">'+String(r.n).replace(/</g,"&lt;")+'</a>' : String(r.n).replace(/</g,"&lt;");
+      const rl = (window.__lbRoles && r.account_id && window.__lbRoles[r.account_id]) || (r.handle==='lyxadmin'?'super_admin':'');
+      const bHtml = (rl==='super_admin'||rl==='admin') && window.wbAuth && wbAuth.roleBadgeHtml ? wbAuth.roleBadgeHtml(rl,true) : '';
+      const nmHtml = (r.handle ? '<a class="lb-nm-link" href="/'+encodeURIComponent(r.handle)+'" title="查看该玩家个人主页">'+String(r.n).replace(/</g,"&lt;")+'</a>' : String(r.n).replace(/</g,"&lt;")) + bHtml;
       row.innerHTML = '<div class="rank">'+medal+'</div><div class="nm">'+nmHtml+'</div>' +
         '<div class="acc">'+accTxt+'</div><div class="sc">'+scTxt+'</div><div class="dt">'+r.t+'</div>';
       box.appendChild(row);
