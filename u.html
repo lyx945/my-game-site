@@ -1020,7 +1020,7 @@ input:disabled{opacity:.55}
     },60);
   }
 
-  /* 头像：中心方形裁剪为 512×512 WebP；背景：等比缩到宽 ≤1600px JPEG */
+  /* 头像：中心方形裁剪并狠狠压缩到 48×48 WebP（≤4KB）；背景：等比缩到宽 ≤1600px JPEG */
   function processImageFile(file, mode){
     return new Promise(function(resolve,reject){
       if(!file || !file.type || file.type.indexOf('image/')!==0){ reject(new Error('请选择图片文件')); return; }
@@ -1031,20 +1031,36 @@ input:disabled{opacity:.55}
           var cw=im.naturalWidth||im.width, ch=im.naturalHeight||im.height;
           var sx=0, sy=0, sw=cw, sh=ch, dw, dh;
           if(mode==='avatar'){
-            var side=Math.min(cw,ch); sx=Math.floor((cw-side)/2); sy=Math.floor((ch-side)/2); sw=sh=side; dw=dh=512;
+            var side=Math.min(cw,ch); sx=Math.floor((cw-side)/2); sy=Math.floor((ch-side)/2); sw=sh=side; dw=dh=48;
           }else{
             dw=Math.min(1600,cw); dh=Math.round(ch*(dw/cw));
             if(dh>800){ dh=800; dw=Math.round(cw*(dh/ch)); }
           }
           var c=document.createElement('canvas'); c.width=dw; c.height=dh;
-          var ctx=c.getContext('2d'); ctx.drawImage(im,sx,sy,sw,sh,0,0,dw,dh);
+          var ctx=c.getContext('2d');
+          ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='high';
+          ctx.drawImage(im,sx,sy,sw,sh,0,0,dw,dh);
           URL.revokeObjectURL(url);
           var mime=mode==='avatar'?'image/webp':'image/jpeg';
-          c.toBlob(function(blob){
+          if(mode==='avatar'){
+            var probe=document.createElement('canvas');probe.width=probe.height=1;
+            if(probe.toDataURL('image/webp').indexOf('data:image/webp')!==0)mime='image/jpeg';
+          }
+          var toBlob=function(q){ return new Promise(function(ok){ c.toBlob(ok,mime,q); }); };
+          var emit=function(blob){
             if(!blob){ reject(new Error('图片压缩失败')); return; }
             var ext=blob.type==='image/png'?'png':(blob.type==='image/webp'?'webp':'jpg');
-            resolve({blob:blob, ext:ext, mime:blob.type||mime});
-          }, mime, 0.88);
+            resolve({blob:blob, ext:ext, mime:blob.type||mime, size:dw});
+          };
+          if(mode!=='avatar'){ c.toBlob(emit, mime, 0.88); return; }
+          (async function(){
+            var b=null;
+            for(var q of [0.72,0.6,0.5,0.4,0.3]){
+              b=await toBlob(q);
+              if(b && b.size<=4*1024)break;
+            }
+            emit(b);
+          })();
         }catch(err){ URL.revokeObjectURL(url); reject(err); }
       };
       im.onerror=function(){ URL.revokeObjectURL(url); reject(new Error('图片读取失败')); };
@@ -1154,7 +1170,7 @@ input:disabled{opacity:.55}
               '<button type="button" class="btn gold" id="btnPickAvatar" style="padding:11px 24px;font-size:14px;font-weight:700">📷 更换头像</button>'+
               '<button type="button" class="btn" id="btnRandomAvatar">🎲 随机换个头像</button>'+
             '</div>'+
-            '<div class="hint" style="margin-top:8px">支持 JPG / PNG / WebP，自动裁剪正方形并压缩 · 点头像也能换</div>'+
+            '<div class="hint" style="margin-top:8px">支持 JPG / PNG / WebP，自动裁剪为 48×48 并极限压缩（≤4KB）· 点头像也能换</div>'+
             '<input type="file" id="sAvatar" accept="image/*" style="display:none">'+
           '</div>'+
         '</div>'+

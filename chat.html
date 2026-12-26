@@ -3914,8 +3914,8 @@ function setProfileAvatar(el,acct,name){
   }else{el.style.background=colorOf(acct?acct.id:(name||'?'));el.textContent=(name||'?').charAt(0).toUpperCase();}
 }
 
-// 头像处理：居中裁剪 1:1 → 缩放 → WebP 循环压缩到 ≤16KB
-const AVATAR_TARGET=16*1024;
+// 头像处理：居中裁剪 1:1 → 48×48 WebP 循环压缩到 ≤4KB
+const AVATAR_TARGET=4*1024; // 48×48 极限压缩，单张头像不超过 4KB
 async function processAvatarToWebP(file){
   if(!file.type.startsWith('image/'))throw new Error('请选择图片文件');
   const dataUrl=await new Promise((res,rej)=>{
@@ -3924,28 +3924,23 @@ async function processAvatarToWebP(file){
   const img=await new Promise((res,rej)=>{
     const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('图片解析失败'));i.src=dataUrl;
   });
-  // 居中裁剪正方形（取短边）
+  // 居中裁剪正方形（取短边）→ 狠狠压缩到 48×48
   const side=Math.min(img.naturalWidth,img.naturalHeight);
   const sx=(img.naturalWidth-side)/2, sy=(img.naturalHeight-side)/2;
-  let size=256;
+  const size=48;
   const canvas=document.createElement('canvas');canvas.width=size;canvas.height=size;
   const ctx=canvas.getContext('2d');
-  const draw=()=>{ctx.clearRect(0,0,size,size);ctx.drawImage(img,sx,sy,side,side,0,0,size,size);};
-  draw();
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+  ctx.drawImage(img,sx,sy,side,side,0,0,size,size);
   // B16: WebP 支持检测，不支持时降级 JPEG
   const probe=document.createElement('canvas');probe.width=1;probe.height=1;
   const webpOK=probe.toDataURL('image/webp').indexOf('data:image/webp')===0;
   const mime=webpOK?'image/webp':'image/jpeg';
   const toBlob=(q)=>new Promise(res=>canvas.toBlob(res,mime,q));
-  let blob=await toBlob(0.82);
-  // 先降质量，再降尺寸，直到 ≤16KB
+  let blob=null;
   for(const q of [0.72,0.6,0.5,0.4,0.3,0.2,0.1]){
-    if(!blob||blob.size<=AVATAR_TARGET)break;
     blob=await toBlob(q);
-  }
-  while(blob&&blob.size>AVATAR_TARGET&&size>64){
-    size=Math.round(size*0.8);canvas.width=size;canvas.height=size;draw();
-    blob=await toBlob(0.5);
+    if(blob&&blob.size<=AVATAR_TARGET)break;
   }
   if(!blob)throw new Error('头像压缩失败');
   return {blob,size:blob.size,side:size,mime};
@@ -4198,7 +4193,7 @@ async function handleAvatarFile(file){
   if(!file.type.startsWith('image/')){toast('头像请选择图片');return;}
   if(file.size>10*1024*1024){toast('原图不能超过 10MB');return;}
   try{
-    // 自动：居中裁剪 1:1 → WebP 压缩到 ≤16KB（用户无需操作）
+    // 自动：居中裁剪 1:1 → 48×48 WebP 压缩到 ≤4KB（用户无需操作）
     const {blob,size,mime}=await processAvatarToWebP(file); // B16: 兼容降级后的 mime
     const ext=mime==='image/webp'?'webp':'jpg';
     const path=`avatar/${myId}/${crypto.randomUUID?crypto.randomUUID():Date.now()}.${ext}`;
