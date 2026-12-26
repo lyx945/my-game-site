@@ -377,10 +377,11 @@ html[data-qh-theme="dark"] .sw i{background:#3a342c}
   <section id="gate" class="screen hidden">
     <div class="gate">
       <div class="lock">🔐</div>
-      <h2>先用悄悄话账号登录</h2>
-      <p class="desc">直播与「悄悄话」共用同一套账号。在这里登录后，两边身份、头像、个人简介和私聊都是通的。</p>
-      <div class="hint">还没有账号？点下方按钮用手机号验证码或微信一键注册，无需申请审核。登录后与「悄悄话」身份、头像、私聊完全互通。</div>
-      <button class="btn btn-gold" id="lgBtn" style="width:100%;margin-top:6px">手机号 / 微信一键登录注册</button>
+      <h2>请先登录后再进入直播</h2>
+      <p class="desc">直播仅限已注册并登录的账号使用，不提供在本页创建账号。只有登录后才能开播、观看与发弹幕。</p>
+      <div class="hint">直播与「悄悄话」共用同一套账号，请先在「悄悄话」或主站用手机号 / 微信完成登录注册，再回来刷新即可。</div>
+      <a class="btn btn-gold" href="/chat.html" style="width:100%;margin-top:6px;display:block;text-align:center;text-decoration:none">去悄悄话登录 →</a>
+      <button class="btn" id="lgBtn" style="width:100%;margin-top:10px">我已登录，刷新状态</button>
       <div style="margin-top:14px;text-align:center"><a href="/" style="color:var(--muted);font-size:12px;text-decoration:none">返回首页 →</a></div>
     </div>
   </section>
@@ -804,8 +805,8 @@ html[data-qh-theme="dark"] .sw i{background:#3a342c}
 
   /* ================= 登录 ================= */
   function doLogin(){
-    if(window.wbAuth){wbAuth.goLogin('live.html');return;}
-    toast('登录组件未就绪，请刷新页面重试',true);
+    /* 直播页不提供创建账号：仅刷新并重新读取统一登录态 */
+    location.reload();
   }
 
   /* ================= 设备枚举 ================= */
