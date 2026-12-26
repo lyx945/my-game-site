@@ -2500,10 +2500,13 @@ function notifyJoin(d,ch){
 }
 function makePeerFor(viewerId,initialQTier){
   var old=state.peers.get(viewerId);
+  var prevQ=(old&&old._qReq&&qTierExists(old._qReq.tier))?old._qReq:null;
   if(old){try{old.close();}catch(e){}state.peers.delete(viewerId);}
   var pc=new RTCPeerConnection(iceConfig());
   pc._createdAt=Date.now();pc._pending=[];state.peers.set(viewerId,pc);
-  if(initialQTier&&qTierExists(initialQTier))pc._qReq={tier:String(initialQTier),mode:'tier'};
+  // 触发中转重建连接时，继续沿用该观众之前选择的清晰度，不被重置
+  var q0=initialQTier&&qTierExists(initialQTier)?String(initialQTier):(prevQ?String(prevQ.tier):'');
+  if(q0)pc._qReq={tier:qSnapTierKey(qTier(q0).h,state.qualityTier),mode:(prevQ&&prevQ.mode)||'tier'};
   try{
     var at=currentAudioTrack(),vt2=currentVideoTrack(),ms=new MediaStream();
     if(at){ms.addTrack(at);pc._a=pc.addTrack(at,ms);}
@@ -3864,7 +3867,6 @@ $('qualityBtn').addEventListener('click',function(e){
   if(state.role!=='viewer')return;
   renderViewerQMenu();$('qualityPanel').classList.toggle('open');$('dmPanel').classList.remove('open');$('netPanel').classList.remove('open');
 });
-$('qualityPanel').addEventListener('click',function(e){e.stopPropagation();});
 document.addEventListener('click',function(e){if(!e.target.closest('#qualityPanel')&&!e.target.closest('#qualityBtn'))$('qualityPanel').classList.remove('open');});
 $('hqDockBtn').addEventListener('click',function(){$('hostQModal').classList.add('open');});
 $('hostQDone').addEventListener('click',function(){
