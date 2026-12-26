@@ -616,6 +616,35 @@
     window.addEventListener('resize', menu._onResize, { passive: true });
   }
 
+  var SB_URL = 'https://znqiksqldqthcnlbrwzi.supabase.co';
+  function rest(path, method, body) {
+    var headers = { 'apikey': KEY, 'Authorization': 'Bearer ' + KEY, 'Content-Type': 'application/json' };
+    var tok = ls(LS_TOKEN);
+    if (tok) headers['x-crs-session'] = tok;
+    return fetch(SB_URL + '/rest/v1/' + path, {
+      method: method || 'GET', headers: headers,
+      body: body === undefined ? undefined : JSON.stringify(body)
+    }).then(function (r) {
+      if (!r.ok) return r.text().then(function (t) { return { data: null, error: 'HTTP ' + r.status + ' ' + t.slice(0, 160) }; });
+      return r.text().then(function (t) { return { data: t ? JSON.parse(t) : null, error: null }; });
+    }).catch(function (e) { return { data: null, error: String(e && e.message || e) }; });
+  }
+  var SYS_FAQ = [
+    { keys: ['忘记密码','忘了密码','密码忘了','找回密码','密码忘记','重置密码'], answer: '您好，如果您忘记了登录密码，请通过站长邮箱联系站长协助处理。站长邮箱：2442311042@qq.com。' },
+    { keys: ['有效期','过期','删除','会删','保留多久','保存多久','文件还在','自动清除','清理'], answer: '您好，关于文件保存：本网站的文件没有设置有效期，上传到私聊或公共大厅的文件会一直保存，不会被系统自动删除。请您放心使用。' },
+    { keys: ['邮箱','联系','QQ','邮件','站长'], answer: '您好，感谢咨询！站长的联系邮箱是：2442311042@qq.com。您可以通过该邮箱联系站长，我们会尽快回复您。' }
+  ];
+  function sysAutoReply(text) {
+    var t = String(text || '').toLowerCase();
+    for (var i = 0; i < SYS_FAQ.length; i++) {
+      if (SYS_FAQ[i].keys.some(function (k) { return t.indexOf(k.toLowerCase()) >= 0; })) return SYS_FAQ[i].answer;
+    }
+    return '您好，我是系统助手。您可以咨询：站长邮箱、忘记密码、文件保存有效期等常见问题，我会自动为您解答。其他问题请留邮箱，站长看到后会联系您。';
+  }
+  function readSeenIds(uid) { try { var a = JSON.parse(ls('wb_sys_seen_' + uid) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  function writeSeenIds(uid, ids) { try { ls('wb_sys_seen_' + uid, JSON.stringify(ids)); } catch (e) {} }
+
+  var openBellFn = null;
   function mountAccountWidget(opts) {
     opts = opts || {};
     if (document.getElementById('wbUniWidget')) return;
@@ -649,7 +678,35 @@
       '.wb-uni-ico{width:28px;height:28px;border-radius:9px;background:rgba(216,180,108,.12);display:grid;place-items:center;font-size:14px;flex:0 0 auto}',
       '.wb-uni-t{font-weight:600;color:#f0ebe3;line-height:1.4}',
       '.wb-uni-b{color:#9e9589;margin-top:3px;line-height:1.45;font-size:12px}',
-      '.wb-uni-time{color:#7c7367;font-size:11px;margin-top:4px}'
+      '.wb-uni-time{color:#7c7367;font-size:11px;margin-top:4px}',
+      '.wb-uni-tabs{display:flex;gap:4px;background:rgba(255,255,255,.06);border-radius:9px;padding:3px;margin-left:auto}',
+      '.wb-uni-tabs button{border:none;background:transparent;color:#9e9589;font-size:11.5px;padding:4px 9px;border-radius:7px;cursor:pointer}',
+      '.wb-uni-tabs button.on{background:rgba(216,180,108,.2);color:#f0ebe3;font-weight:600}',
+      '.wb-uni-send{display:flex;gap:7px;padding:10px;border-top:1px solid rgba(216,180,108,.16)}',
+      '.wb-uni-send input{flex:1;min-width:0;border:1px solid rgba(216,180,108,.3);background:rgba(255,255,255,.05);color:#f0ebe3;border-radius:9px;padding:8px 10px;font-size:12px;outline:none}',
+      '.wb-uni-send button{border:none;border-radius:9px;background:#d8b46c;color:#1b1612;font-size:12px;font-weight:700;padding:0 13px;cursor:pointer}',
+      '.wb-uni-msg{margin:7px 0;display:flex;flex-direction:column}',
+      '.wb-uni-msg.user{align-items:flex-end}.wb-uni-msg.sys{align-items:flex-start}',
+      '.wb-uni-msg .b{max-width:86%;padding:8px 11px;border-radius:11px;font-size:12px;line-height:1.55;white-space:pre-wrap;word-break:break-word}',
+      '.wb-uni-msg.user .b{background:rgba(216,180,108,.22);color:#f0ebe3}',
+      '.wb-uni-msg.sys .b{background:rgba(255,255,255,.06);color:#e6dccb}',
+      'html[data-qh-theme="light"] #wbUniWidget .wb-uni-drop{background:#fffdf8;border-color:#e8e3d6;color:#211c17;box-shadow:0 20px 60px rgba(33,28,23,.18)}',
+      'html[data-qh-theme="light"] #wbUniWidget .wb-uni-dhead{border-bottom-color:#eee8db;color:#211c17}',
+      'html[data-qh-theme="light"] #wbUniWidget .wb-uni-tabs{background:#f2efe6}',
+      'html[data-qh-theme="light"] #wbUniWidget .wb-uni-tabs button{color:#7a7369}',
+      'html[data-qh-theme="light"] #wbUniWidget .wb-uni-tabs button.on{background:#f5ebd6;color:#8a6928}',
+      'html[data-qh-theme="light"] #wbUniWidget .wb-uni-item{border-bottom-color:#f0ece2}',
+      'html[data-qh-theme="light"] #wbUniWidget .wb-uni-item.unread{background:#faf6ec}',
+      'html[data-qh-theme="light"] #wbUniWidget .wb-uni-item:hover{background:#f5ebd6}',
+      'html[data-qh-theme="light"] #wbUniWidget .wb-uni-t{color:#211c17}',
+      'html[data-qh-theme="light"] #wbUniWidget .wb-uni-b{color:#6d665c}',
+      'html[data-qh-theme="light"] #wbUniWidget .wb-uni-time{color:#9a9287}',
+      'html[data-qh-theme="light"] #wbUniWidget .wb-uni-ico{background:#f5ebd6}',
+      'html[data-qh-theme="light"] #wbUniWidget .wb-uni-send{border-top-color:#eee8db}',
+      'html[data-qh-theme="light"] #wbUniWidget .wb-uni-send input{background:#f7f5f0;border-color:#e2dac8;color:#211c17}',
+      'html[data-qh-theme="light"] #wbUniWidget .wb-uni-send button{background:#a8853d;color:#fff}',
+      'html[data-qh-theme="light"] #wbUniWidget .wb-uni-msg.user .b{background:#f5ebd6;color:#211c17}',
+      'html[data-qh-theme="light"] #wbUniWidget .wb-uni-msg.sys .b{background:#f2f0e8;color:#453e35}'
     ].join('\n');
     document.head.appendChild(style);
 
@@ -662,8 +719,58 @@
     } else { document.body.appendChild(wrap); }
     wrap.innerHTML = '<button type="button" class="wb-uni-bell" id="wbUniBell" title="通知" style="display:none">🔔<span class="wb-uni-dot" id="wbUniDot"></span></button>'
       + '<button type="button" class="wb-uni-pill" id="wbUniPill" title="账号菜单：个人主页 / 退出登录"><span class="wb-uni-av" id="wbUniAv">L</span><span class="wb-uni-name" id="wbUniName">登录</span><span style="font-size:10px;color:#b8ae9f;margin-left:-2px">▾</span></button>'
-      + '<div class="wb-uni-drop" id="wbUniDrop"><div class="wb-uni-dhead"><span>消息通知</span><button type="button" id="wbUniReadAll">全部已读</button></div><div class="wb-uni-list" id="wbUniList"></div></div>';
-    var lastUnread = 0, bellInflight = null, lastBellAt = 0;
+      + '<div class="wb-uni-drop" id="wbUniDrop"><div class="wb-uni-dhead"><span id="wbUniHeadTitle">消息通知</span><div class="wb-uni-tabs"><button type="button" data-bell-tab="notify" class="on">通知</button><button type="button" data-bell-tab="system">系统消息</button><button type="button" data-bell-tab="assistant">系统助手</button></div><button type="button" id="wbUniReadAll">全部已读</button></div>'
+      + '<div class="wb-uni-list" id="wbUniList"></div><div class="wb-uni-assistant" id="wbUniAssistant" style="display:none"><div class="wb-uni-list" id="wbUniChat"></div><div class="wb-uni-send"><input id="wbUniAsk" maxlength="2000" placeholder="咨询站长邮箱 / 密码 / 文件保存…"><button type="button" id="wbUniAskBtn">发送</button></div></div></div>';
+    var lastUnread = 0, bellInflight = null, lastBellAt = 0, bellTab = 'notify';
+    var bellData = { notices: [], sysNotices: [], sysChats: [], unreadNotify: 0 };
+    function sysUnreadCount(acc) {
+      if (!acc) return 0;
+      var seen = readSeenIds(acc.id), n = 0;
+      (bellData.sysNotices || []).forEach(function (x) { if (seen.indexOf(String(x.id)) < 0) n++; });
+      var chatSeen = Number(ls('wb_syschat_seen_' + acc.id) || 0);
+      (bellData.sysChats || []).forEach(function (c) {
+        if (c.role === 'system' && new Date(c.created_at).getTime() > chatSeen) n++;
+      });
+      return n;
+    }
+    function updateBellDot() {
+      var total = (bellData.unreadNotify || 0) + sysUnreadCount(account());
+      lastUnread = total;
+      var dot = document.getElementById('wbUniDot');
+      if (dot) { dot.style.display = total ? 'flex' : 'none'; dot.textContent = total > 99 ? '99+' : String(total); }
+    }
+    function markSystemSeen() {
+      var acc = account(); if (!acc) return;
+      writeSeenIds(acc.id, (bellData.sysNotices || []).map(function (x) { return String(x.id); }));
+      ls('wb_syschat_seen_' + acc.id, String(Date.now()));
+      updateBellDot();
+    }
+    function openBell() {
+      if (!isLoggedIn()) { goLogin(); return; }
+      var d = document.getElementById('wbUniDrop');
+      if (d) { d.classList.add('on'); fitDrop(); }
+      document.body.classList.add('wb-bell-open');
+      loadBell(true);
+    }
+    openBellFn = openBell;
+    function switchBellTab(tab) {
+      bellTab = tab;
+      wrap.querySelectorAll('[data-bell-tab]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-bell-tab') === tab); });
+      document.getElementById('wbUniReadAll').style.display = tab === 'assistant' ? 'none' : '';
+      document.getElementById('wbUniHeadTitle').textContent = tab === 'notify' ? '消息通知' : (tab === 'system' ? '系统消息' : '系统助手');
+      document.getElementById('wbUniList').style.display = tab === 'assistant' ? 'none' : '';
+      document.getElementById('wbUniAssistant').style.display = tab === 'assistant' ? '' : 'none';
+      if (tab === 'system') {
+        var acc = account(); if (acc) writeSeenIds(acc.id, (bellData.sysNotices || []).map(function (x) { return String(x.id); }));
+        updateBellDot();
+      }
+      if (tab === 'assistant') {
+        var a2 = account(); if (a2) ls('wb_syschat_seen_' + a2.id, String(Date.now()));
+        updateBellDot();
+        renderBellContent();
+        setTimeout(function () { var i = document.getElementById('wbUniAsk'); if (i) i.focus(); }, 60);
+      } else renderBellContent();
+    }
     function renderPill() {
       var acc = isLoggedIn() ? account() : null;
       var av = document.getElementById('wbUniAv');
@@ -671,14 +778,28 @@
       if (acc && acc.avatar_url) av.innerHTML = '<img src="' + esc(acc.avatar_url) + '" alt="">';
       else { av.textContent = acc ? String(acc.username || 'U').slice(0, 1).toUpperCase() : 'L'; }
       document.getElementById('wbUniBell').style.display = acc ? 'grid' : 'none';
-      if (!acc) { document.getElementById('wbUniDrop').classList.remove('on'); document.getElementById('wbUniDot').style.display = 'none'; closeAccountMenu(); }
+      if (!acc) { document.getElementById('wbUniDrop').classList.remove('on'); document.getElementById('wbUniDot').style.display = 'none'; closeAccountMenu(); document.body.classList.remove('wb-bell-open'); }
     }
 
-    function renderList(data) {
+    function renderBellContent() {
       var box = document.getElementById('wbUniList');
-      var list = (data && data.list) || [];
+      var chat = document.getElementById('wbUniChat');
+      if (!box || !chat) return;
+      if (bellTab === 'assistant') {
+        var rows = bellData.sysChats || [];
+        chat.innerHTML = rows.length ? rows.map(function (c) {
+          return '<div class="wb-uni-msg ' + (c.role === 'system' ? 'sys' : 'user') + '"><div class="b">' + esc(c.content || '') + '</div></div>';
+        }).join('') : '<div style="padding:24px;text-align:center;color:#9e9589;font-size:12.5px">您好，我是系统助手<br>可咨询站长邮箱、密码、文件保存等问题</div>';
+        chat.scrollTop = chat.scrollHeight;
+        return;
+      }
+      var list = bellTab === 'system'
+        ? (bellData.sysNotices || []).map(function (n) {
+            return { id: 'sysnotice_' + n.id, kind: 'system', title: '📢 系统通告', body: n.content || '', created_at: n.created_at, read_at: '1', link: '' };
+          })
+        : (bellData.list || []);
       var icons = { follow: '👤', security: '🛡', merge: '🔄', group: '👥', system: '🔔' };
-      if (!list.length) { box.innerHTML = '<div style="padding:28px;text-align:center;color:#9e9589;font-size:12.5px">暂无通知</div>'; return; }
+      if (!list.length) { box.innerHTML = '<div style="padding:28px;text-align:center;color:#9e9589;font-size:12.5px">' + (bellTab === 'system' ? '暂无系统通告' : '暂无通知') + '</div>'; return; }
       box.innerHTML = list.map(function (n) {
         var extra = '';
         if (n.kind === 'admin_apply') {
@@ -707,55 +828,56 @@
           var act = btn.getAttribute('data-apply-act'), aid = btn.getAttribute('data-aid');
           btn.disabled = true; btn.textContent = '处理中…';
           api('review_admin_apply', { applyId: aid, decision: act }).then(function (r) {
-            if (r && r.ok) {
-              uniToast(act === 'approve' ? '已批准，对方已升级为普通管理员' : '已驳回该申请');
-              loadBell();
-            } else {
-              uniToast((r && r.error) || '处理失败');
-              loadBell();
-            }
-          }).catch(function () { btn.disabled = false; loadBell(); });
+            if (r && r.ok) uniToast(act === 'approve' ? '已批准，对方已升级为普通管理员' : '已驳回该申请');
+            else uniToast((r && r.error) || '处理失败');
+            loadBell(true);
+          }).catch(function () { btn.disabled = false; loadBell(true); });
         };
       });
       box.querySelectorAll('.wb-uni-item').forEach(function (el) {
         el.onclick = function () {
+          if (bellTab === 'system') return;
           var link = el.getAttribute('data-link');
-          api('mark_notifications_read', { ids: [el.getAttribute('data-id')] }).then(function(){ loadBell(true); });
+          api('mark_notifications_read', { ids: [el.getAttribute('data-id')] }).then(function () { loadBell(true); });
           if (link && el.getAttribute('data-kind') !== 'admin_apply') {
             try { var u = new URL(link, location.origin); if (u.origin === location.origin) location.href = u.pathname + u.search; } catch (e) {}
           }
         };
       });
     }
-
     function loadBell(force) {
       if (!isLoggedIn()) return Promise.resolve();
       if (bellInflight) return bellInflight;
       if (!force && Date.now() - lastBellAt < 8000) return Promise.resolve();
       lastBellAt = Date.now();
-      bellInflight = api('my_notifications').then(function (r) {
-        if (!r || !r.ok) return r;
-        lastUnread = r.unread || 0;
-        var dot = document.getElementById('wbUniDot');
-        dot.style.display = lastUnread ? 'flex' : 'none';
-        dot.textContent = lastUnread > 99 ? '99+' : String(lastUnread);
-        renderList(r);
+      var acc = account();
+      bellInflight = Promise.all([
+        api('my_notifications'),
+        rest('system_notices?select=*&order=created_at.desc&limit=100', 'GET'),
+        acc ? rest('sys_chats?select=*&owner_id=eq.' + encodeURIComponent(acc.id) + '&order=created_at.asc&limit=200', 'GET') : Promise.resolve({ data: [] })
+      ]).then(function (all) {
+        var r = all[0] || {};
+        bellData = { list: (r && r.list) || [], unreadNotify: (r && r.unread) || 0,
+          sysNotices: (all[1] && all[1].data) || [], sysChats: (all[2] && all[2].data) || [] };
+        updateBellDot();
+        renderBellContent();
         return r;
       }).catch(function () {}).then(function (r) { bellInflight = null; return r; });
       return bellInflight;
     }
-
     document.getElementById('wbUniPill').onclick = function (e) {
       e.stopPropagation();
+      document.body.classList.remove('wb-bell-open');
       if (isLoggedIn()) { document.getElementById('wbUniDrop').classList.remove('on'); openAccountMenu(this); } else goLogin();
     };
     document.getElementById('wbUniBell').onclick = function (e) {
       e.stopPropagation();
       var d = document.getElementById('wbUniDrop');
       d.classList.toggle('on');
+      document.body.classList.toggle('wb-bell-open', d.classList.contains('on'));
       if (d.classList.contains('on')) {
         fitDrop();
-        loadBell();
+        loadBell(true);
       }
     };
     function fitDrop(){
@@ -768,13 +890,36 @@
       }
     }
     window.addEventListener('resize',fitDrop);
+    wrap.querySelectorAll('[data-bell-tab]').forEach(function (b) {
+      b.onclick = function (e) { e.stopPropagation(); switchBellTab(b.getAttribute('data-bell-tab')); };
+    });
     document.getElementById('wbUniReadAll').onclick = function (e) {
       e.stopPropagation();
+      markSystemSeen();
       api('mark_notifications_read', {}).then(function(){ loadBell(true); });
     };
+    function sendSysAsk() {
+      var inp = document.getElementById('wbUniAsk');
+      if (!inp) return;
+      var text = String(inp.value || '').trim();
+      if (!text || !isLoggedIn()) return;
+      var acc = account();
+      inp.value = '';
+      var body = { owner_id: acc.id, owner_name: acc.username || '用户', role: 'user', content: text.slice(0, 2000) };
+      rest('sys_chats', 'POST', body).then(function (r1) {
+        if (r1.error) { inp.value = text; uniToast('发送失败：' + r1.error); return; }
+        return rest('sys_chats', 'POST', { owner_id: acc.id, owner_name: '系统', role: 'system', content: sysAutoReply(text) });
+      }).then(function (r2) {
+        if (r2 && r2.error) uniToast('自动回复失败：' + r2.error);
+        ls('wb_syschat_seen_' + acc.id, String(Date.now()));
+        loadBell(true);
+      });
+    }
+    document.getElementById('wbUniAskBtn').onclick = function (e) { e.stopPropagation(); sendSysAsk(); };
+    document.getElementById('wbUniAsk').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendSysAsk(); } });
     document.addEventListener('click', function (e) {
       var d = document.getElementById('wbUniDrop');
-      if (d && !wrap.contains(e.target)) d.classList.remove('on');
+      if (d && !wrap.contains(e.target)) { d.classList.remove('on'); document.body.classList.remove('wb-bell-open'); }
     });
     window.addEventListener('wb-auth-changed', function () { renderPill(); loadBell(); });
     renderPill();
@@ -819,7 +964,9 @@
     prewarmMyProfile: prewarmMyProfile, fetchProfileBundle: fetchProfileBundle,
     getCachedProfileBundle: getCachedProfileBundle, markProfileCacheDirty: markProfileCacheDirty,
     prefetchHtmlPath: prefetchHtmlPath, openAccountMenu: openAccountMenu, closeAccountMenu: closeAccountMenu,
-    mountAccountWidget: mountAccountWidget, roleBadgeHtml: roleBadgeHtml
+    mountAccountWidget: mountAccountWidget, roleBadgeHtml: roleBadgeHtml,
+    openBell: function () { if (openBellFn) return openBellFn(); if (isLoggedIn()) goLogin(); },
+    refreshBell: function () { return loadBell(true); }
   };
 
   /* 模块就绪时广播一次，让早于 defer 脚本执行的内联脚本刷新登录按钮 */
