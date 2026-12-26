@@ -173,29 +173,29 @@ try{var __ks=[];for(var __i=0;__i<localStorage.length;__i++){var __k=localStorag
   @media(max-width:640px){.dm-item{font-size:13px}}
 
   .host-chip{position:absolute;left:10px;top:10px;z-index:6;display:flex;align-items:center;gap:8px;
-    background:rgba(13,11,9,.7);border:1px solid var(--line);border-radius:999px;padding:4px 12px 4px 4px;
+    background:rgba(13,11,9,.78);border:1px solid var(--ov-line);border-radius:999px;padding:4px 12px 4px 4px;
     cursor:pointer;backdrop-filter:blur(6px);max-width:calc(100% - 150px);transition:border-color .2s}
   .host-chip:hover{border-color:var(--gold)}
   .host-chip .av{width:26px;height:26px;border-radius:50%;background:var(--gold-dim);color:#1a150e;
     display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex:0 0 26px;overflow:hidden}
   .host-chip .av img{width:100%;height:100%;object-fit:cover}
-  .host-chip .nm{font-size:12.5px;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .host-chip .nm{font-size:12.5px;color:var(--ov-fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .host-chip .tag{font-size:10px;color:#ff8b8e;border:1px solid rgba(229,72,77,.5);border-radius:4px;padding:1px 4px}
 
   .top-tools{position:absolute;right:10px;top:10px;z-index:7;display:flex;gap:7px}
-  .tool-btn{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:rgba(13,11,9,.7);
-    color:var(--fg);display:flex;align-items:center;justify-content:center;font-size:14px;backdrop-filter:blur(6px);
+  .tool-btn{width:34px;height:34px;border-radius:9px;border:1px solid var(--ov-line);background:rgba(13,11,9,.78);
+    color:var(--ov-fg);display:flex;align-items:center;justify-content:center;font-size:14px;backdrop-filter:blur(6px);
     transition:all .18s;padding:0}
   .tool-btn:hover{border-color:var(--gold);color:var(--gold)}
-  .tool-btn.off{color:#8a8377;border-color:rgba(255,255,255,.14)}
+  .tool-btn.off{color:var(--ov-muted);border-color:rgba(255,255,255,.14)}
 
   .video-hint{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
-    gap:8px;color:#8a8377;font-size:13px;text-align:center;padding:20px;line-height:1.8;z-index:2}
+    gap:8px;color:var(--ov-muted);font-size:13px;text-align:center;padding:20px;line-height:1.8;z-index:2}
   .video-hint b{color:var(--gold);font-weight:500}
   .video-hint .big{font-size:34px;opacity:.35;margin-bottom:2px}
 
-  .viewer-badge{position:absolute;right:10px;bottom:60px;background:rgba(13,11,9,.7);border:1px solid var(--line);
-    border-radius:999px;padding:5px 11px;font-size:11.5px;color:var(--gold);z-index:6;backdrop-filter:blur(6px)}
+  .viewer-badge{position:absolute;right:10px;bottom:60px;background:rgba(13,11,9,.78);border:1px solid var(--ov-line);
+    border-radius:999px;padding:5px 11px;font-size:11.5px;color:#e8c87a;z-index:6;backdrop-filter:blur(6px)}
 
   .pip{position:absolute;right:10px;bottom:104px;width:132px;aspect-ratio:16/9;z-index:5;border-radius:9px;
     overflow:hidden;border:1px solid var(--line);background:#000;box-shadow:0 8px 22px rgba(0,0,0,.5)}
@@ -211,13 +211,27 @@ try{var __ks=[];for(var __i=0;__i<localStorage.length;__i++){var __k=localStorag
   /* 弹幕输入条 */
   .dm-bar{position:absolute;left:0;right:0;bottom:0;z-index:7;display:flex;gap:8px;align-items:center;
     padding:8px 10px;background:linear-gradient(0deg,rgba(0,0,0,.72),rgba(0,0,0,0))}
-  .dm-bar input{flex:1;min-width:0;background:rgba(13,11,9,.82);border:1px solid var(--line);border-radius:999px;
-    padding:9px 15px;color:var(--fg);outline:none;font-size:12.5px;backdrop-filter:blur(6px)}
+  .dm-bar input{flex:1;min-width:0;background:rgba(13,11,9,.88);border:1px solid var(--ov-line);border-radius:999px;
+    padding:9px 15px;color:var(--ov-fg);outline:none;font-size:12.5px;backdrop-filter:blur(6px)}
   .dm-bar input:focus{border-color:var(--gold)}
-  .dm-bar input::placeholder{color:#8a8377}
+  .dm-bar input::placeholder{color:var(--ov-muted)}
   .dm-bar button{border-radius:999px;padding:9px 16px;font-size:12.5px;border:1px solid var(--gold);
     background:rgba(201,169,97,.92);color:#1a150e;font-weight:500}
   .dm-bar button:disabled{opacity:.45;cursor:not-allowed}
+
+
+  /* 封禁画面：全舞台强提示，覆盖所有播放器浮层 */
+  .ban-screen{position:absolute;inset:0;z-index:12;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;padding:24px;color:#f4eee2;background:radial-gradient(circle at 50% 42%,rgba(110,24,28,.78),rgba(14,11,10,.97) 72%)}
+  .ban-screen.hidden{display:none}
+  .ban-screen .ban-icon{font-size:48px;line-height:1;margin-bottom:14px}
+  .ban-screen h2{margin:0 0 10px;font-size:20px;font-weight:700;color:#ff9a9d;letter-spacing:.02em}
+  .ban-screen p{margin:0 0 14px;font-size:13.5px;color:#e6ddd0;max-width:420px;line-height:1.8}
+  .ban-screen .ban-meta{font-size:11.5px;color:#b8ae9f;margin-bottom:22px}
+  .ban-screen .btn{background:linear-gradient(135deg,#a8853d,#c19a49);color:#fff;border:0}
+  .stage.stage-banned .host-chip,.stage.stage-banned .top-tools,.stage.stage-banned .viewer-badge,
+  .stage.stage-banned .dm-bar,.stage.stage-banned .video-hint,.stage.stage-banned .pip,
+  .stage.stage-banned .unmute,.stage.stage-banned .dm-panel,.stage.stage-banned #retryBtn{display:none!important}
 
   .controls{margin-top:12px;display:flex;gap:9px;flex-wrap:wrap;align-items:center}
 
@@ -287,17 +301,17 @@ try{var __ks=[];for(var __i=0;__i<localStorage.length;__i++){var __k=localStorag
 
   /* 弹幕设置面板 */
   .dm-panel{position:absolute;right:10px;top:52px;z-index:9;width:250px;background:rgba(20,17,14,.96);
-    border:1px solid var(--line);border-radius:11px;padding:12px;backdrop-filter:blur(8px);
+    color:var(--ov-fg);border:1px solid var(--ov-line);border-radius:11px;padding:12px;backdrop-filter:blur(8px);
     box-shadow:0 14px 36px rgba(0,0,0,.55);display:none}
   .dm-panel.open{display:block}
   .dm-panel .row{margin-bottom:11px}
   .dm-panel .row:last-child{margin-bottom:0}
-  .dm-panel .lbl{font-size:10.5px;letter-spacing:.14em;color:var(--muted);margin-bottom:6px}
+  .dm-panel .lbl{font-size:10.5px;letter-spacing:.14em;color:var(--ov-muted);margin-bottom:6px}
   .dm-seg{display:flex;gap:5px;flex-wrap:wrap}
-  .dm-seg button{flex:1;min-width:52px;border:1px solid var(--line);background:transparent;color:var(--fg);
+  .dm-seg button{flex:1;min-width:52px;border:1px solid var(--ov-line);background:transparent;color:var(--ov-fg);
     border-radius:7px;padding:6px 4px;font-size:11.5px}
   .dm-seg button.on{border-color:var(--gold);color:var(--gold);background:rgba(201,169,97,.12)}
-  .dm-note{font-size:10.5px;color:#8a8377;line-height:1.6;margin-top:8px}
+  .dm-note{font-size:10.5px;color:var(--ov-muted);line-height:1.6;margin-top:8px}
 
   /* 分享弹窗 */
   .share-list{max-height:280px;overflow-y:auto;margin-bottom:10px}
@@ -336,8 +350,8 @@ try{var __ks=[];for(var __i=0;__i<localStorage.length;__i++){var __k=localStorag
 </style>
 <script>try{document.documentElement.dataset.qhTheme=localStorage.getItem("qh_theme_v1")==="dark"?"dark":"light";}catch(e){}</script>
 <style id="liveThemeStyle">
-:root{--gold:#A8853D;--gold-dim:#C29C50;--bg:#F7F5F0;--panel:#FFFFFF;--panel2:#F2F0E8;--fg:#211C17;--muted:#7A7369;--line:#E8E3D6;--danger:#E5484D;--ok:#1A9C6A}
-html[data-qh-theme="dark"]{--gold:#D9B56B;--gold-dim:#8C6B2B;--bg:#161310;--panel:#1e1a16;--panel2:#241f1a;--fg:#f4eee2;--muted:#a89f8c;--line:rgba(201,169,97,.22);--danger:#e5484d;--ok:#30c48d}
+:root{--ov-fg:#f4eee2;--ov-muted:#c8bfb0;--ov-line:rgba(244,238,226,.24);--gold:#A8853D;--gold-dim:#C29C50;--bg:#F7F5F0;--panel:#FFFFFF;--panel2:#F2F0E8;--fg:#211C17;--muted:#7A7369;--line:#E8E3D6;--danger:#E5484D;--ok:#1A9C6A}
+html[data-qh-theme="dark"]{--ov-fg:#f4eee2;--ov-muted:#c8bfb0;--ov-line:rgba(244,238,226,.24);--gold:#D9B56B;--gold-dim:#8C6B2B;--bg:#161310;--panel:#1e1a16;--panel2:#241f1a;--fg:#f4eee2;--muted:#a89f8c;--line:rgba(201,169,97,.22);--danger:#e5484d;--ok:#30c48d}
 .topbar{background:var(--panel)}
 .field select option{background:var(--panel2);color:var(--fg)}
 .sw i{background:#d8d2c5}
@@ -537,6 +551,13 @@ html[data-qh-theme="dark"] .sw i{background:#3a342c}
         </div>
 
         <div class="video-hint" id="videoHint">等待主播画面…</div>
+        <div class="ban-screen hidden" id="banScreen">
+          <div class="ban-icon">🚫</div>
+          <h2>该直播已被管理员封禁</h2>
+          <p id="banReason">直播内容违反平台规范，本场直播已终止，无法继续观看或回放录制。</p>
+          <div class="ban-meta" id="banMeta"></div>
+          <a class="btn" href="/">返回首页</a>
+        </div>
         <span class="viewer-badge" id="viewerBadge">0 人观看</span>
         <button class="unmute hidden" id="unmuteBtn">🔇 点击开启声音</button>
         <button class="btn btn-sm hidden" id="retryBtn"
@@ -1449,10 +1470,10 @@ html[data-qh-theme="dark"] .sw i{background:#3a342c}
       }).subscribe();
 
     stopWatch();
-    state.watchTimer=setInterval(checkRoomState,12000);
+    state.watchTimer=setInterval(checkRoomState,3000);
   }
   async function checkRoomState(){
-    if(!sb||!state.room||state.role!=='viewer')return;
+    if(!sb||!state.room)return;
     try{
       var r=await sb.from('live_rooms').select('status,last_heartbeat,banned_by').eq('id',state.room.id).maybeSingle();
       if(r.error||!r.data){onRoomClosed('直播不存在或已结束');return;}
@@ -1734,9 +1755,16 @@ html[data-qh-theme="dark"] .sw i{background:#3a342c}
     code=(code||'').trim().toUpperCase();
     if(!/^[A-Z0-9]{6}$/.test(code)){toast('直播号是 6 位字母或数字',true);return;}
     qhAct('live_join_try',{code:code});
-    var r=await sb.from('live_rooms').select('*').eq('code',code).eq('status','live')
+    var r=await sb.from('live_rooms').select('*').eq('code',code)
       .order('started_at',{ascending:false}).limit(1).maybeSingle();
     if(r.error||!r.data){qhAct('live_join_fail',{code:code,reason:r.error?'query':'not_found'});toast('直播不存在或已结束',true);return;}
+    if(r.data.status==='banned'){
+      state.room=r.data;state.role='viewer';show('room');
+      $('roomTitle').textContent=r.data.title||'直播';$('roomCode').textContent=r.data.code;
+      showBanScreen('该直播已被管理员封禁，本场直播已终止，无法继续观看。',r.data.code,r.data.banned_by);
+      return;
+    }
+    if(r.data.status!=='live'){toast('该直播已结束',true);return;}
     var hb=new Date(r.data.last_heartbeat).getTime();
     if(Date.now()-hb>100000){qhAct('live_join_fail',{code:code,reason:'stale',hbAgo:Date.now()-hb});toast('该直播已结束',true);return;}
     state.room=r.data;state.role='viewer';
@@ -2190,6 +2218,7 @@ html[data-qh-theme="dark"] .sw i{background:#3a342c}
     return '';
   }
   function startRecording(){
+    recState.banned=false;
     if(!window.MediaRecorder)return;
     if(!state.room||state.role!=='host')return;
     recState.on=true;recState.part=0;
@@ -2217,7 +2246,7 @@ html[data-qh-theme="dark"] .sw i{background:#3a342c}
     mr.onstop=function(){
       var dur=Math.max(1,Math.round((Date.now()-started)/1000));
       var blob=new Blob(chunks,{type:mime||'video/webm'});
-      if(blob.size>2000)uploadReplayPart(blob,dur,part,roomSnap);
+      if(blob.size>2000 && !recState.banned)uploadReplayPart(blob,dur,part,roomSnap);
       if(recState.on)setTimeout(recSegment,150);
     };
     recState.mr=mr;
@@ -2230,7 +2259,8 @@ html[data-qh-theme="dark"] .sw i{background:#3a342c}
     if(!recState.on||!recState.mr)return;
     if(recState.mr.state!=='inactive'){try{recState.mr.stop();}catch(e){}}
   }
-  function stopRecording(){
+  function stopRecording(isBan){
+    if(isBan)recState.banned=true;
     if(!recState.on)return;
     recState.on=false;
     clearTimeout(recState.segTimer);clearTimeout(recState.hardTimer);
@@ -3087,11 +3117,23 @@ function cleanup(){
   state.hostName='';state.hostAvatar='';
   document.title='直播 · LYX STUDIO';
 }
+function showBanScreen(msg, code, by){
+  var stage=$('stage');if(stage)stage.classList.add('stage-banned');
+  var box=$('banScreen');if(box)box.classList.remove('hidden');
+  $('banReason').textContent=msg||'直播内容违反平台规范，本场直播已终止，无法继续观看或回放录制。';
+  $('banMeta').textContent=(by?('操作人：'+by+' · '):'')+(code?('直播号 '+code):'');
+  var rv=$('remoteVideo');if(rv)rv.srcObject=null;
+  var pv=$('pipVideo');if(pv)pv.srcObject=null;
+}
 function onRoomClosed(msg,isBan){
   qhAct('room_closed',{ban:!!isBan,msg:String(msg||'').slice(0,80),code:state.room&&state.room.code});
   stopWatchdog();stopWatch();stopHeartbeat();stopWhepSubscribe();stopWhipPublish();
+  stopRecording(!!isBan);
   $('liveDot').classList.add('hidden');
-  setHint('<span class="big">⏹</span><b>'+esc(msg)+'</b>');
+  var by=(state.room&&state.room.banned_by)||'';
+  var m=String(msg||'').match(/操作人：([^）)]+)/);if(m&&!by)by=m[1];
+  if(isBan){showBanScreen(msg,state.room&&state.room.code,by);}
+  else setHint('<span class="big">⏹</span><b>'+esc(msg)+'</b>');
   $('unmuteBtn').classList.add('hidden');
   $('dmInput').disabled=true;$('dmSend').disabled=true;
   $('hostControls').classList.add('hidden');
@@ -3099,6 +3141,7 @@ function onRoomClosed(msg,isBan){
   $('viewerControls').classList.remove('hidden');
   $('leaveRoom').textContent='返回首页';
   var rv=$('remoteVideo');if(rv)rv.srcObject=null;
+  if(state.role==='host' && state.videoStream){try{state.videoStream.getTracks().forEach(function(t){t.stop();});}catch(e){}state.videoStream=null;}
   if(state.pc){try{state.pc.close();}catch(e){}state.pc=null;}
   if(state.channel){try{sb.removeChannel(state.channel);}catch(e){}state.channel=null;}
   if(state.chatCh){try{sb.removeChannel(state.chatCh);}catch(e){}state.chatCh=null;}
@@ -3187,7 +3230,19 @@ async function openReplays(){
 /* ================= 启动 ================= */
   (function boot(){
     if(!sb){toast('连接服务失败，请刷新重试',true);}
-    if(!isLoggedIn){show('gate');return;}
+    if(!isLoggedIn){
+      var gc=(new URLSearchParams(location.search).get('code')||'').trim().toUpperCase();
+      if(gc && /^[A-Z0-9]{6}$/.test(gc) && sb){
+        sb.from('live_rooms').select('code,title,status,banned_by').eq('code',gc).maybeSingle().then(function(r){
+          if(r.data && r.data.status==='banned'){
+            state.room=r.data;
+            $('roomTitle').textContent=r.data.title||'直播';$('roomCode').textContent=r.data.code;
+            show('room');showBanScreen('该直播已被管理员封禁，本场直播已终止，无法继续观看。',r.data.code,r.data.banned_by);
+          }else show('gate');
+        },function(){show('gate');});
+      }else show('gate');
+      return;
+    }
     $('meChip').classList.remove('hidden');
     $('meNm').textContent=myNick+(isAdmin?' · 管理员':'');
     var mav=$('meAv');
