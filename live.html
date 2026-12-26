@@ -1970,7 +1970,8 @@ html[data-qh-theme="dark"] .sw i{background:#3a342c}
       if(!q){el.textContent='中转额度 —';bar.style.width='0%';row.classList.remove('warn','over');return;}
       var used=q.used||0,lim=q.limit_bytes||1;
       var pct=Math.min(100,Math.round(used/lim*1000)/10);
-      el.textContent='中转额度 '+fmtBytes(used)+' / '+(q.limit_gb||0)+' GB（本月）';
+      el.textContent='中转额度 '+fmtBytes(used)+' / '+(q.limit_gb||0)+' GB（本站保护阈值 · 上游免费 10GB/月）';
+      el.title='本站保护阈值 '+(q.limit_gb||0)+' GB/月；当前上游 HF×Cloudflare 免费额度 10GB/月，直连不消耗中转流量。';
       bar.style.width=pct+'%';
       row.classList.toggle('warn',pct>=70&&pct<100);
       row.classList.toggle('over',pct>=100);
