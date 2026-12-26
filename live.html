@@ -2252,8 +2252,10 @@ html[data-qh-theme="dark"] .sw i{background:#3a342c}
     mr.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data);};
     mr.onstop=function(){
       var dur=Math.max(1,Math.round((Date.now()-started)/1000));
-      var blob=new Blob(chunks,{type:mime||'video/webm'});
-      if(blob.size>2000 && !recState.banned)uploadReplayPart(blob,dur,part,roomSnap);
+      var cleanMime=(mime||'video/webm').split(';')[0].trim();
+      var blob=new Blob(chunks,{type:cleanMime});
+      /* 被封禁的直播同样保留回放：封禁只是终止直播，不丢弃已录制内容 */
+      if(blob.size>500)uploadReplayPart(blob,dur,part,roomSnap);
       if(recState.on)setTimeout(recSegment,150);
     };
     recState.mr=mr;
@@ -2266,8 +2268,7 @@ html[data-qh-theme="dark"] .sw i{background:#3a342c}
     if(!recState.on||!recState.mr)return;
     if(recState.mr.state!=='inactive'){try{recState.mr.stop();}catch(e){}}
   }
-  function stopRecording(isBan){
-    if(isBan)recState.banned=true;
+  function stopRecording(){
     if(!recState.on)return;
     recState.on=false;
     clearTimeout(recState.segTimer);clearTimeout(recState.hardTimer);
@@ -2281,7 +2282,7 @@ html[data-qh-theme="dark"] .sw i{background:#3a342c}
     var path=room.id+'/part-'+part+'-'+Date.now()+'.'+ext;
     try{
       toast('正在上传回放片段 '+part+'…');
-      var up=await sb.storage.from('live-replays').upload(path,blob,{contentType:blob.type||'video/webm'});
+      var up=await sb.storage.from('live-replays').upload(path,blob,{contentType:(blob.type||'video/webm').split(';')[0].trim()});
       if(up.error){qhAct('replay_upload_fail',{part:part,size:blob.size,err:up.error.message});toast('回放上传失败：'+up.error.message,true);return;}
       var url=sb.storage.from('live-replays').getPublicUrl(path).data.publicUrl;
       var ins=await sb.from('live_replays').insert({
@@ -3154,7 +3155,7 @@ function onRoomClosed(msg,isBan){
   qhAct('room_closed',{ban:!!isBan,msg:String(msg||'').slice(0,80),code:state.room&&state.room.code});
   stopWatchdog();stopWatch();stopHeartbeat();stopWhepSubscribe();stopWhipPublish();
   stopQuotaTimers();sampleRelayUsage().then(flushRelayBytes);
-  stopRecording(!!isBan);
+  stopRecording();
   $('liveDot').classList.add('hidden');
   var by=(state.room&&state.room.banned_by)||'';
   var m=String(msg||'').match(/操作人：([^）)]+)/);if(m&&!by)by=m[1];
@@ -3182,7 +3183,8 @@ async function uploadReplayPart(blob,dur,part,room){
   try{
     var su=await liveApi('live_replay_upload',{roomId:room.id,part:part,path:path});
     if(!su||!su.ok){qhAct('replay_upload_fail',{part:part,size:blob.size,err:(su&&su.error)||''});toast('回放上传失败：'+((su&&su.error)||'无权限'),true);return;}
-    var up=await fetch(su.signedUrl,{method:'PUT',headers:{'Content-Type':blob.type||'video/webm','x-signature':su.token||'', 'cache-control':'3600'},body:blob});
+    var cleanType=(blob.type||'video/webm').split(';')[0].trim();
+    var up=await fetch(su.signedUrl,{method:'PUT',headers:{'Content-Type':cleanType,'x-signature':su.token||'', 'cache-control':'3600'},body:blob});
     if(!up.ok){qhAct('replay_upload_fail',{part:part,size:blob.size,err:'PUT '+up.status});toast('回放片段 '+part+' 上传失败',true);return;}
     var sv=await liveApi('live_replay_save',{roomId:room.id,part:part,durationSec:dur,sizeBytes:blob.size,fileUrl:su.path});
     if(sv&&sv.ok){qhAct('replay_ok',{part:part,dur:dur,size:blob.size});toast('回放片段 '+part+' 已保存');}
