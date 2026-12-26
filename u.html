@@ -978,7 +978,8 @@ input:disabled{opacity:.55}
     if(reps.length){
       html+='<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-bottom:22px">'+reps.map(function(v){
         var dur=v.duration_sec?Math.floor(v.duration_sec/60)+'分'+(v.duration_sec%60)+'秒':'';
-        return '<a href="/live.html" style="display:block;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:13px;color:var(--fg)"><div style="font-size:13px;font-weight:600;margin-bottom:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(v.title||'直播回放')+'</div><div class="hint">'+dur+' · '+fmtDate(v.created_at)+'</div></a>';
+        var href=v.room_id?('/live.html?replay='+encodeURIComponent(v.room_id)):'/live.html';
+        return '<a href="'+href+'" style="display:block;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:13px;color:var(--fg)"><div style="font-size:13px;font-weight:600;margin-bottom:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">▶ '+esc(v.title||'直播回放')+'</div><div class="hint">'+dur+(v.part_count>1?' · '+v.part_count+'段':'')+' · '+fmtDate(v.created_at)+'</div></a>';
       }).join('')+'</div>';
     }else{
       html+='<div class="empty-box" style="padding:22px;margin-bottom:20px;font-size:13px">暂无公开的直播回放</div>';

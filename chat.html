@@ -4181,43 +4181,17 @@ async function loadMyReplays(){
   const box=$('replayList');
   if(!box)return;
   if(!isLoggedIn){box.innerHTML='<div class="list-empty">登录后可以查看自己的直播回放</div>';return;}
-  if(!sb){box.innerHTML='<div class="list-empty">网络未连接</div>';return;}
   box.innerHTML='<div class="list-empty">加载中…</div>';
   try{
-    const [own,part] = await Promise.all([
-      sb.from('live_replays').select('*').eq('host_id',myId).order('created_at',{ascending:false}).limit(200),
-      sb.from('live_participants').select('room_id').eq('user_id',myId).limit(200)
-    ]);
-    let joined=[];
-    const ids=[...new Set((part.data||[]).map(x=>x.room_id))];
-    if(ids.length){
-      const r=await sb.from('live_replays').select('*').in('room_id',ids).order('created_at',{ascending:false}).limit(200);
-      joined=r.data||[];
-    }
-    const dedup=new Map();
-    [...(own.data||[]),...joined].forEach(r=>dedup.set(r.id,r));
-    const all=[...dedup.values()];
-    if(!all.length){box.innerHTML='<div class="list-empty">还没有回放。开一场直播，结束后这里就会出现。</div>';return;}
-    // 回放存于私有桶：向服务端换取本人有权查看的临时播放链接（2 小时有效）
-    if(window.wbAuth){
-      try{
-        const su=await wbAuth.api('live_replay_urls',{ids:all.map(r=>r.id).slice(0,24)});
-        const urls=(su&&su.ok&&su.urls)?su.urls:{};
-        all.forEach(r=>{if(urls[r.id])r.file_url=urls[r.id];else delete r.file_url;});
-      }catch(e){console.warn('[live_replay_urls]',e);}
-    }
-    // 按 room_id 合并分段
-    const groups=new Map();
-    all.forEach(r=>{
-      if(!groups.has(r.room_id)){
-        groups.set(r.room_id,{room_id:r.room_id,title:r.title,host_id:r.host_id,host_name:r.host_name,
-          code:r.code,created_at:r.created_at,parts:[],dur:0,size:0,isHost:r.host_id===myId});
-      }
-      const g=groups.get(r.room_id);
-      g.parts.push(r);g.dur+=r.duration_sec||0;g.size+=r.size_bytes||0;
-      if(new Date(r.created_at)<new Date(g.created_at))g.created_at=r.created_at;
-    });
-    const list=[...groups.values()].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+    // 统一走服务端按场次聚合 + 批量签名（不受原先 24 个签名上限限制）
+    const r=window.wbAuth?await wbAuth.api('live_replay_list',{}):{ok:false,error:'账号模块未就绪'};
+    if(!r||!r.ok){box.innerHTML='<div class="list-empty">加载失败：'+esc((r&&r.error)||'网络异常')+'</div>';return;}
+    const list=(r.sessions||[]).map(s=>{
+      const parts=(s.parts||[]).filter(p=>p.play_url).map(p=>Object.assign({},p,{file_url:p.play_url}));
+      return {room_id:s.room_id,title:s.title,host_id:s.host_id,host_name:s.host_name,
+        code:s.code,created_at:s.created_at,parts,dur:s.duration_sec||0,size:s.size_bytes||0,isHost:!!s.isHost};
+    }).filter(g=>g.parts.length);
+    if(!list.length){box.innerHTML='<div class="list-empty">还没有回放。开一场直播，结束后这里就会出现。</div>';return;}
     box.innerHTML='';
     list.forEach(g=>{
       g.parts.sort((a,b)=>a.part-b.part);
