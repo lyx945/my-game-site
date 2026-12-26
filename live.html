@@ -482,6 +482,10 @@ html[data-qh-theme="dark"] .sw i{background:#3a342c}
     </div>
 
     <div class="btn-row" style="margin-top:22px">
+      <div class="quota-row" id="setupQuotaRow" style="margin-bottom:14px">
+        <span id="setupQuotaText">中转额度 —</span>
+        <span class="track"><i id="setupQuotaBar"></i></span>
+      </div>
       <button class="btn btn-gold" id="goLive">开始直播</button>
       <button class="btn" id="backFromSetup">返回</button>
     </div>
@@ -1964,14 +1968,15 @@ html[data-qh-theme="dark"] .sw i{background:#3a342c}
   function renderQuota(){
     var q=state.quota;
     // 房间内与公共界面两处配额显示，共用同一份数据
-    [['quotaText','quotaBar','quotaRow'],['publicQuotaText','publicQuotaBar','publicQuotaRow']].forEach(function(ids){
+    [['quotaText','quotaBar','quotaRow'],['publicQuotaText','publicQuotaBar','publicQuotaRow'],['setupQuotaText','setupQuotaBar','setupQuotaRow']].forEach(function(ids){
       var el=$(ids[0]),bar=$(ids[1]),row=$(ids[2]);
       if(!el||!bar||!row)return;
       if(!q){el.textContent='中转额度 —';bar.style.width='0%';row.classList.remove('warn','over');return;}
       var used=q.used||0,lim=q.limit_bytes||1;
       var pct=Math.min(100,Math.round(used/lim*1000)/10);
-      el.textContent='中转额度 '+fmtBytes(used)+' / '+(q.limit_gb||0)+' GB（本站保护阈值 · 上游免费 10GB/月）';
-      el.title='本站保护阈值 '+(q.limit_gb||0)+' GB/月；当前上游 HF×Cloudflare 免费额度 10GB/月，直连不消耗中转流量。';
+      var rem=Math.max(0,lim-used);
+      el.textContent='中转额度 '+fmtBytes(used)+' / '+(q.limit_gb||0)+' GB（本月剩余 '+fmtBytes(rem)+'）';
+      el.title='上游 Cloudflare × Hugging Face 免费 10GB/月；只统计实际走 TURN 中转的流量，直连不计入。剩余 '+fmtBytes(rem)+'。';
       bar.style.width=pct+'%';
       row.classList.toggle('warn',pct>=70&&pct<100);
       row.classList.toggle('over',pct>=100);
@@ -1998,7 +2003,7 @@ html[data-qh-theme="dark"] .sw i{background:#3a342c}
       loadQuota();
     }catch(e){qhAct('relay_flush_fail',{add:add,msg:(e&&e.message)||''});state.relayPending+=add;}
   }
-  /* 只有「选中的候选对」里有 relay 才算走了中转，避免把直连流量也算进额度 */
+  /* 只有「选中的候选对」里有 relay 才算走了中转，统计该连接的中转入+出字节，避免把直连流量也算进额度 */
   async function sampleRelayUsage(){
     if(state.role!=='host'||!state.peers.size)return;
     var deltaTotal=0;
@@ -2006,11 +2011,12 @@ html[data-qh-theme="dark"] .sw i{background:#3a342c}
       var vid=entry[0],pc=entry[1];
       try{
         var st=await pc.getStats();
-        var cands={},pairs=[],out=0;
+        var cands={},pairs=[],out=0,inn=0;
         st.forEach(function(r){
           if(r.type==='local-candidate'||r.type==='remote-candidate')cands[r.id]=r;
           if(r.type==='candidate-pair')pairs.push(r);
           if(r.type==='outbound-rtp'&&r.bytesSent)out+=r.bytesSent;
+          if(r.type==='inbound-rtp'&&r.bytesReceived)inn+=r.bytesReceived;
         });
         var sel=null;
         for(var i=0;i<pairs.length;i++){if(pairs[i].nominated===true){sel=pairs[i];break;}}
@@ -2020,23 +2026,23 @@ html[data-qh-theme="dark"] .sw i{background:#3a342c}
           var lc=cands[sel.localCandidateId],rc=cands[sel.remoteCandidateId];
           relayed=(lc&&lc.candidateType==='relay')||(rc&&rc.candidateType==='relay');
         }
-        var prev=state.peerBytes.get(vid)||0;
-        var delta=out-prev;
-        if(delta<0)delta=0;
-        state.peerBytes.set(vid,out);
-        if(relayed&&delta>0)deltaTotal+=delta;
+        var prev=state.peerBytes.get(vid)||{out:0,inn:0};
+        var dOut=out-(prev.out||0), dInn=inn-(prev.inn||0);
+        if(dOut<0)dOut=0;if(dInn<0)dInn=0;
+        state.peerBytes.set(vid,{out:out,inn:inn});
+        if(relayed)deltaTotal+=dOut+dInn;
       }catch(e){}
     }
     if(deltaTotal>0){
       state.relayPending+=deltaTotal;
-      if(state.relayPending>=524288)flushRelayBytes();
+      if(state.relayPending>=32768)flushRelayBytes();
     }
   }
   function startQuotaTimers(){
     stopQuotaTimers();
     loadQuota();
     state.quotaTimer=setInterval(loadQuota,60000);
-    state.usageTimer=setInterval(sampleRelayUsage,10000);
+    state.usageTimer=setInterval(sampleRelayUsage,5000);
     // TURN 凭据 TTL 1 小时：每 50 分钟续一次，避免直播中途过期退回失效的公共中继
     state.turnTimer=setInterval(loadTurnCreds,50*60*1000);
   }
@@ -2386,6 +2392,7 @@ html[data-qh-theme="dark"] .sw i{background:#3a342c}
   });
 
   $('toSetup').addEventListener('click',async function(){
+    loadQuota();
     if(!isLoggedIn){toast('请先登录账号再开播',true);return;}
     show('setup');
     $('liveTitle').value=myNick+' 的直播';
@@ -2801,6 +2808,18 @@ async function flushRelayBytes(){
     state.relayPending+=add;
   }
 }
+/* 页面关闭/切走时用 sendBeacon 补报不足 32KB 的尾量，保证每场结算准确 */
+window.addEventListener('pagehide',function(){
+  if(!state.relayPending||!state.room)return;
+  var add=Math.round(state.relayPending);state.relayPending=0;
+  try{
+    var tok=localStorage.getItem('wb_session_token')||'';
+    var blob=new Blob([JSON.stringify({action:'live_relay_add',roomId:state.room.id,bytes:add,token:tok})],{type:'application/json'});
+    if(!navigator.sendBeacon||!navigator.sendBeacon(BRIDGE,blob)){
+      fetch(BRIDGE,{method:'POST',keepalive:true,headers:{'apikey':SB_KEY,'Content-Type':'application/json'},body:blob});
+    }
+  }catch(e){}
+});
 
 /* 开播：服务端校验额度/僵尸房/并发上限，SFU 优先、失败自动回退 P2P */
 async function goLive(){
@@ -2808,7 +2827,11 @@ async function goLive(){
   if(!isLoggedIn){toast('请先登录账号再开播',true);return;}
   if(!state.videoStream&&!state.micStream){toast('请先开启摄像头或麦克风',true);return;}
   qhAct('live_go_start',{mode:state.srcMode,cam:!!state.videoStream,mic:!!state.micStream});
-  await loadClientConfig();
+  await loadQuota();
+  if(state.quota&&state.quota.blocked){
+    toast('本月中转额度 10 GB 已用完，暂时停止开播（下月 1 号自动重置）',true);
+    return;
+  }
   var title=($('liveTitle').value||'').trim()||(myNick+' 的直播');
   $('goLive').disabled=true;$('goLive').textContent='正在开播…';
   var wantSfu=!!(state.sfuEnabled&&state.clientConfig&&state.clientConfig.sfuEnabled&&state.videoStream);
@@ -3077,6 +3100,7 @@ async function endLive(){
   if(state.role!=='host'||!state.room)return;
   if(!confirm('确认结束这场直播？观众会立即断开。'))return;
   qhAct('live_end',{code:state.room.code});
+  try{await sampleRelayUsage();await flushRelayBytes();}catch(e){}
   stopRecording();stopWhipPublish();
   try{if(state.channel)state.channel.send({type:'broadcast',event:'ended',payload:{}});}catch(e){}
   var r=await liveApi('live_room_action',{op:'end',roomId:state.room.id});
@@ -3129,6 +3153,7 @@ function showBanScreen(msg, code, by){
 function onRoomClosed(msg,isBan){
   qhAct('room_closed',{ban:!!isBan,msg:String(msg||'').slice(0,80),code:state.room&&state.room.code});
   stopWatchdog();stopWatch();stopHeartbeat();stopWhepSubscribe();stopWhipPublish();
+  stopQuotaTimers();sampleRelayUsage().then(flushRelayBytes);
   stopRecording(!!isBan);
   $('liveDot').classList.add('hidden');
   var by=(state.room&&state.room.banned_by)||'';
