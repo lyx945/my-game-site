@@ -635,13 +635,6 @@
 .poll-card .pc-sum{font-size:10.5px;color:var(--ov-muted);margin-top:2px}
 /* ===== 移动端安全区避让 ===== */
 .stage-bar{padding-bottom:calc(8px + env(safe-area-inset-bottom))}
-.mic-bar,.mic-chips{bottom:calc(56px + env(safe-area-inset-bottom))}
-.cmt-float{bottom:calc(16px + env(safe-area-inset-bottom))}
-.dm-bar{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
-@media(max-width:640px){
-  .dm-panel{bottom:calc(52px + env(safe-area-inset-bottom))!important}
-  .poll-card{right:8px;top:52px;width:210px;max-width:62vw}
-}
 @media(max-width:640px){
   .dm-panel{left:8px!important;right:8px!important;top:auto!important;bottom:52px!important;width:auto!important;max-width:none!important;max-height:46vh;overflow:auto}
   .roster-panel{max-height:40vh}
@@ -653,6 +646,15 @@
   .top-tools{right:8px;top:8px;gap:5px}
   .top-tools .tool-btn{width:30px;height:30px;font-size:12px}
   .top-tools .q-tool{min-width:56px;padding:0 8px;font-size:10.5px}
+}
+/* ===== 安全区与移动端浮层（必须位于所有移动端规则之后，确保覆盖） ===== */
+.stage-bar{padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+.dm-bar{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+@media(max-width:640px){
+  .dm-panel{bottom:calc(52px + env(safe-area-inset-bottom))!important}
+  .mic-chips,.mic-bar{bottom:calc(56px + env(safe-area-inset-bottom))!important}
+  .cmt-float{bottom:calc(16px + env(safe-area-inset-bottom))!important}
+  .poll-card{right:8px;top:52px;width:210px;max-width:62vw}
 }
 </style>
 <script>try{document.documentElement.dataset.qhTheme=localStorage.getItem("qh_theme_v1")==="dark"?"dark":"light";}catch(e){}</script>
