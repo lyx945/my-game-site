@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+  <url>
+    <loc>https://303329.xyz/</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+    <image:image><image:loc>https://303329.xyz/assets/og/home.jpg</image:loc><image:title>LYX STUDIO · 刘易轩的独立设计工作室</image:title></image:image>
+  </url>
+  <url>
+    <loc>https://303329.xyz/chat.html</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
+    <image:image><image:loc>https://303329.xyz/assets/og/chat.jpg</image:loc><image:title>悄悄话 · 实时聊天与 AI 助手</image:title></image:image>
+  </url>
+  <url>
+    <loc>https://303329.xyz/live.html</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>hourly</changefreq>
+    <priority>0.9</priority>
+    <image:image><image:loc>https://303329.xyz/assets/og/live.jpg</image:loc><image:title>LYX STUDIO 直播</image:title></image:image>
+  </url>
+  <url>
+    <loc>https://303329.xyz/u.html</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.6</priority>
+    <image:image><image:loc>https://303329.xyz/assets/og/profile.jpg</image:loc><image:title>LYX STUDIO 个人主页</image:title></image:image>
+  </url>
+  <url>
+    <loc>https://303329.xyz/bsjlq.html</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image><image:loc>https://303329.xyz/assets/og/bsjlq.jpg</image:loc><image:title>背诵记录器网页版</image:title></image:image>
+  </url>
+  <url>
+    <loc>https://303329.xyz/12wz6.html</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image><image:loc>https://303329.xyz/assets/og/game12.jpg</image:loc><image:title>12班我最溜 · 合成大西瓜生物版</image:title></image:image>
+  </url>
+  <url>
+    <loc>https://303329.xyz/snake.html</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image><image:loc>https://303329.xyz/assets/og/snake.jpg</image:loc><image:title>超级贪吃蛇 · 12班头像版</image:title></image:image>
+  </url>
+  <url>
+    <loc>https://303329.xyz/coin.html</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <image:image><image:loc>https://303329.xyz/assets/og/coin.jpg</image:loc><image:title>3D 硬币物理模拟器</image:title></image:image>
+  </url>
+  <url>
+    <loc>https://303329.xyz/duofangge/dfg2024.html</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+    <image:image><image:loc>https://303329.xyz/assets/og/dfg.jpg</image:loc><image:title>躲方格2024</image:title></image:image>
+  </url>
+  <url>
+    <loc>https://303329.xyz/xingjie/index.html</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+    <image:image><image:loc>https://303329.xyz/assets/og/xingjie.jpg</image:loc><image:title>星界审判：自由意志的曙光</image:title></image:image>
+  </url>
+</urlset>

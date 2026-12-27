@@ -1,0 +1,9 @@
+# robots.txt for https://303329.xyz
+User-agent: *
+Allow: /
+Disallow: /backups/
+Disallow: /feedback/
+Disallow: /tmp/
+Disallow: /*?wb_code=
+
+Sitemap: https://303329.xyz/sitemap.xml
