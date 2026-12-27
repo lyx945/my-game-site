@@ -533,6 +533,28 @@
     .room-title{max-width:100%;font-size:16px;order:3;flex-basis:100%}
     .mixer-strip{grid-template-columns:30px 1fr}
   }
+/* ===== 观众连麦 ===== */
+.mic-chips{position:absolute;left:12px;bottom:52px;display:flex;flex-direction:column;gap:6px;z-index:6;pointer-events:none}
+.mic-chip{display:flex;align-items:center;gap:7px;background:rgba(20,17,13,.78);border:1px solid rgba(201,169,97,.35);border-radius:999px;padding:4px 12px 4px 5px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);max-width:230px}
+.mic-chip .av{width:26px;height:26px;border-radius:50%;background:#3a3128;color:#e8c87a;display:flex;align-items:center;justify-content:center;font-size:12px;overflow:hidden;flex:0 0 auto}
+.mic-chip .av img{width:100%;height:100%;object-fit:cover}
+.mic-chip .nm{font-size:12px;color:#f4eee2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mic-chip .tag{font-size:10px;color:#c9a961;border:1px solid rgba(201,169,97,.4);border-radius:4px;padding:0 4px;flex:0 0 auto}
+.mic-chip.speaking{border-color:#c9a961;box-shadow:0 0 0 2px rgba(201,169,97,.28)}
+.mic-chip.muted .nm{opacity:.55;text-decoration:line-through}
+.mic-bar{position:absolute;left:50%;transform:translateX(-50%);bottom:52px;z-index:7;display:flex;align-items:center;gap:8px;background:rgba(20,17,13,.9);border:1px solid rgba(201,169,97,.45);border-radius:999px;padding:6px 12px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.mic-bar .st{font-size:12px;color:#e8c87a;white-space:nowrap}
+.mic-bar .btn{padding:4px 10px;font-size:12px}
+.mic-dock{margin-top:10px}
+.mic-dock .md-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.mic-dock .md-t{font-size:13px;font-weight:600;color:var(--fg)}
+.mic-dock .md-s{font-size:11px;color:var(--muted)}
+.mic-row{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line)}
+.mic-row .av{width:28px;height:28px;border-radius:50%;background:var(--panel2);color:var(--gold);display:flex;align-items:center;justify-content:center;font-size:12px;overflow:hidden;flex:0 0 auto}
+.mic-row .av img{width:100%;height:100%;object-fit:cover}
+.mic-row .nm{flex:1;font-size:12.5px;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mic-row .btn{padding:3px 9px;font-size:11.5px}
+.mic-empty{font-size:11.5px;color:var(--muted);padding:6px 0;line-height:1.7}
 </style>
 <script>try{document.documentElement.dataset.qhTheme=localStorage.getItem("qh_theme_v1")==="dark"?"dark":"light";}catch(e){}</script>
 </head>
@@ -805,9 +827,11 @@
               <span class="nm" id="hostNm">主播</span>
               <span class="tag">主播</span>
             </div>
+            <div class="mic-chips" id="micChips"></div>
 
             <div class="top-tools">
               <button class="tool-btn q-tool" id="qualityBtn" title="清晰度与帧率设置" type="button">清晰度</button>
+              <button class="tool-btn hidden" id="micReqBtn" title="申请连麦" type="button">🎙️</button>
               <button class="tool-btn" id="dmToggle" title="弹幕飞屏开关">弹</button>
               <button class="tool-btn" id="dmSettingsBtn" title="弹幕设置">⚙</button>
               <button class="tool-btn" id="netBtn" title="连接诊断">📶</button>
@@ -873,6 +897,11 @@
             <button class="unmute hidden" id="unmuteBtn">🔇 点击开启声音</button>
             <button class="btn btn-sm hidden" id="retryBtn">重新连接</button>
 
+            <div class="mic-bar hidden" id="micBar">
+              <span class="st" id="micBarText">🎙️ 连麦中</span>
+              <button class="btn btn-sm" id="micSelfMute" type="button">静音</button>
+              <button class="btn btn-sm btn-danger-solid" id="micLeave" type="button">挂断</button>
+            </div>
             <div class="dm-bar">
               <input id="dmInput" maxlength="60" placeholder="发条弹幕…" autocomplete="off">
               <button id="dmSend">发送</button>
@@ -904,6 +933,7 @@
             <button class="btn btn-sm" id="hqDockBtn">🎞️ 画质</button>
             <button class="btn btn-sm" id="mixerBtn">🎚️ 混音台</button>
             <button class="btn btn-sm" id="dmPipBtn">🪟 弹幕浮窗</button>
+            <button class="btn btn-sm" id="micDockBtn">🎙️ 连麦</button>
             <button class="btn btn-sm btn-danger-solid" id="endLive">结束直播</button>
           </div>
         </div>
@@ -931,6 +961,18 @@
               </div>
             </div>
           </div>
+        </div>
+
+        <!-- 连麦管理抽屉（主播） -->
+        <div class="card mic-dock hidden" id="micPanel">
+          <div class="md-head">
+            <span class="md-t">🎙️ 连麦席位</span>
+            <span class="md-s" id="micCount">0 / 4</span>
+          </div>
+          <div class="md-s" style="margin-bottom:4px">等待审批</div>
+          <div id="micPending"></div>
+          <div class="md-s" style="margin:8px 0 4px">连麦中</div>
+          <div id="micActive"></div>
         </div>
 
         <div class="idle-banner hidden" id="idleBanner">
@@ -2405,6 +2447,7 @@ function enterRoom(){
     $('sideViewers').textContent=(state.room.viewer_count||0)+' 人在线';
   }
   recordParticipant();loadHostProfile();loadDanmuHistoryAndSubscribe();watchRoomRow();
+  initMicUI();subscribeMicSeats();loadMicSeats();
   startQuotaTimers();startRoomClock();
   if(state.role==='host')startSurfaceWatch();
 }
@@ -2454,6 +2497,7 @@ async function loadHostProfile(){
 function subscribeAsHost(){
   var ch=sb.channel('live-room-'+state.room.id,{config:{broadcast:{self:false}}});
   state.channel=ch;
+  ch.on('broadcast',{event:'mic-sig'},function(p){hostMicSig(p&&p.payload);});
   ch.on('broadcast',{event:'join'},function(payload){
     var d=payload&&payload.payload;if(!d||!d.viewerId||state.role!=='host'||state.closed)return;
     var vId=d.viewerId;
@@ -2567,6 +2611,7 @@ function replaceAllTracks(){
     if(pc._a&&a)pc._a.replaceTrack(a).catch(function(){});
     if(pc._v&&v)pc._v.replaceTrack(v).catch(function(){});
   });
+  if(state.micDown)state.micDown.forEach(function(pc){if(pc._v&&v)pc._v.replaceTrack(v).catch(function(){});});
   applyAllPeerVideoParams();
   if(state.transport==='sfu'&&state.sfuPC){
     state.sfuPC.getSenders().forEach(function(s){if(s.track&&s.track.kind==='audio'&&a)s.replaceTrack(a);if(s.track&&s.track.kind==='video'&&v)s.replaceTrack(v);});
@@ -2609,7 +2654,7 @@ function createViewerPC(){
   return pc;
 }
 function tryPlay(){
-  var rv=$('remoteVideo');rv.muted=false;rv.volume=1;
+  var rv=$('remoteVideo');rv.muted=!!state.micOnAir;rv.volume=1;
   var p=rv.play();
   if(p&&p.catch)p.catch(function(){rv.muted=true;rv.play().catch(function(){});$('unmuteBtn').classList.remove('hidden');});
 }
@@ -2617,6 +2662,12 @@ function subscribeAsViewer(){
   state.viewerId='v-'+Math.random().toString(36).slice(2,10);
   createViewerPC();
   var ch=sb.channel('live-room-'+state.room.id,{config:{broadcast:{self:false}}});state.channel=ch;
+  ch.on('broadcast',{event:'mic-sig'},function(p){guestMicSig(p&&p.payload);});
+  ch.on('broadcast',{event:'mic-vu'},function(p){
+    var d=p&&p.payload;if(!d||!d.userId)return;
+    var el=document.querySelector('.mic-chip[data-uid="'+d.userId+'"]');
+    if(el)el.classList.toggle('speaking',(d.level||0)>0.06);
+  });
   ch.on('broadcast',{event:'offer'},async function(payload){
     var d=payload&&payload.payload;if(!d||d.viewerId!==state.viewerId||!d.sdp||state.role!=='viewer'||state.closed)return;
     if(d.gen&&d.gen===state.curGen)return;if(d.gen)state.curGen=d.gen;
@@ -2849,6 +2900,7 @@ function onRoomClosed(msg,isBan){
   state.closed=true;state._lastEndedRoomId=state.room?state.room.id:'';
   logAct('room_closed',{ban:!!isBan,code:state.room&&state.room.code});
   stopWatchdog();stopWatch();stopHeartbeat();stopWhepSubscribe();stopWhipPublish();stopQuotaTimers();stopQualityLoop();
+  teardownMic();
   $('qualityPanel').classList.remove('open');
   if(state.clockTimer){clearInterval(state.clockTimer);state.clockTimer=null;}
   if(state.surfaceTimer){clearInterval(state.surfaceTimer);state.surfaceTimer=null;}
@@ -2900,6 +2952,7 @@ function doEndLiveCleanupOnly(){
   if(state.channel){try{sb.removeChannel(state.channel);}catch(e){}state.channel=null;}
   if(state.chatCh){try{sb.removeChannel(state.chatCh);}catch(e){}state.chatCh=null;}
   stopWatchdog();stopWatch();stopHeartbeat();stopQuotaTimers();stopWhipPublish();stopWhepSubscribe();stopQualityLoop();
+  teardownMic();
   $('qualityPanel').classList.remove('open');
   if(state.clockTimer){clearInterval(state.clockTimer);state.clockTimer=null;}
   if(state.surfaceTimer){clearInterval(state.surfaceTimer);state.surfaceTimer=null;}
@@ -3946,6 +3999,254 @@ $('endViewReplay').addEventListener('click',function(){
 $('endGoLobby').addEventListener('click',function(){cleanupAllToLanding();});
 $('retryUploadBtn').addEventListener('click',retryFailedUploads);
 
+/* ================= 观众连麦（voice co-stream） =================
+   拓扑：嘉宾上行 PC 只送麦克风到主播；主播把嘉宾声音并入混音总线（comp），
+   所有观众/其他嘉宾经既有 program 轨听到；嘉宾下行 PC 收「去掉自己」的混音+主播画面，避免回声。
+   席位权威在 auth-bridge(live_mic_action) + live_mic_seats(postgres_changes)；SDP/ICE 走 broadcast 'mic-sig'。 */
+var MIC_MAX=4;
+function micSig(p){safeBcSend('mic-sig',p);}
+function micGuests(){if(!state.micGuests)state.micGuests=new Map();return state.micGuests;}
+function micDownMap(){if(!state.micDown)state.micDown=new Map();return state.micDown;}
+function micUpMap(){if(!state.micUp)state.micUp=new Map();return state.micUp;}
+function micSeats(){return state.micSeats||[];}
+function myMicSeat(){var s=micSeats().filter(function(x){return x.user_id===myId;})[0];return s||null;}
+function micActiveSeats(){return micSeats().filter(function(x){return x.status==='active';});}
+
+function ensureGuestEntry(uid){
+  var g=micGuests().get(uid);if(g)return g;
+  var ctx=getAudioCtx();if(!ctx)return null;
+  var gain=ctx.createGain(),an=ctx.createAnalyser();an.fftSize=512;gain.connect(an);
+  var mon=document.createElement('audio');mon.autoplay=true;mon.style.display='none';document.body.appendChild(mon);
+  g={gain:gain,an:an,src:null,monitor:mon,sumGain:null,dest:null,track:null};
+  micGuests().set(uid,g);return g;
+}
+function ensureGuestDest(uid){
+  var g=ensureGuestEntry(uid);if(!g)return null;
+  var ctx=getAudioCtx();if(!ctx)return null;
+  if(!g.dest){g.dest=ctx.createMediaStreamDestination();g.sumGain=ctx.createGain();g.sumGain.connect(g.dest);rebuildGuestDests();}
+  return g;
+}
+function rebuildGuestDests(){
+  var m=state.mixer;if(!m)return;
+  var act=micActiveSeats().map(function(s){return s.user_id;});
+  act.forEach(function(uid){
+    var g=micGuests().get(uid);if(!g||!g.sumGain)return;
+    try{g.sumGain.disconnect();}catch(e){}
+    try{m.micGain.connect(g.sumGain);m.sysGain.connect(g.sumGain);}catch(e){}
+    act.forEach(function(other){
+      if(other===uid)return;var og=micGuests().get(other);
+      if(og&&og.gain)try{og.gain.connect(g.sumGain);}catch(e){}
+    });
+  });
+}
+function addGuestAudio(uid,track){
+  var m=ensureMixer();if(!m)return;
+  var g=ensureGuestEntry(uid);if(!g)return;
+  if(g.src){try{g.src.disconnect();}catch(e){}g.src=null;}
+  g.track=track;
+  try{g.src=m.ctx.createMediaStreamSource(new MediaStream([track]));g.src.connect(g.gain);g.gain.connect(m.comp);}catch(e){}
+  try{g.monitor.srcObject=new MediaStream([track]);g.monitor.muted=!!(myMicSeatMuted(uid));g.monitor.play().catch(function(){});}catch(e){}
+  applyGuestMute(uid);
+}
+function myMicSeatMuted(uid){var s=micSeats().filter(function(x){return x.user_id===uid;})[0];return !!(s&&s.muted);}
+function applyGuestMute(uid){
+  var g=micGuests().get(uid);if(!g)return;
+  var muted=myMicSeatMuted(uid);
+  try{g.gain.gain.value=muted?0:1;}catch(e){}
+  try{g.monitor.muted=muted;}catch(e){}
+}
+function removeGuestMedia(uid){
+  var up=micUpMap().get(uid);if(up){try{up.close();}catch(e){}micUpMap().delete(uid);}
+  closeMicDown(uid);
+  var g=micGuests().get(uid);
+  if(g){try{g.src&&g.src.disconnect();}catch(e){}try{g.gain.disconnect();}catch(e){}try{g.sumGain&&g.sumGain.disconnect();}catch(e){}
+    try{g.monitor.pause();g.monitor.srcObject=null;g.monitor.remove();}catch(e){}
+    micGuests().delete(uid);}
+  rebuildGuestDests();
+}
+function closeMicDown(uid){var pc=micDownMap().get(uid);if(pc){try{pc.close();}catch(e){}micDownMap().delete(uid);}}
+function makeMicDown(uid){
+  closeMicDown(uid);
+  var g=ensureGuestDest(uid);if(!g||!g.dest)return;
+  var pc=new RTCPeerConnection(iceConfig());pc._pending=[];micDownMap().set(uid,pc);
+  try{
+    var at=g.dest.stream.getAudioTracks()[0],vt=currentVideoTrack(),ms=new MediaStream();
+    if(at){ms.addTrack(at);pc._a=pc.addTrack(at,ms);}
+    if(vt){ms.addTrack(vt);pc._v=pc.addTrack(vt,ms);}
+  }catch(e){}
+  pc.onicecandidate=function(e){if(e.candidate)micSig({kind:'ice',dir:'down',from:'host',guestId:uid,candidate:e.candidate});};
+  pc.onconnectionstatechange=function(){if(pc.connectionState==='failed')closeMicDown(uid);};
+  pc.createOffer().then(function(o){return pc.setLocalDescription(o);}).then(function(){
+    micSig({kind:'down-offer',from:'host',guestId:uid,sdp:pc.localDescription});
+  }).catch(function(){});
+}
+function hostMicSig(d){
+  if(!d||state.role!=='host'||state.closed)return;
+  var uid=d.guestId||d.from==='guest'&&d.userId;uid=d.guestId||uid;
+  if(d.kind==='up-offer'&&d.from==='guest'){
+    var old=micUpMap().get(uid);if(old){try{old.close();}catch(e){}}
+    var pc=new RTCPeerConnection(iceConfig());pc._pending=[];micUpMap().set(uid,pc);
+    try{pc.addTransceiver('audio',{direction:'recvonly'});}catch(e){}
+    pc.ontrack=function(e){addGuestAudio(uid,e.track);};
+    pc.onicecandidate=function(e){if(e.candidate)micSig({kind:'ice',dir:'up',from:'host',guestId:uid,candidate:e.candidate});};
+    pc.onconnectionstatechange=function(){if(pc.connectionState==='failed'){try{pc.close();}catch(e){}micUpMap().delete(uid);}};
+    pc.setRemoteDescription(new RTCSessionDescription(d.sdp)).then(function(){flushIce(pc);return pc.createAnswer();})
+      .then(function(a){return pc.setLocalDescription(a);}).then(function(){micSig({kind:'up-answer',from:'host',guestId:uid,sdp:pc.localDescription});}).catch(function(){});
+  }else if(d.kind==='down-answer'&&d.from==='guest'){
+    var dp=micDownMap().get(uid);if(dp)dp.setRemoteDescription(new RTCSessionDescription(d.sdp)).then(function(){flushIce(dp);}).catch(function(){});
+  }else if(d.kind==='ice'&&d.from==='guest'){
+    var tp=d.dir==='up'?micUpMap().get(uid):micDownMap().get(uid);
+    if(tp&&d.candidate)addIceBuf(tp,d.candidate);
+  }
+}
+function guestMicSig(d){
+  if(!d||state.role!=='viewer'||state.closed)return;
+  if(d.guestId&&d.guestId!==myId)return;
+  if(d.kind==='up-answer'&&d.from==='host'&&state.micUpPC){
+    state.micUpPC.setRemoteDescription(new RTCSessionDescription(d.sdp)).then(function(){flushIce(state.micUpPC);}).catch(function(){});
+  }else if(d.kind==='down-offer'&&d.from==='host'){
+    if(state.micDownPC){try{state.micDownPC.close();}catch(e){}}
+    var pc=new RTCPeerConnection(iceConfig());pc._pending=[];state.micDownPC=pc;
+    try{pc.addTransceiver('audio',{direction:'recvonly'});pc.addTransceiver('video',{direction:'recvonly'});}catch(e){}
+    pc.ontrack=function(e){
+      if(e.track.kind==='audio'){
+        if(!state.micDownAudioEl){var a=document.createElement('audio');a.autoplay=true;a.style.display='none';document.body.appendChild(a);state.micDownAudioEl=a;}
+        state.micDownAudioEl.srcObject=e.streams&&e.streams[0]?e.streams[0]:new MediaStream([e.track]);
+        state.micDownAudioEl.muted=false;state.micDownAudioEl.play().catch(function(){});
+      }
+    };
+    pc.onicecandidate=function(e){if(e.candidate)micSig({kind:'ice',dir:'down',from:'guest',guestId:myId,candidate:e.candidate});};
+    pc.setRemoteDescription(new RTCSessionDescription(d.sdp)).then(function(){flushIce(pc);return pc.createAnswer();})
+      .then(function(a){return pc.setLocalDescription(a);}).then(function(){micSig({kind:'down-answer',from:'guest',guestId:myId,sdp:pc.localDescription});}).catch(function(){});
+  }else if(d.kind==='ice'&&d.from==='host'){
+    var tp=d.dir==='up'?state.micUpPC:state.micDownPC;
+    if(tp&&d.candidate)addIceBuf(tp,d.candidate);
+  }
+}
+async function startMicUplink(){
+  if(state.micOnAir||state.role!=='viewer')return;
+  var stream=null;
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});}
+  catch(e){toast('无法访问麦克风，连麦失败',true);liveApi('live_mic_action',{op:'leave',roomId:state.room.id,userId:myId}).catch(function(){});return;}
+  state.guestMicStream=stream;state.micOnAir=true;state.guestMuted=false;
+  var pc=new RTCPeerConnection(iceConfig());pc._pending=[];state.micUpPC=pc;
+  var tr=pc.addTrack(stream.getAudioTracks()[0],stream);try{tr.direction='sendonly';}catch(e){}
+  pc.onicecandidate=function(e){if(e.candidate)micSig({kind:'ice',dir:'up',from:'guest',guestId:myId,candidate:e.candidate});};
+  pc.onconnectionstatechange=function(){if(pc.connectionState==='failed'&&state.micOnAir)toast('连麦连接中断',true);};
+  try{var o=await pc.createOffer();await pc.setLocalDescription(o);micSig({kind:'up-offer',from:'guest',guestId:myId,sdp:pc.localDescription});}catch(e){}
+  var rv=$('remoteVideo');if(rv)rv.muted=true;
+  $('micBar').classList.remove('hidden');renderMicUI();
+  toast('已上麦，观众可以听到你了',false,3000);
+}
+function stopMicAir(){
+  if(state.micUpPC){try{state.micUpPC.close();}catch(e){}state.micUpPC=null;}
+  if(state.micDownPC){try{state.micDownPC.close();}catch(e){}state.micDownPC=null;}
+  if(state.guestMicStream){stopTracks(state.guestMicStream);state.guestMicStream=null;}
+  if(state.micDownAudioEl){try{state.micDownAudioEl.pause();state.micDownAudioEl.srcObject=null;}catch(e){}}
+  state.micOnAir=false;state.guestMuted=false;
+  var rv=$('remoteVideo');if(rv){rv.muted=false;tryPlay();}
+  $('micBar').classList.add('hidden');renderMicUI();
+}
+function reconcileMicMedia(){
+  if(state.closed||!state.room)return;
+  var act=micActiveSeats().map(function(s){return s.user_id;});
+  if(state.role==='host'){
+    act.forEach(function(uid){if(!micDownMap().has(uid))makeMicDown(uid);applyGuestMute(uid);});
+    Array.from(micDownMap().keys()).forEach(function(uid){if(act.indexOf(uid)<0)removeGuestMedia(uid);});
+    Array.from(micUpMap().keys()).forEach(function(uid){if(act.indexOf(uid)<0)removeGuestMedia(uid);});
+    rebuildGuestDests();
+  }else{
+    var mine=myMicSeat();
+    if(mine&&mine.status==='active'&&!state.micOnAir)startMicUplink();
+    if((!mine||mine.status!=='active')&&state.micOnAir)stopMicAir();
+    if(state.micOnAir){state.guestMuted=!!(mine&&mine.muted);
+      if(state.guestMicStream)state.guestMicStream.getAudioTracks().forEach(function(t){t.enabled=!state.guestMuted;});}
+  }
+  renderMicUI();
+}
+function renderMicUI(){
+  var act=micActiveSeats(),pend=micSeats().filter(function(x){return x.status==='pending';});
+  var chips=$('micChips');
+  if(chips){
+    chips.innerHTML=act.map(function(s){
+      var av=s.avatar_url?'<img src="'+esc(s.avatar_url)+'" alt="">':esc((s.user_name||'?').charAt(0).toUpperCase());
+      return '<div class="mic-chip'+(s.muted?' muted':'')+'" data-uid="'+esc(s.user_id)+'"><span class="av">'+av+'</span><span class="nm">'+esc(s.user_name)+'</span><span class="tag">连麦</span></div>';
+    }).join('');
+  }
+  if(state.role==='host'){
+    $('micCount').textContent=act.length+' / '+MIC_MAX;
+    $('micPending').innerHTML=pend.length?pend.map(function(s){
+      return '<div class="mic-row"><span class="nm">'+esc(s.user_name)+'</span><button class="btn btn-sm btn-gold" data-mic-approve="'+esc(s.user_id)+'">同意</button><button class="btn btn-sm" data-mic-reject="'+esc(s.user_id)+'">拒绝</button></div>';
+    }).join(''):'<div class="mic-empty">暂无连麦申请。观众点舞台右上 🎙️ 可申请。</div>';
+    $('micActive').innerHTML=act.length?act.map(function(s){
+      return '<div class="mic-row"><span class="nm">'+esc(s.user_name)+(s.muted?'（已静音）':'')+'</span><button class="btn btn-sm" data-mic-mute="'+esc(s.user_id)+'" data-muted="'+(s.muted?1:0)+'">'+(s.muted?'取消静音':'静音')+'</button><button class="btn btn-sm btn-danger-solid" data-mic-kick="'+esc(s.user_id)+'">抱下麦</button></div>';
+    }).join(''):'<div class="mic-empty">还没有人连麦。</div>';
+  }else{
+    var mine=myMicSeat();
+    var req=$('micReqBtn');
+    if(req)req.classList.toggle('hidden',!(isLoggedIn&&!state.micOnAir&&(!mine||mine.status==='ended'||mine.status==='rejected')&&act.length<MIC_MAX));
+    if(state.micOnAir){$('micBarText').textContent=state.guestMuted?'🎙️ 连麦中（已静音）':'🎙️ 连麦中';
+      $('micSelfMute').textContent=state.guestMuted?'取消静音':'静音';}
+  }
+}
+function subscribeMicSeats(){
+  if(!sb||!state.room)return;
+  if(state.micCh){try{sb.removeChannel(state.micCh);}catch(e){}state.micCh=null;}
+  var ch=sb.channel('live-mic-'+state.room.id)
+    .on('postgres_changes',{event:'*',schema:'public',table:'live_mic_seats',filter:'room_id=eq.'+state.room.id},function(){loadMicSeats();});
+  state.micCh=ch;ch.subscribe();
+}
+async function loadMicSeats(){
+  if(!state.room||state.closed)return;
+  try{var r=await liveApi('live_mic_action',{op:'list',roomId:state.room.id});
+    if(r&&r.ok){state.micSeats=r.seats||[];if(r.max)MIC_MAX=r.max;reconcileMicMedia();}}catch(e){}
+}
+function teardownMic(){
+  Array.from(micUpMap().keys()).forEach(removeGuestMedia);
+  Array.from(micDownMap().keys()).forEach(closeMicDown);
+  if(state.micOnAir)stopMicAir();
+  if(state.micCh){try{sb.removeChannel(state.micCh);}catch(e){}state.micCh=null;}
+  if(state.micVuTimer){clearInterval(state.micVuTimer);state.micVuTimer=null;}
+  state.micSeats=[];
+  $('micBar').classList.add('hidden');$('micPanel').classList.add('hidden');$('micChips').innerHTML='';
+}
+function initMicUI(){
+  if(state._micBound)return;state._micBound=true;
+  $('micReqBtn').addEventListener('click',async function(){
+    if(!isLoggedIn){toast('登录后才能申请连麦',true);return;}
+    var r=await liveApi('live_mic_action',{op:'request',roomId:state.room.id,avatar:(state.hostAvatar&&state.role==='host')?'':(window._myAvatar||'')});
+    if(r&&r.ok){toast('已申请连麦，等待主播同意',false,3000);loadMicSeats();}
+    else toast((r&&r.error)||'申请失败',true);
+  });
+  $('micSelfMute').addEventListener('click',function(){
+    state.guestMuted=!state.guestMuted;
+    if(state.guestMicStream)state.guestMicStream.getAudioTracks().forEach(function(t){t.enabled=!state.guestMuted;});
+    liveApi('live_mic_action',{op:'mute',roomId:state.room.id,userId:myId,muted:state.guestMuted}).catch(function(){});
+    renderMicUI();
+  });
+  $('micLeave').addEventListener('click',function(){
+    liveApi('live_mic_action',{op:'leave',roomId:state.room.id,userId:myId}).catch(function(){});
+    stopMicAir();
+  });
+  $('micDockBtn').addEventListener('click',function(){$('micPanel').classList.toggle('hidden');loadMicSeats();});
+  $('micPanel').addEventListener('click',function(e){
+    var t=e.target;
+    function uid(attr){return t.getAttribute&&t.getAttribute(attr);}
+    var a=uid('data-mic-approve'),rj=uid('data-mic-reject'),mu=uid('data-mic-mute'),ki=uid('data-mic-kick');
+    if(a)liveApi('live_mic_action',{op:'review',roomId:state.room.id,userId:a,approve:true}).then(loadMicSeats);
+    else if(rj)liveApi('live_mic_action',{op:'review',roomId:state.room.id,userId:rj,approve:false}).then(loadMicSeats);
+    else if(mu)liveApi('live_mic_action',{op:'mute',roomId:state.room.id,userId:mu,muted:uid('data-muted')!=='1'}).then(loadMicSeats);
+    else if(ki)liveApi('live_mic_action',{op:'kick',roomId:state.room.id,userId:ki}).then(loadMicSeats);
+  });
+  state.micVuTimer=setInterval(function(){
+    if(state.role!=='host'||state.closed)return;
+    micGuests().forEach(function(g,uid){
+      if(!g.an)return;var lvl=rmsLevel(g.an);
+      safeBcSend('mic-vu',{userId:uid,level:lvl});
+    });
+  },500);
+}
+
 /* ================= 启动 ================= */
 qhLiveThemeApply((function(){try{return localStorage.getItem('qh_theme_v1')==='dark'?'dark':'light';}catch(e){return 'light';}})());
 syncLiveIdentity();syncMixerControlsUI();loadDmPrefs();loadTurnCreds();
@@ -3981,7 +4282,7 @@ async function boot(){
   if(!isLoggedIn){show('gate');return;}
   $('meChip').classList.remove('hidden');
   var mav=$('meAv');mav.textContent=(myNick||'?').charAt(0).toUpperCase();
-  if(window.wbAuth)wbAuth.api('profile_detail',{id:myId}).then(function(r){var d=(r&&r.ok)?r.profile:null;if(d&&d.avatar_url)mav.innerHTML='<img src="'+esc(d.avatar_url)+'" alt="">';},function(){});
+  if(window.wbAuth)wbAuth.api('profile_detail',{id:myId}).then(function(r){var d=(r&&r.ok)?r.profile:null;if(d&&d.avatar_url){window._myAvatar=d.avatar_url;mav.innerHTML='<img src="'+esc(d.avatar_url)+'" alt="">';}},function(){});
 
   var c=cap(),msgs=[];
   if(!c.secure)msgs.push('<b>当前不是 HTTPS 环境</b>，浏览器会拒绝访问摄像头/麦克风。');
