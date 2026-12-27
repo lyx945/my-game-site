@@ -555,6 +555,27 @@
 .mic-row .nm{flex:1;font-size:12.5px;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mic-row .btn{padding:3px 9px;font-size:11.5px}
 .mic-empty{font-size:11.5px;color:var(--muted);padding:6px 0;line-height:1.7}
+/* ===== 在线观众列表 ===== */
+.roster-panel{width:280px;max-height:340px;overflow:auto}
+.roster-panel .rp-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.roster-panel .rp-t{font-size:13px;font-weight:600;color:#f4eee2}
+.roster-panel .rp-c{font-size:11px;color:#c9a961}
+.roster-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid rgba(244,238,226,.12)}
+.roster-row .av{width:26px;height:26px;border-radius:50%;background:#3a3128;color:#e8c87a;display:flex;align-items:center;justify-content:center;font-size:12px;overflow:hidden;flex:0 0 auto}
+.roster-row .av img{width:100%;height:100%;object-fit:cover}
+.roster-row .nm{flex:1;font-size:12px;color:#f4eee2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.roster-row .tag{font-size:10px;color:#c9a961;border:1px solid rgba(201,169,97,.4);border-radius:4px;padding:0 4px;flex:0 0 auto}
+.roster-row .kick{flex:0 0 auto;background:rgba(229,72,77,.16);border:1px solid rgba(229,72,77,.5);color:#ff9a9e;border-radius:6px;padding:2px 8px;font-size:11px;cursor:pointer}
+.roster-row .kick:hover{background:rgba(229,72,77,.3)}
+/* ===== 评论区小悬浮窗 ===== */
+.cmt-float{position:fixed;right:16px;bottom:16px;width:280px;max-height:340px;z-index:80;display:flex;flex-direction:column;background:var(--panel,#fff);border:1px solid var(--line,#e8e3d6);border-radius:14px;box-shadow:0 16px 48px rgba(20,16,10,.28);overflow:hidden}
+.cmt-float .cf-head{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:var(--panel2,#f2f0e8);cursor:move;user-select:none;touch-action:none}
+.cmt-float .cf-head span{font-size:12.5px;font-weight:600;color:var(--fg,#211c17)}
+.cmt-float .cf-head button{border:0;background:transparent;color:var(--muted,#7a7369);font-size:16px;cursor:pointer;line-height:1}
+.cmt-float .cf-list{flex:1;overflow-y:auto;padding:8px 12px;min-height:120px;max-height:280px}
+.cmt-float .cf-list .chat-msg{font-size:12px;padding:3px 0;line-height:1.6;color:var(--fg,#211c17);word-break:break-word}
+.cmt-float .cf-list .chat-msg.sys{color:var(--muted,#7a7369);font-size:11px}
+.cmt-float .cf-list .cm-who{font-weight:600;margin-right:4px}
 </style>
 <script>try{document.documentElement.dataset.qhTheme=localStorage.getItem("qh_theme_v1")==="dark"?"dark":"light";}catch(e){}</script>
 </head>
@@ -832,6 +853,8 @@
             <div class="top-tools">
               <button class="tool-btn q-tool" id="qualityBtn" title="清晰度与帧率设置" type="button">清晰度</button>
               <button class="tool-btn hidden" id="micReqBtn" title="申请连麦" type="button">🎙️</button>
+              <button class="tool-btn" id="rosterBtn" title="在线观众列表" type="button">👥</button>
+              <button class="tool-btn" id="cmtFloatBtn" title="评论区小悬浮窗" type="button">💬</button>
               <button class="tool-btn" id="dmToggle" title="弹幕飞屏开关">弹</button>
               <button class="tool-btn" id="dmSettingsBtn" title="弹幕设置">⚙</button>
               <button class="tool-btn" id="netBtn" title="连接诊断">📶</button>
@@ -857,6 +880,11 @@
               <div class="dm-note" id="viewQNote">自动模式会参考实时解码帧率、丢包与延迟自动升降清晰度：卡顿时降分辨率保帧率，网络恢复后自动升回。只影响你自己的观看画面。</div>
             </div>
 
+            <div class="dm-panel roster-panel" id="rosterPanel">
+              <div class="rp-head"><span class="rp-t">👥 在线观众</span><span class="rp-c" id="rosterCount">0 位观众在线</span></div>
+              <div id="rosterList"></div>
+              <div class="dm-note">主播/管理员可点「踢出」将观众请出直播间；被踢者本场无法重进。</div>
+            </div>
             <div class="dm-panel" id="dmPanel">
               <div class="row">
                 <div class="lbl">字体大小</div>
@@ -1026,6 +1054,12 @@
     </div>
   </section>
 
+</div>
+
+<!-- 评论区小悬浮窗 -->
+<div class="cmt-float hidden" id="cmtFloat">
+  <div class="cf-head" id="cmtFloatHead"><span>💬 评论小窗</span><button id="cmtFloatClose" type="button" title="关闭">×</button></div>
+  <div class="cf-list" id="cmtFloatList"></div>
 </div>
 
 <!-- 回放中心 -->
@@ -2448,6 +2482,7 @@ function enterRoom(){
   }
   recordParticipant();loadHostProfile();loadDanmuHistoryAndSubscribe();watchRoomRow();
   initMicUI();subscribeMicSeats();loadMicSeats();
+  initRoomExtras();
   startQuotaTimers();startRoomClock();
   if(state.role==='host')startSurfaceWatch();
 }
@@ -2495,9 +2530,11 @@ async function loadHostProfile(){
 
 /* ================= 主播信令 ================= */
 function subscribeAsHost(){
-  var ch=sb.channel('live-room-'+state.room.id,{config:{broadcast:{self:false}}});
+  var ch=sb.channel('live-room-'+state.room.id,{config:{broadcast:{self:false},presence:{key:'h-'+(myId||'host')}}});
   state.channel=ch;
   ch.on('broadcast',{event:'mic-sig'},function(p){hostMicSig(p&&p.payload);});
+  ch.on('broadcast',{event:'kicked'},function(p){onKicked(p&&p.payload);});
+  ch.on('presence',{event:'sync'},function(){renderRoster();});
   ch.on('broadcast',{event:'join'},function(payload){
     var d=payload&&payload.payload;if(!d||!d.viewerId||state.role!=='host'||state.closed)return;
     var vId=d.viewerId;
@@ -2557,7 +2594,7 @@ function subscribeAsHost(){
     var d=payload&&payload.payload;
     onRoomClosed('该直播已被管理员封禁'+(d&&d.by?'（操作人：'+d.by+'）':''),true);
   });
-  ch.subscribe(function(status){if(status==='SUBSCRIBED'&&!state.closed){updateViewerCount();pingHost();}});
+  ch.subscribe(function(status){if(status==='SUBSCRIBED'&&!state.closed){updateViewerCount();pingHost();trackPresence();renderRoster();}});
 }
 function notifyJoin(d,ch){
   var key=state.room.id+':'+d.viewerId;
@@ -2661,8 +2698,11 @@ function tryPlay(){
 function subscribeAsViewer(){
   state.viewerId='v-'+Math.random().toString(36).slice(2,10);
   createViewerPC();
-  var ch=sb.channel('live-room-'+state.room.id,{config:{broadcast:{self:false}}});state.channel=ch;
+  checkKickedBeforeJoin();
+  var ch=sb.channel('live-room-'+state.room.id,{config:{broadcast:{self:false},presence:{key:state.viewerId}}});state.channel=ch;
   ch.on('broadcast',{event:'mic-sig'},function(p){guestMicSig(p&&p.payload);});
+  ch.on('broadcast',{event:'kicked'},function(p){onKicked(p&&p.payload);});
+  ch.on('presence',{event:'sync'},function(){renderRoster();});
   ch.on('broadcast',{event:'mic-vu'},function(p){
     var d=p&&p.payload;if(!d||!d.userId)return;
     var el=document.querySelector('.mic-chip[data-uid="'+d.userId+'"]');
@@ -2715,6 +2755,7 @@ function subscribeAsViewer(){
   state.sendJoin=sendJoin;
   ch.subscribe(function(status){
     if(status!=='SUBSCRIBED'||state.closed)return;
+    trackPresence();renderRoster();
     if(state.transport==='sfu')startWhepSubscribe().then(function(ok){if(!ok&&state.role==='viewer'&&!state.closed){state.transport='p2p';setHint('正在通过点对点连接主播…');sendJoin();}});
     else sendJoin();
   });
@@ -2844,6 +2885,7 @@ function addChatItem(m,countDm){
     el.addEventListener('click',function(){showDmDetail(m.sender_name,m.created_at,m.content);});
   }
   box.appendChild(el);
+  mirrorToFloat(el);
   while(box.children.length>200)box.removeChild(box.firstChild);
   if(m.sys){if(nearBottom)box.scrollTop=box.scrollHeight;return;}
   if(countDm)state.dmCount=(state.dmCount||0)+1;
@@ -2901,6 +2943,7 @@ function onRoomClosed(msg,isBan){
   logAct('room_closed',{ban:!!isBan,code:state.room&&state.room.code});
   stopWatchdog();stopWatch();stopHeartbeat();stopWhepSubscribe();stopWhipPublish();stopQuotaTimers();stopQualityLoop();
   teardownMic();
+  $('rosterPanel').classList.remove('open');$('cmtFloat').classList.add('hidden');
   $('qualityPanel').classList.remove('open');
   if(state.clockTimer){clearInterval(state.clockTimer);state.clockTimer=null;}
   if(state.surfaceTimer){clearInterval(state.surfaceTimer);state.surfaceTimer=null;}
@@ -4245,6 +4288,105 @@ function initMicUI(){
       safeBcSend('mic-vu',{userId:uid,level:lvl});
     });
   },500);
+}
+
+/* ================= 在线观众列表 / 踢人 / 评论小窗 =================
+   观众列表用 Supabase Realtime Presence（track/presenceState/sync），自动处理进房/退房/断线；
+   踢人=服务端 live_kicks 持久化 + broadcast 'kicked' 立即生效 + 重进拦截；
+   评论小窗=页内可拖拽浮窗镜像评论流（不依赖 PiP 权限）。 */
+function myPresenceKey(){return state.role==='host'?('h-'+(myId||'host')):state.viewerId;}
+function rosterList(){
+  var ch=state.channel;if(!ch||!ch.presenceState)return [];
+  var ps=ch.presenceState(),out=[];
+  Object.keys(ps).forEach(function(k){(ps[k]||[]).forEach(function(m){out.push(Object.assign({key:k},m));});});
+  return out;
+}
+function renderRoster(){
+  if(state.closed)return;
+  var list=rosterList();state.roster=list;
+  var viewers=list.filter(function(x){return x.role==='viewer';});
+  var canKick=(state.role==='host'||isAdmin);
+  var box=$('rosterList');
+  if(box){
+    box.innerHTML=list.length?list.map(function(x){
+      var av=x.avatar?'<img src="'+esc(x.avatar)+'" alt="">':esc((x.name||'?').charAt(0).toUpperCase());
+      var tag=x.role==='host'?'主播':(x.isAdmin?'管理':'观众');
+      var me=x.key===myPresenceKey();
+      var kick=(canKick&&x.role==='viewer'&&!me)?'<button class="kick" data-kick-key="'+esc(x.key)+'" data-kick-uid="'+esc(x.userId||'')+'">踢出</button>':'';
+      return '<div class="roster-row"><span class="av">'+av+'</span><span class="nm">'+esc(x.name||'观众')+(me?'（我）':'')+'</span><span class="tag">'+tag+'</span>'+kick+'</div>';
+    }).join(''):'<div class="mic-empty">暂无在线观众</div>';
+  }
+  var c=$('rosterCount');if(c)c.textContent=viewers.length+' 位观众在线';
+}
+function trackPresence(){
+  var ch=state.channel;if(!ch||!ch.track||state.closed)return;
+  try{ch.track({viewerId:state.role==='host'?'host':state.viewerId,userId:myId||'',name:myNick,avatar:window._myAvatar||'',isAdmin:isAdmin,role:state.role,t:Date.now()});}catch(e){}
+}
+function onKicked(d){
+  if(!d||state.closed)return;
+  var hit=(d.viewerId&&d.viewerId===state.viewerId)||(d.userId&&myId&&d.userId===myId);
+  if(!hit)return;
+  state._kicked=true;
+  onRoomClosed('你已被 '+(d.by||'主播')+' 请出直播间',false);
+}
+function checkKickedBeforeJoin(){
+  if(!state.room||!myId)return;
+  liveApi('live_room_action',{op:'kicks',roomId:state.room.id}).then(function(r){
+    if(r&&r.ok&&myId&&(r.kicks||[]).some(function(k){return k.user_id===myId;})){
+      state._kicked=true;onRoomClosed('你已被主播请出直播间，本场无法重新进入',false);
+    }
+  }).catch(function(){});
+}
+function doKick(key,uid){
+  if(!(state.role==='host'||isAdmin)){toast('仅主播或管理员可踢人',true);return;}
+  liveApi('live_room_action',{op:'kick',roomId:state.room.id,userId:uid||null,viewerId:key}).then(function(r){
+    if(r&&r.ok){safeBcSend('kicked',{viewerId:key,userId:uid||null,by:myNick});toast('已将该观众请出直播间',false,2500);}
+    else toast((r&&r.error)||'踢人失败',true);
+  });
+}
+function mirrorToFloat(el){
+  var w=$('cmtFloat');if(!w||w.classList.contains('hidden'))return;
+  var box=$('cmtFloatList');if(!box)return;
+  box.appendChild(el.cloneNode(true));
+  while(box.children.length>60)box.removeChild(box.firstChild);
+  box.scrollTop=box.scrollHeight;
+}
+function toggleCmtFloat(){
+  var w=$('cmtFloat');
+  if(w.classList.contains('hidden')){
+    w.classList.remove('hidden');
+    var box=$('cmtFloatList');box.innerHTML='';
+    Array.from($('chatList').children).slice(-50).forEach(function(el){box.appendChild(el.cloneNode(true));});
+    box.scrollTop=box.scrollHeight;
+    try{var p=JSON.parse(localStorage.getItem('qh_cmt_float_pos')||'null');
+      if(p&&p.left){w.style.left=p.left;w.style.top=p.top;w.style.right='auto';w.style.bottom='auto';}}catch(e){}
+  }else w.classList.add('hidden');
+}
+function initRoomExtras(){
+  if(state._extrasBound)return;state._extrasBound=true;
+  $('rosterBtn').addEventListener('click',function(){$('rosterPanel').classList.toggle('open');renderRoster();});
+  $('rosterPanel').addEventListener('click',function(e){
+    var t=e.target;var k=t.getAttribute&&t.getAttribute('data-kick-key');
+    if(k)doKick(k,t.getAttribute('data-kick-uid')||'');
+  });
+  $('cmtFloatBtn').addEventListener('click',toggleCmtFloat);
+  $('cmtFloatClose').addEventListener('click',function(){$('cmtFloat').classList.add('hidden');});
+  var head=$('cmtFloatHead'),drag=null;
+  head.addEventListener('pointerdown',function(e){
+    if(e.target.id==='cmtFloatClose')return;
+    var r=$('cmtFloat').getBoundingClientRect();drag={dx:e.clientX-r.left,dy:e.clientY-r.top};
+    try{head.setPointerCapture(e.pointerId);}catch(err){}
+  });
+  head.addEventListener('pointermove',function(e){
+    if(!drag)return;var w=$('cmtFloat');
+    var x=Math.max(4,Math.min(window.innerWidth-w.offsetWidth-4,e.clientX-drag.dx));
+    var y=Math.max(4,Math.min(window.innerHeight-w.offsetHeight-4,e.clientY-drag.dy));
+    w.style.left=x+'px';w.style.top=y+'px';w.style.right='auto';w.style.bottom='auto';
+  });
+  head.addEventListener('pointerup',function(){
+    if(drag){try{localStorage.setItem('qh_cmt_float_pos',JSON.stringify({left:$('cmtFloat').style.left,top:$('cmtFloat').style.top}));}catch(e){}}
+    drag=null;
+  });
 }
 
 /* ================= 启动 ================= */
