@@ -666,7 +666,7 @@
       '.wb-uni-av{width:30px;height:30px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:linear-gradient(135deg,#e6c57f,#b48b3f);color:#1b1612;font-weight:700;font-size:13px;flex:0 0 auto}',
       '.wb-uni-av img{width:100%;height:100%;object-fit:cover}',
       '.wb-uni-name{font-size:13px;font-weight:500;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '.wb-uni-drop{position:absolute;top:46px;right:0;width:min(350px,92vw);background:#1c1814;border:1px solid rgba(216,180,108,.32);border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.5);display:none;overflow:hidden;color:#f0ebe3}',
+      '.wb-uni-drop{position:absolute;top:46px;right:0;width:min(350px,92vw);max-width:calc(100vw - 16px);box-sizing:border-box;background:#1c1814;border:1px solid rgba(216,180,108,.32);border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.5);display:none;overflow:hidden;color:#f0ebe3}',
       '.wb-uni-drop.on{display:block}',
       '.wb-uni-wrap.wb-pos-br .wb-uni-drop{top:auto;bottom:46px}',
       '.wb-uni-dhead{display:flex;align-items:center;justify-content:space-between;padding:13px 16px;border-bottom:1px solid rgba(216,180,108,.14);font-size:13px;font-weight:600}',
@@ -770,6 +770,7 @@
         renderBellContent();
         setTimeout(function () { var i = document.getElementById('wbUniAsk'); if (i) i.focus(); }, 60);
       } else renderBellContent();
+      try { fitDrop(); } catch (e) {}
     }
     function renderPill() {
       var acc = isLoggedIn() ? account() : null;
@@ -861,6 +862,7 @@
           sysNotices: (all[1] && all[1].data) || [], sysChats: (all[2] && all[2].data) || [] };
         updateBellDot();
         renderBellContent();
+        try { fitDrop(); } catch (e) {}
         return r;
       }).catch(function () {}).then(function (r) { bellInflight = null; return r; });
       return bellInflight;
@@ -882,12 +884,44 @@
     };
     function fitDrop(){
       var d=document.getElementById('wbUniDrop');
-      if(!d || !wrap.classList.contains('wb-pos-br')) return;
-      var list=d.querySelector('.wb-uni-list');
-      if(list){
-        var maxH=Math.max(160, window.innerHeight - 130);
-        list.style.maxHeight=Math.min(360, maxH)+'px';
+      if(!d || !d.classList.contains('on')) return;
+      var bell=document.getElementById('wbUniBell');
+      var vw=window.innerWidth||document.documentElement.clientWidth||360;
+      var vh=window.innerHeight||document.documentElement.clientHeight||640;
+      var M=8;
+      var w=Math.max(240,Math.min(350,vw-M*2));
+      d.style.setProperty('position','fixed','important');
+      d.style.setProperty('right','auto','important');
+      d.style.setProperty('bottom','auto','important');
+      d.style.setProperty('width',w+'px','important');
+      d.style.setProperty('max-width','calc(100vw - 16px)','important');
+      var ar=(bell&&bell.getBoundingClientRect&&bell.offsetParent)?bell.getBoundingClientRect():wrap.getBoundingClientRect();
+      var left=ar.right-w;
+      if(left<M)left=M;
+      if(left+w>vw-M)left=vw-M-w;
+      d.style.setProperty('left',Math.round(left)+'px','important');
+      d.style.setProperty('top','0px','important');
+      var lists=d.querySelectorAll('.wb-uni-list');
+      Array.prototype.forEach.call(lists,function(l){l.style.maxHeight='360px';});
+      var top=ar.bottom+8,h=d.offsetHeight||0;
+      if(top+h>vh-M){
+        var above=ar.top-8-h;
+        if(above>=M)top=above;
+        else{
+          var over=top+h-(vh-M),mx=0;
+          Array.prototype.forEach.call(lists,function(l){if(l.offsetParent)mx=Math.max(mx,l.offsetHeight);});
+          Array.prototype.forEach.call(lists,function(l){l.style.maxHeight=Math.max(140,mx-over)+'px';});
+          h=d.offsetHeight||0;
+          top=Math.max(M,Math.min(top,vh-M-h));
+        }
       }
+      d.style.setProperty('top',Math.round(top)+'px','important');
+      var maxL=0;
+      Array.prototype.forEach.call(lists,function(l){if(l.offsetParent)maxL=Math.max(maxL,l.offsetHeight);});
+      var avail=vh-top-M-((d.offsetHeight||0)-maxL)-8;
+      Array.prototype.forEach.call(lists,function(l){l.style.maxHeight=Math.max(140,Math.min(360,avail))+'px';});
+      h=d.offsetHeight||0;
+      if(top+h>vh-M&&top>M)d.style.setProperty('top',Math.max(M,Math.round(vh-M-h))+'px','important');
     }
     window.addEventListener('resize',fitDrop);
     wrap.querySelectorAll('[data-bell-tab]').forEach(function (b) {

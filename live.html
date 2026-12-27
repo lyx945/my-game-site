@@ -584,12 +584,25 @@
 .stage:fullscreen .stage-bar{bottom:48px}
 .stage.stage-banned .stage-bar,.stage.stage-banned .mic-bar,.stage.stage-banned .mic-chips,.stage.stage-banned .morePanel{display:none!important}
 #morePanel .btn{display:block;text-align:left}
+#micDockBtn{position:relative}
+.tb-badge{position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:#e5484d;color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;line-height:16px;z-index:2}
+/* ===== 点赞 / 网络质量徽章 ===== */
+#likeBtn{position:relative}
+.like-count{position:absolute;top:-6px;right:-9px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:rgba(229,72,77,.92);color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;line-height:16px;z-index:2}
+.net-badge{font-size:10.5px;padding:2px 8px;border-radius:999px;border:1px solid var(--ov-line);background:rgba(20,17,14,.72);color:var(--ov-muted);white-space:nowrap;flex:0 0 auto}
+.net-badge.g{color:#7fd39b;border-color:rgba(127,211,155,.45)}
+.net-badge.y{color:#e8c87a;border-color:rgba(232,200,122,.45)}
+.net-badge.r{color:#ff9a9e;border-color:rgba(255,154,158,.5)}
+.heart-fx{position:absolute;bottom:56px;font-size:20px;pointer-events:none;z-index:6;animation:heartUp 1.5s ease-out forwards}
+@keyframes heartUp{0%{transform:translateY(0) scale(.7);opacity:0}15%{opacity:1}100%{transform:translateY(-120px) translateX(var(--hx,0px)) scale(1.25);opacity:0}}
 /* ===== 全屏双指缩放 ===== */
 .stage:fullscreen #remoteVideo{touch-action:none;transform-origin:center center;will-change:transform}
 .zoom-tip{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:8;background:rgba(13,11,9,.82);border:1px solid var(--ov-line);color:#e8c87a;border-radius:999px;padding:4px 12px;font-size:11px;backdrop-filter:blur(6px);pointer-events:none}
 @media(max-width:640px){
-  .dm-panel{left:8px;right:8px;top:auto;bottom:52px;width:auto!important;max-height:46vh;overflow:auto}
+  .dm-panel{left:8px!important;right:8px!important;top:auto!important;bottom:52px!important;width:auto!important;max-width:none!important;max-height:46vh;overflow:auto}
   .roster-panel{max-height:40vh}
+  .cmt-float{right:12px;left:auto;max-width:calc(100vw - 24px)}
+  .mic-bar{max-width:calc(100vw - 24px)}
   .host-chip{max-width:calc(100% - 132px)}
   .mic-chips{bottom:56px}
   .mic-bar{bottom:56px}
@@ -955,12 +968,14 @@
               <button class="btn btn-sm btn-danger-solid" id="micLeave" type="button">挂断</button>
             </div>
             <div class="stage-bar" id="stageBar">
-              <button class="tool-btn hidden" id="micDockBtn" title="连麦管理" type="button">🎙️</button>
+              <button class="tool-btn hidden" id="micDockBtn" title="连麦管理" type="button">🎙️<span class="tb-badge hidden" id="micBadge">0</span></button>
               <button class="tool-btn hidden" id="micReqBtn" title="申请连麦" type="button">🎙️</button>
               <button class="tool-btn" id="rosterBtn" title="在线观众" type="button">👥</button>
               <button class="tool-btn" id="cmtFloatBtn" title="评论小窗" type="button">💬</button>
               <button class="tool-btn" id="dmToggle" title="弹幕飞屏开关" type="button">弹</button>
+              <button class="tool-btn" id="likeBtn" title="点赞" type="button">👍<span class="like-count hidden" id="likeCount">0</span></button>
               <span class="sb-spacer"></span>
+              <span class="net-badge" id="netBadge" title="实时网络质量">网络 —</span>
               <span class="viewer-badge" id="viewerBadge">0 人观看</span>
             </div>
             <div class="dm-bar">
@@ -1724,6 +1739,25 @@ function applySenderEncoding(sender,opts){
   sender._qChain=job.then(function(){},function(){});
   return job;
 }
+function requestKeyFrameSafe(sender){try{if(sender&&typeof sender.requestKeyFrame==='function')sender.requestKeyFrame();}catch(e){}}
+function applyAudioRobustness(sender){
+  if(!sender||!sender.getParameters||!sender.setParameters)return;
+  try{
+    var p=sender.getParameters();
+    if(!p.encodings||!p.encodings.length)p.encodings=[{}];
+    p.encodings.forEach(function(en){
+      try{en.useInbandFec=true;}catch(e){}
+      try{en.red='1';}catch(e){}
+      try{en.priority='high';en.networkPriority='high';}catch(e){}
+      try{en.maxBitrate=128000;}catch(e){}
+    });
+    var r=sender.setParameters(p);if(r&&r.catch)r.catch(function(){});
+  }catch(e){}
+}
+function hardenPeerAudio(pc){
+  if(!pc||!pc.getSenders)return;
+  try{pc.getSenders().forEach(function(s){if(s&&s.track&&s.track.kind==='audio')applyAudioRobustness(s);});}catch(e){}
+}
 function computePeerEncTarget(pc){
   var hostH=qTier(state.qualityTier).h,hFps=qHostFpsTarget();
   var reqTier=pc&&pc._qReq&&qTierExists(pc._qReq.tier)?pc._qReq.tier:state.qualityTier;
@@ -1740,7 +1774,7 @@ function applyPeerVideoParams(vId){
   if(!srcH)srcH=qTier(state.qualityTier).h;
   var scale=Math.max(1,Math.round((srcH/target.height)*100)/100);
   pc._qApplied=target;
-  return applySenderEncoding(pc._v,{scale:scale,maxBitrate:target.maxBitrate,maxFramerate:target.fps,maintain:state.fpsBoost});
+  return applySenderEncoding(pc._v,{scale:scale,maxBitrate:target.maxBitrate,maxFramerate:target.fps,maintain:state.fpsBoost}).then(function(ok){requestKeyFrameSafe(pc._v);return ok;});
 }
 function applyAllPeerVideoParams(){
   var list=[];state.peers.forEach(function(pc,vId){list.push(applyPeerVideoParams(vId));});
@@ -1928,6 +1962,7 @@ async function sampleViewerQualityStats(){
     if(inV)q.lastFrames=inV.framesDecoded||0,q.lastRecv=inV.packetsReceived||0,q.lastLost=inV.packetsLost||0,q.lastBytes=inV.bytesReceived||0,q.lastFreeze=inV.freezeCount||0,q.lastDrop=inV.framesDropped||0;
     q.lastAt=now;
     updateViewerQStatsLine();
+    updateNetBadge();
     autoAdjustViewerQuality();
   }catch(e){}finally{state._qSampling=false;}
 }
@@ -1951,6 +1986,8 @@ function autoAdjustViewerQuality(){
     if(q.badTicks>=2&&now-q.lastChangeAt>=9000){
       if(state.viewAutoIdx<ladder.length-1){
         state.viewAutoIdx++;q.lastChangeAt=now;q.badTicks=0;
+        q.downCount=(q.downCount||0)+1;
+        q.upBlockUntil=now+Math.min(180000,45000*q.downCount);
         applyViewerQuality('auto-down',true);
         toast('检测到帧率下降或网络波动，已自动切至 '+qTier(viewerEffectiveTierKey()).short+' 保流畅',false,2800);
       }else if(now-q.lastChangeAt>=60000){
@@ -1959,8 +1996,9 @@ function autoAdjustViewerQuality(){
     }
   }else if(good){
     q.goodTicks++;q.badTicks=Math.max(0,q.badTicks-1);
-    if(q.goodTicks>=6&&now-q.lastChangeAt>=22000&&state.viewAutoIdx>0){
+    if(q.goodTicks>=8&&now-q.lastChangeAt>=25000&&now>=(q.upBlockUntil||0)&&state.viewAutoIdx>0){
       state.viewAutoIdx--;q.lastChangeAt=now;q.goodTicks=0;
+      q.downCount=Math.max(0,(q.downCount||0)-1);
       applyViewerQuality('auto-up',true);
       toast('网络已稳定，自动升回 '+qTier(viewerEffectiveTierKey()).short,false,2600);
     }
@@ -2492,7 +2530,7 @@ function enterRoom(){
   state.diag={local:{},remote:{},attempts:0};
   document.title=(state.room.title||'直播')+' · LYX 直播';
   state.viewQualityAck=null;state._lastQSent='';state._qRetries=0;state._qJoinAt=Date.now();
-  state.viewAutoIdx=0;state.viewQStats=null;
+  state.viewAutoIdx=0;state.viewQStats=null;likeState.n=0;bumpLikes(0);
   state.qAuto.badTicks=0;state.qAuto.goodTicks=0;state.qAuto.lastChangeAt=Date.now()-8000;state.qAuto.lastAt=0;
   if(state.role==='host'){
     if(state.room.quality&&qTierExists(state.room.quality))state.qualityTier=String(state.room.quality);
@@ -2572,10 +2610,14 @@ function subscribeAsHost(){
   ch.on('broadcast',{event:'mic-sig'},function(p){hostMicSig(p&&p.payload);});
   ch.on('broadcast',{event:'kicked'},function(p){onKicked(p&&p.payload);});
   ch.on('broadcast',{event:'vhb'},function(p){onVhb(p&&p.payload);});
+  ch.on('broadcast',{event:'mic-req'},function(p){var d=p&&p.payload;loadMicSeats();if(d&&d.name)toast('🎙️ 连麦申请：'+d.name,false,4000);});
+  ch.on('broadcast',{event:'need-key'},function(p){var v=p&&p.payload&&p.payload.viewerId,pc=v&&state.peers.get(v);if(pc&&pc._v)requestKeyFrameSafe(pc._v);});
+  ch.on('broadcast',{event:'like'},function(p){onLikeBroadcast(p&&p.payload);});
   ch.on('presence',{event:'sync'},function(){renderRoster();});
   ch.on('broadcast',{event:'join'},function(payload){
     var d=payload&&payload.payload;if(!d||!d.viewerId||state.role!=='host'||state.closed)return;
     var vId=d.viewerId;
+    if(state.peers.size>=12&&!state._scaleWarned){state._scaleWarned=true;toast('观众较多：当前为点对点直连，主播上行与 CPU 压力较大，建议后续启用 SFU 中转',false,7000);}
     safeBcSend('quality-info',{ceil:state.qualityTier,label:qTier(state.qualityTier).short,fpsTarget:qHostFpsTarget(),boost:state.fpsBoost});
     if(state.transport==='sfu'){
       if(!state.viewerNames[vId]){
@@ -2660,6 +2702,7 @@ function makePeerFor(viewerId,initialQTier){
       ms.addTrack(vt2);pc._v=pc.addTrack(vt2,ms);
       if(pc.getTransceivers){var trs=pc.getTransceivers();for(var ti=0;ti<trs.length;ti++)if(trs[ti].sender===pc._v){applyCodecPreference(trs[ti]);break;}}
     }
+    hardenPeerAudio(pc);
   }catch(e){}
   pc.onicecandidate=function(e){
     if(!e.candidate)return;countCand(state.diag.local,e.candidate);
@@ -2739,6 +2782,7 @@ function subscribeAsViewer(){
   checkKickedBeforeJoin();
   var ch=sb.channel('live-room-'+state.room.id,{config:{broadcast:{self:false},presence:{key:state.viewerId}}});state.channel=ch;
   ch.on('broadcast',{event:'mic-sig'},function(p){guestMicSig(p&&p.payload);});
+  ch.on('broadcast',{event:'like'},function(p){onLikeBroadcast(p&&p.payload);});
   ch.on('broadcast',{event:'kicked'},function(p){onKicked(p&&p.payload);});
   ch.on('broadcast',{event:'vhb'},function(p){onVhb(p&&p.payload);});
   ch.on('presence',{event:'sync'},function(){renderRoster();});
@@ -2802,26 +2846,37 @@ function subscribeAsViewer(){
 }
 function startWatchdog(){
   stopWatchdog();
+  state.wdNextAt=0;
   state.wdTimer=setInterval(function(){
     if(state.role!=='viewer'||state.closed)return;
+    var now=Date.now();
     if(state.transport==='sfu'){
-      if(state.sfuPC&&state.sfuPC.connectionState==='connected'){state.failCount=0;return;}
-      if(state.failCount>=6)return;state.failCount++;
-      if(state.failCount%2===0)startWhepSubscribe();return;
+      if(state.sfuPC&&state.sfuPC.connectionState==='connected'){state.failCount=0;state.wdNextAt=0;return;}
+      if(now<(state.wdNextAt||0))return;
+      state.failCount++;
+      state.wdNextAt=now+Math.min(30000,2000*Math.pow(2,Math.min(5,state.failCount-1)))+Math.floor(Math.random()*800);
+      if(state.failCount%2===0)startWhepSubscribe();
+      return;
     }
     var pc=state.pc,cs=pc?pc.connectionState:'closed';renderDiag();
-    if(cs==='connected'){state.failCount=0;state.diag.attempts=0;return;}
-    if(state.failCount>=6)return;
-    var wait=state.failCount>=2?14000:5000;if(Date.now()-state.lastJoin<=wait)return;
+    if(cs==='connected'){
+      state.failCount=0;state.diag.attempts=0;state.wdNextAt=0;
+      if(!state._kfAsked){state._kfAsked=true;safeBcSend('need-key',{viewerId:state.viewerId});}
+      return;
+    }
+    state._kfAsked=false;
+    if(now<(state.wdNextAt||0))return;
     state.failCount++;state.diag.attempts=state.failCount;
+    state.wdNextAt=now+Math.min(30000,2000*Math.pow(2,Math.min(5,state.failCount-1)))+Math.floor(Math.random()*800);
     if(state.failCount>=2&&!state.relayEnabled){
       state.relayEnabled=true;
       try{state.channel&&state.channel.send({type:'broadcast',event:'need-relay',payload:{}});}catch(e){}
-      createViewerPC();state.lastJoin=0;
+      createViewerPC();
     }
     if(state.failCount===3){reportDiag('connect_timeout');$('retryBtn').classList.remove('hidden');setHint('连接不太顺利，正在通过中转重试…');}
+    if(state.failCount>6&&state.failCount%6===0)setHint('仍在尝试重新连接主播，请检查网络…');
     if(state.sendJoin)state.sendJoin();
-  },2500);
+  },1000);
 }
 function stopWatchdog(){if(state.wdTimer){clearInterval(state.wdTimer);state.wdTimer=null;}}
 
@@ -4156,6 +4211,7 @@ function makeMicDown(uid){
     var at=g.dest.stream.getAudioTracks()[0],vt=currentVideoTrack(),ms=new MediaStream();
     if(at){ms.addTrack(at);pc._a=pc.addTrack(at,ms);}
     if(vt){ms.addTrack(vt);pc._v=pc.addTrack(vt,ms);}
+    hardenPeerAudio(pc);
   }catch(e){}
   pc.onicecandidate=function(e){if(e.candidate)micSig({kind:'ice',dir:'down',from:'host',guestId:uid,candidate:e.candidate});};
   pc.onconnectionstatechange=function(){if(pc.connectionState==='failed')closeMicDown(uid);};
@@ -4214,6 +4270,7 @@ async function startMicUplink(){
   state.guestMicStream=stream;state.micOnAir=true;state.guestMuted=false;
   var pc=new RTCPeerConnection(iceConfig());pc._pending=[];state.micUpPC=pc;
   var tr=pc.addTrack(stream.getAudioTracks()[0],stream);try{tr.direction='sendonly';}catch(e){}
+  hardenPeerAudio(pc);
   pc.onicecandidate=function(e){if(e.candidate)micSig({kind:'ice',dir:'up',from:'guest',guestId:myId,candidate:e.candidate});};
   pc.onconnectionstatechange=function(){if(pc.connectionState==='failed'&&state.micOnAir)toast('连麦连接中断',true);};
   try{var o=await pc.createOffer();await pc.setLocalDescription(o);micSig({kind:'up-offer',from:'guest',guestId:myId,sdp:pc.localDescription});}catch(e){}
@@ -4258,6 +4315,15 @@ function renderMicUI(){
   }
   if(state.role==='host'){
     $('micCount').textContent=act.length+' / '+MIC_MAX;
+    var seen=state._micPendSeen||(state._micPendSeen={}),fresh=[];
+    pend.forEach(function(s){if(!seen[s.user_id])fresh.push(s);seen[s.user_id]=1;});
+    Object.keys(seen).forEach(function(k){if(!pend.some(function(s){return s.user_id===k;}))delete seen[k];});
+    var badge=$('micBadge');if(badge){badge.textContent=String(pend.length);badge.classList.toggle('hidden',!pend.length);}
+    if(!state._micPendInit){state._micPendInit=true;fresh=[];}
+    if(fresh.length){
+      fresh.forEach(function(s){toast('🎙️ 连麦申请：'+(s.user_name||'观众'),false,4000);});
+      var mp=$('micPanel');if(mp)mp.classList.remove('hidden');
+    }
     $('micPending').innerHTML=pend.length?pend.map(function(s){
       return '<div class="mic-row"><span class="nm">'+esc(s.user_name)+'</span><button class="btn btn-sm btn-gold" data-mic-approve="'+esc(s.user_id)+'">同意</button><button class="btn btn-sm" data-mic-reject="'+esc(s.user_id)+'">拒绝</button></div>';
     }).join(''):'<div class="mic-empty">暂无连麦申请。观众点舞台右上 🎙️ 可申请。</div>';
@@ -4290,6 +4356,8 @@ function teardownMic(){
   if(state.micOnAir)stopMicAir();
   if(state.micCh){try{sb.removeChannel(state.micCh);}catch(e){}state.micCh=null;}
   if(state.micVuTimer){clearInterval(state.micVuTimer);state.micVuTimer=null;}
+  if(state.micPollTimer){clearInterval(state.micPollTimer);state.micPollTimer=null;}
+  state._micPendInit=false;state._micPendSeen={};
   state.micSeats=[];
   $('micBar').classList.add('hidden');$('micPanel').classList.add('hidden');$('micChips').innerHTML='';
 }
@@ -4298,7 +4366,7 @@ function initMicUI(){
   $('micReqBtn').addEventListener('click',async function(){
     if(!isLoggedIn){toast('登录后才能申请连麦',true);return;}
     var r=await liveApi('live_mic_action',{op:'request',roomId:state.room.id,avatar:(state.hostAvatar&&state.role==='host')?'':(window._myAvatar||'')});
-    if(r&&r.ok){toast('已申请连麦，等待主播同意',false,3000);loadMicSeats();}
+    if(r&&r.ok){toast('已申请连麦，等待主播同意',false,3000);safeBcSend('mic-req',{userId:myId||'',name:myNick});loadMicSeats();}
     else toast((r&&r.error)||'申请失败',true);
   });
   $('micSelfMute').addEventListener('click',function(){
@@ -4328,6 +4396,10 @@ function initMicUI(){
       safeBcSend('mic-vu',{userId:uid,level:lvl});
     });
   },500);
+  if(!state.micPollTimer)state.micPollTimer=setInterval(function(){
+    if(state.role!=='host'||state.closed||!state.room||document.hidden)return;
+    loadMicSeats();
+  },4000);
 }
 
 /* ================= 在线观众列表 / 踢人 / 评论小窗 =================
@@ -4346,14 +4418,20 @@ function rosterList(){
 function sendVhb(){if(state.role!=='viewer'||state.closed)return;safeBcSend('vhb',{viewerId:state.viewerId,userId:myId||'',name:myNick,avatar:window._myAvatar||'',isAdmin:isAdmin});}
 function onVhb(d){if(!d||!d.viewerId||state.closed)return;if(!state.vhb)state.vhb=new Map();state.vhb.set(d.viewerId,{meta:d,last:Date.now()});renderRoster();}
 function pruneVhb(){
-  if(!state.vhb)return;var now=Date.now(),changed=false;
+  if(!state.vhb)return;var now=Date.now(),changed=false,thr=(state.vhbIv||5000)*2.2+2000;
   state.vhb.forEach(function(v,k){
-    if(now-v.last>15000){state.vhb.delete(k);changed=true;
+    if(now-v.last>thr){state.vhb.delete(k);changed=true;
       if(state.role==='host'&&state.peers.has(k)){try{state.peers.get(k).close();}catch(e){}state.peers.delete(k);updateViewerCount();}}
   });
   if(changed)renderRoster();
 }
-function startVhb(){stopVhb();if(state.role==='viewer'){sendVhb();state.vhbSend=setInterval(sendVhb,5000);}state.vhbPrune=setInterval(pruneVhb,5000);}
+function startVhb(){
+  stopVhb();
+  var mob=/Android|iPhone|iPad|iPod|Mobile|HarmonyOS/i.test(navigator.userAgent||'')||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent||''));
+  state.vhbIv=mob?8000:12000;
+  if(state.role==='viewer'){sendVhb();state.vhbSend=setInterval(sendVhb,state.vhbIv);}
+  state.vhbPrune=setInterval(pruneVhb,5000);
+}
 function stopVhb(){if(state.vhbSend){clearInterval(state.vhbSend);state.vhbSend=null;}if(state.vhbPrune){clearInterval(state.vhbPrune);state.vhbPrune=null;}}
 var ROOM_PANELS=['dmPanel','netPanel','qualityPanel','rosterPanel','morePanel'];
 function togglePanel(id){ROOM_PANELS.forEach(function(p){if(p!==id&&$(p))$(p).classList.remove('open');});if($(id))$(id).classList.toggle('open');}
@@ -4419,8 +4497,7 @@ function toggleCmtFloat(){
       if(p&&p.left){w.style.left=p.left;w.style.top=p.top;w.style.right='auto';w.style.bottom='auto';}}catch(e){}
   }else w.classList.add('hidden');
 }
-function initZoom(){
-  if(state._zoomBound)return;state._zoomBound=true;
+function initZoom(){  if(state._zoomBound)return;state._zoomBound=true;
   var v=$('remoteVideo');var pts=new Map();var start=null;var lastTap=0;
   state._zs=1;state._zx=0;state._zy=0;
   function fs(){return document.fullscreenElement===$('stage');}
@@ -4462,9 +4539,57 @@ function initZoom(){
   v.addEventListener('pointerup',up);v.addEventListener('pointercancel',up);
   document.addEventListener('fullscreenchange',function(){if(!fs())reset();});
 }
+/* ===== 点赞欢呼 + 实时网络质量徽章 ===== */
+var likeState={n:0,last:0};
+function bumpLikes(n){
+  likeState.n=Math.max(0,(likeState.n||0)+(n||0));
+  var c=$('likeCount');if(c){c.textContent=likeState.n>999?'999+':String(likeState.n);c.classList.toggle('hidden',!likeState.n);}
+}
+function spawnHearts(k){
+  var wrap=$('videoWrap');if(!wrap)return;
+  var icons=['❤️','👍','🎉','🔥'];
+  for(var i=0;i<k;i++){
+    (function(i){
+      setTimeout(function(){
+        var el=document.createElement('span');el.className='heart-fx';
+        el.textContent=icons[Math.floor(Math.random()*icons.length)];
+        el.style.right=(14+Math.random()*34)+'px';
+        el.style.setProperty('--hx',(Math.random()*44-22)+'px');
+        wrap.appendChild(el);
+        setTimeout(function(){if(el.parentNode)el.parentNode.removeChild(el);},1600);
+      },i*90);
+    })(i);
+  }
+}
+function onLikeBroadcast(d){
+  var n=Math.max(1,Math.min(5,Number(d&&d.n)||1));
+  bumpLikes(n);spawnHearts(Math.min(3,n));
+}
+function initLikes(){
+  if(state._likeBound)return;state._likeBound=true;
+  var b=$('likeBtn');if(!b)return;
+  b.addEventListener('click',function(e){
+    e.stopPropagation();
+    var now=Date.now();if(now-likeState.last<120)return;likeState.last=now;
+    bumpLikes(1);spawnHearts(1);
+    safeBcSend('like',{n:1,name:myNick});
+  });
+}
+function updateNetBadge(){
+  var el=$('netBadge');if(!el)return;
+  if(state.role!=='viewer'){el.classList.add('hidden');return;}
+  el.classList.remove('hidden');
+  var qs=state.viewQStats;
+  if(!qs||(!qs.w&&!qs.fps)){el.className='net-badge';el.textContent='网络 —';return;}
+  var lvl='优',cls='g';
+  if(qs.loss>=5||qs.rtt>=450||qs.freeze>=3){lvl='差';cls='r';}
+  else if(qs.loss>=2||qs.rtt>=260||qs.freeze>=1){lvl='中';cls='y';}
+  el.className='net-badge '+cls;
+  el.textContent='网络 '+lvl+(qs.rtt?' · '+qs.rtt+'ms':'');
+}
 function initRoomExtras(){
   if(state._extrasBound)return;state._extrasBound=true;
-  initZoom();
+  initZoom();initLikes();
   $('rosterBtn').addEventListener('click',function(e){e.stopPropagation();togglePanel('rosterPanel');renderRoster();});
   $('rosterPanel').addEventListener('click',function(e){
     var t=e.target;var k=t.getAttribute&&t.getAttribute('data-kick-key');
