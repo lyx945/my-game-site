@@ -584,6 +584,9 @@
 .stage:fullscreen .stage-bar{bottom:48px}
 .stage.stage-banned .stage-bar,.stage.stage-banned .mic-bar,.stage.stage-banned .mic-chips,.stage.stage-banned .morePanel{display:none!important}
 #morePanel .btn{display:block;text-align:left}
+/* ===== 全屏双指缩放 ===== */
+.stage:fullscreen #remoteVideo{touch-action:none;transform-origin:center center;will-change:transform}
+.zoom-tip{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:8;background:rgba(13,11,9,.82);border:1px solid var(--ov-line);color:#e8c87a;border-radius:999px;padding:4px 12px;font-size:11px;backdrop-filter:blur(6px);pointer-events:none}
 @media(max-width:640px){
   .dm-panel{left:8px;right:8px;top:auto;bottom:52px;width:auto!important;max-height:46vh;overflow:auto}
   .roster-panel{max-height:40vh}
@@ -761,6 +764,7 @@
         <div class="card card-pad">
           <div class="sec-title">清晰度与帧率 <span class="tag">最高 1080P · 观众可选主播上限及以下的清晰度</span></div>
           <div class="q-grid" id="setupQGrid">
+            <div class="q-opt" data-hq-tier="source" role="button" tabindex="0"><div class="qo-t">原画 <span style="font-size:10px;color:var(--gold)">顶档</span></div><div class="qo-s">屏幕原生分辨率 · 一般高于1080P</div></div>
             <div class="q-opt" data-hq-tier="1080" role="button" tabindex="0"><div class="qo-t">1080P <span style="font-size:10px;color:var(--gold)">超清</span></div><div class="qo-s">1920×1080 · 大屏细节最佳</div></div>
             <div class="q-opt on" data-hq-tier="720" role="button" tabindex="0"><div class="qo-t">720P <span style="font-size:10px;color:var(--gold)">推荐</span></div><div class="qo-s">1280×720 · 清晰省流均衡</div></div>
             <div class="q-opt" data-hq-tier="540" role="button" tabindex="0"><div class="qo-t">540P</div><div class="qo-s">960×540 · 弱网更稳</div></div>
@@ -867,6 +871,7 @@
               <span class="tag">主播</span>
             </div>
             <div class="mic-chips" id="micChips"></div>
+            <div class="zoom-tip hidden" id="zoomTip"></div>
 
             <div class="top-tools">
               <button class="tool-btn q-tool" id="qualityBtn" title="清晰度与帧率设置" type="button">清晰度</button>
@@ -1198,6 +1203,7 @@
     <h3>直播画质与帧率</h3>
     <p style="font-size:12px;color:var(--muted);line-height:1.7;margin:0 0 12px">这里设的是本场直播的<b>最高清晰度上限</b>，立即生效并同步给所有观众。观众可在自己端选更低清晰度，或开「自动」按帧率调节。</p>
     <div class="q-grid" id="roomHostQGrid">
+      <div class="q-opt" data-hq-tier="source" role="button" tabindex="0"><div class="qo-t">原画</div><div class="qo-s">屏幕原生 · 高于1080P</div></div>
       <div class="q-opt" data-hq-tier="1080" role="button" tabindex="0"><div class="qo-t">1080P</div><div class="qo-s">1920×1080</div></div>
       <div class="q-opt on" data-hq-tier="720" role="button" tabindex="0"><div class="qo-t">720P</div><div class="qo-s">1280×720</div></div>
       <div class="q-opt" data-hq-tier="540" role="button" tabindex="0"><div class="qo-t">540P</div><div class="qo-s">960×540</div></div>
@@ -1264,7 +1270,10 @@ var STUN_SERVERS=[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com
 var TURN_FALLBACK=[{urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turn:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}];
 var LS_SESSION='qiaohua_session';
 var SEG_MS=60000;
+var SRC_H=(function(){var s=(window.screen&&screen.height)||1080;var d=window.devicePixelRatio||1;return Math.max(1080,Math.min(2160,Math.round(s*d)));})();
+var SRC_W=Math.round(SRC_H*16/9);
 var QUALITY_TIERS=[
+  {key:'source',label:'原画 · 屏幕原生',short:'原画',w:SRC_W,h:SRC_H,source:true},
   {key:'1080',label:'1080P 超清',short:'1080P',w:1920,h:1080},
   {key:'720',label:'720P 高清',short:'720P',w:1280,h:720},
   {key:'540',label:'540P 标清',short:'540P',w:960,h:540},
@@ -1611,7 +1620,7 @@ function qHostFpsTarget(){
 function qBitrateFor(height,fps,isScreen){
   var base=isScreen?2200000:1750000;
   var val=base*Math.pow(Math.max(240,height)/720,1.72)*Math.pow(Math.max(15,fps)/30,0.78);
-  return Math.round(Math.max(420000,Math.min(7800000,val))/10000)*10000;
+  return Math.round(Math.max(420000,Math.min(12000000,val))/10000)*10000;
 }
 function qSnapTierKey(height,ceilKey){
   var ceilH=qTier(ceilKey||state.qualityTier).h,best=QUALITY_TIERS[QUALITY_TIERS.length-1];
@@ -4410,8 +4419,52 @@ function toggleCmtFloat(){
       if(p&&p.left){w.style.left=p.left;w.style.top=p.top;w.style.right='auto';w.style.bottom='auto';}}catch(e){}
   }else w.classList.add('hidden');
 }
+function initZoom(){
+  if(state._zoomBound)return;state._zoomBound=true;
+  var v=$('remoteVideo');var pts=new Map();var start=null;var lastTap=0;
+  state._zs=1;state._zx=0;state._zy=0;
+  function fs(){return document.fullscreenElement===$('stage');}
+  function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
+  function clampPan(){
+    var mw=(v.clientWidth*(state._zs-1))/2,mh=(v.clientHeight*(state._zs-1))/2;
+    state._zx=Math.max(-mw,Math.min(mw,state._zx));state._zy=Math.max(-mh,Math.min(mh,state._zy));
+  }
+  function apply(){
+    v.style.transform='translate('+state._zx+'px,'+state._zy+'px) scale('+state._zs+')';
+    var t=$('zoomTip');if(t){if(state._zs>1.01){t.textContent=state._zs.toFixed(1)+'× · 双击复位';t.classList.remove('hidden');}else t.classList.add('hidden');}
+  }
+  function reset(){state._zs=1;state._zx=0;state._zy=0;apply();}
+  v.addEventListener('pointerdown',function(e){
+    if(!fs())return;
+    pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pts.size===2){var a=Array.from(pts.values());start={d:dist(a[0],a[1]),s:state._zs,mx:(a[0].x+a[1].x)/2,my:(a[0].y+a[1].y)/2,zx:state._zx,zy:state._zy};}
+    else if(pts.size===1){
+      var now=Date.now();if(now-lastTap<300)reset();lastTap=now;
+      if(state._zs>1)start={pan:true,x:e.clientX,y:e.clientY,zx:state._zx,zy:state._zy};
+    }
+    try{v.setPointerCapture(e.pointerId);}catch(err){}
+  },{passive:true});
+  v.addEventListener('pointermove',function(e){
+    if(!fs()||!pts.has(e.pointerId))return;
+    pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pts.size===2&&start&&start.d){
+      var a=Array.from(pts.values());var d=dist(a[0],a[1]);
+      var mx=(a[0].x+a[1].x)/2,my=(a[0].y+a[1].y)/2;
+      state._zs=Math.max(1,Math.min(4,start.s*d/start.d));
+      state._zx=start.zx+(mx-start.mx);state._zy=start.zy+(my-start.my);
+      clampPan();apply();e.preventDefault();
+    }else if(pts.size===1&&start&&start.pan){
+      state._zx=start.zx+(e.clientX-start.x);state._zy=start.zy+(e.clientY-start.y);
+      clampPan();apply();e.preventDefault();
+    }
+  },{passive:false});
+  function up(e){pts.delete(e.pointerId);if(pts.size<2)start=null;}
+  v.addEventListener('pointerup',up);v.addEventListener('pointercancel',up);
+  document.addEventListener('fullscreenchange',function(){if(!fs())reset();});
+}
 function initRoomExtras(){
   if(state._extrasBound)return;state._extrasBound=true;
+  initZoom();
   $('rosterBtn').addEventListener('click',function(e){e.stopPropagation();togglePanel('rosterPanel');renderRoster();});
   $('rosterPanel').addEventListener('click',function(e){
     var t=e.target;var k=t.getAttribute&&t.getAttribute('data-kick-key');
