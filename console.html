@@ -221,6 +221,23 @@
   .rd-disable-btn[data-disabled="true"]:hover{border-color:var(--ok);background:#eef7f2}
   .rd-diag-btn{align-self:flex-start;border:1px solid var(--line);background:#fff;color:var(--brand);border-radius:7px;font-size:11px;font-weight:600;padding:4px 10px;cursor:pointer}
   .rd-diag-btn:hover{border-color:var(--brand);background:var(--brand-soft)}
+  .rec-total-space{font-size:11.5px;color:var(--muted);white-space:nowrap;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel-2)}
+  .rec-space-line{color:#5a6172!important;font-size:10.5px!important;display:flex!important;gap:8px;flex-wrap:wrap}
+  .rec-space-line b{color:var(--brand);font-weight:700}
+  .rec-err-grp{border:1px solid var(--line);border-radius:11px;margin-bottom:10px;background:var(--panel-2);overflow:hidden}
+  .rec-err-grp>summary{cursor:pointer;list-style:none;padding:10px 13px;display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:12.5px;font-weight:600;user-select:none}
+  .rec-err-grp>summary::-webkit-details-marker{display:none}
+  .rec-err-grp>summary::before{content:'▸';display:inline-block;transition:transform .15s;color:var(--brand)}
+  .rec-err-grp[open]>summary::before{transform:rotate(90deg)}
+  .rec-err-grp .e-cnt{font-size:10px;font-weight:700;padding:2px 8px;border-radius:9px;background:#ffeded;color:var(--danger)}
+  .rec-err-grp .e-cnt.zero{background:#eef7f2;color:var(--ok)}
+  .rec-err-grp .e-dev-id{font-size:10.5px;color:var(--muted);font-weight:400}
+  .rec-err-grp .grp-body{padding:0 12px 12px;display:flex;flex-direction:column;gap:8px}
+  .rec-err-fold{border-top:1px dashed var(--line);padding-top:8px;margin-top:2px}
+  .rec-err-fold>summary{cursor:pointer;list-style:none;font-size:11px;color:var(--muted);font-weight:600;padding:3px 0}
+  .rec-err-fold>summary::-webkit-details-marker{display:none}
+  .rec-err-fold>summary::before{content:'▸';display:inline-block;margin-right:5px;transition:transform .15s}
+  .rec-err-fold[open]>summary::before{transform:rotate(90deg)}
   /* 检测记录弹层 */
   #recDiagModal{z-index:9000}
   #recDiagModal .modal-box{width:min(860px,95vw);max-height:88vh;padding:18px 20px}
@@ -733,6 +750,7 @@ body.embed-mode.chatadmin-mode .field input,body.embed-mode.chatadmin-mode input
         <h2>设备列表</h2>
         <div class="desc">班级记录程序已上报的设备。点击设备查看它的记录文件与远程设置。</div>
         <div class="sub-title">在线设备 <span style="font-weight:400;color:var(--muted);font-size:11px">· 每 5 秒自动同步</span><div class="spacer"></div>
+          <span id="recTotalSpace" class="rec-total-space">总空间占用 计算中…</span>
           <button class="btn btn-outline btn-sm" id="recRefresh">刷新</button></div>
         <div id="recDeviceList"><div class="empty">加载中…</div></div>
       </div>
@@ -941,7 +959,7 @@ body.embed-mode.chatadmin-mode .field input,body.embed-mode.chatadmin-mode input
 
       <div class="card">
         <h2>报错日志 <span id="recErrCount" class="dev-tag" hidden></span></h2>
-        <div class="desc">程序自动静默上报的异常，按时间倒序。可标记已解决或删除。</div>
+        <div class="desc">程序自动静默上报的异常，按设备分组、组内按时间倒序；修完后标记已解决会自动折叠，数据仍保留。</div>
         <div class="sub-title">最近报错 <div class="spacer"></div>
           <button class="btn btn-outline btn-sm" id="recErrRefresh">刷新</button>
           <button class="btn btn-outline btn-sm" id="recErrResolveAll">全部标记已解决</button></div>
@@ -1981,6 +1999,23 @@ function recSettingsSummary(s){
   s=s||{};
   return '间隔 '+(s.intervalMin??10)+' 分 · 录像 '+(s.videoEnabled?'开('+(s.videoSeconds??10)+'s)':'关')+' · 本地 '+(s.localSave?'开':'关');
 }
+let REC_STATS=null,REC_STATS_TS=0;
+const recFmtGB=n=>{n=Number(n||0);return n>=1073741824?(n/1073741824).toFixed(2)+' GB':(n>=1048576?(n/1048576).toFixed(1)+' MB':(n>=1024?(n/1024).toFixed(0)+' KB':n+' B'));};
+async function loadRecStorageStats(force){
+  if(!sb)return REC_STATS||{devices:[]};
+  if(!force&&REC_STATS&&Date.now()-REC_STATS_TS<60000)return REC_STATS;
+  try{
+    const {data,error}=await sb.rpc('recorder_storage_stats');
+    if(error)throw error;
+    REC_STATS=data||{devices:[]};REC_STATS_TS=Date.now();
+    const el=$('recTotalSpace');
+    if(el){
+      el.textContent='总空间占用 云端 '+recFmtGB(REC_STATS.total_cloud_bytes)+' · 本地清单 '+recFmtGB(REC_STATS.total_local_bytes);
+      el.title='云端记录 '+(REC_STATS.total_cloud_count||0)+' 条；本地文件清单 '+(REC_STATS.total_local_count||0)+' 条（清单上报上限 2 万条，实际可能更多）';
+    }
+    return REC_STATS;
+  }catch(e){return REC_STATS||{devices:[]};}
+}
 function recDevMetaText(d){
   return '设备 ID：'+d.id+'　|　IP：'+(d.ip||'—')+'　|　计算机名：'+(d.hostname||'—')+'　|　系统：'+(d.os||'—')+'　|　版本：'+(d.app_ver||'—')+'　|　最近心跳：'+recFmtTime(d.last_seen);
 }
@@ -1991,6 +2026,8 @@ async function loadRecDevices(){
     const {data,error}=await sb.from('recorder_devices').select('id,name,ip,hostname,os,app_ver,status,last_seen,settings').order('last_seen',{ascending:false});
     if(error)throw error;
     const rows=data||[];
+    const stats=await loadRecStorageStats();
+    const statMap={};(stats.devices||[]).forEach(x=>{statMap[x.device_id]=x;});
     if(!rows.length){
       const h='<div class="empty">暂无设备上报，程序启动后会自动出现在这里</div>';
       if(box._h!==h){box._h=h;box.innerHTML=h;}
@@ -2000,11 +2037,13 @@ async function loadRecDevices(){
       const online=(Date.now()-new Date(d.last_seen).getTime()<5*60*1000);
       const disabled=!!(d.settings&&d.settings.deviceDisabled===true);
       const badge=disabled?'<span class="rd-badge err">已禁用</span>':(d.status==='error'?'<span class="rd-badge err">异常</span>':(online?'<span class="rd-badge">在线</span>':'<span class="rd-badge off">离线</span>'));
+      const st=statMap[d.id]||{};
       return '<div class="rec-device" data-id="'+esc(d.id)+'">'+
         '<div class="rd-ico">💻</div>'+
         '<div class="rd-main"><b>'+esc(d.name||d.hostname||'未命名设备')+'</b>'+
         '<small>'+esc(d.ip||'—')+' · '+esc(String(d.id).slice(0,16))+'… · 最近 '+recFmtTime(d.last_seen)+'</small>'+
-        '<small style="color:#5a6172">'+esc(recSettingsSummary(d.settings))+'</small></div>'+
+        '<small style="color:#5a6172">'+esc(recSettingsSummary(d.settings))+'</small>'+
+        '<small class="rec-space-line">💾 云端 <b>'+recFmtGB(st.cloud_bytes)+'</b>（'+(st.cloud_count||0)+' 条） · 本地清单 <b>'+recFmtGB(st.local_bytes)+'</b>（'+(st.local_count||0)+' 条）</small></div>'+
         badge+
         '<div style="display:flex;gap:6px;flex-wrap:wrap">'+
         '<button class="rd-disable-btn" data-id="'+esc(d.id)+'" data-disabled="'+disabled+'">'+(disabled?'解除禁用':'禁用此设备')+'</button>'+
@@ -2494,8 +2533,13 @@ function renderRecFiles(){
 function renderRecSpace(bytes,count){
   const el=$('recDevSpace');if(!el)return;
   const b=Number(bytes||0);
-  const txt=b>=1073741824?(b/1073741824).toFixed(2)+' GB':(b/1048576).toFixed(1)+' MB';
-  el.textContent='💾 空间占用 '+txt+' · '+count+' 条';
+  const txt=recFmtGB(b);
+  let extra='';
+  if(REC_STATS&&REC_CUR){
+    const st=(REC_STATS.devices||[]).find(x=>x.device_id===REC_CUR.id);
+    if(st&&st.local_bytes>0)extra=' · 本地清单 '+recFmtGB(st.local_bytes)+'（'+(st.local_count||0)+' 条）';
+  }
+  el.textContent='💾 空间占用 '+txt+' · '+count+' 条'+extra;
   el.title='该设备云端记录共 '+count+' 条，合计 '+b.toLocaleString()+' 字节（按记录大小统计）';
 }
 async function loadRecFiles(id){
@@ -2769,39 +2813,70 @@ async function loadRecErrors(){
   if(!sb)return;
   const box=$('recErrList');
   try{
-    const {data,error}=await sb.from('recorder_errors').select('id,device_id,level,stage,message,resolved,created_at,app_ver,detail')
-      .order('created_at',{ascending:false}).limit(300);
-    if(error)throw error;
-    const rows=data||[];
+    const [errRes,devRes]=await Promise.all([
+      sb.from('recorder_errors').select('id,device_id,level,stage,message,resolved,created_at,app_ver,detail')
+        .order('created_at',{ascending:false}).limit(400),
+      sb.from('recorder_devices').select('id,name,hostname,ip').limit(200)
+    ]);
+    if(errRes.error)throw errRes.error;
+    const rows=errRes.data||[],devMap={};
+    (devRes.data||[]).forEach(d=>{devMap[d.id]=d;});
     const open=rows.filter(r=>!r.resolved).length;
     $('recErrCount').hidden=open===0;
     $('recErrCount').textContent=open+' 条待处理';
     if(!rows.length){box.innerHTML='<div class="empty">暂无报错，一切正常</div>';return;}
-    box.innerHTML=rows.map(r=>
+    const groups={};
+    rows.forEach(r=>{const k=r.device_id||'(未知设备)';(groups[k]=groups[k]||[]).push(r);});
+    const keys=Object.keys(groups).sort((a,b)=>{
+      const oa=groups[a].filter(r=>!r.resolved).length,ob=groups[b].filter(r=>!r.resolved).length;
+      if(oa!==ob)return ob-oa;
+      return String(groups[b][0].created_at).localeCompare(String(groups[a][0].created_at));
+    });
+    const renderItem=r=>
       '<div class="rec-err '+(r.resolved?'ok':'')+'">'+
       '<div class="e-head"><span class="e-stage">'+esc(r.stage||r.level)+'</span>'+
       (r.app_ver?'<span class="e-ver">v'+esc(r.app_ver)+'</span>':'')+
-      '<span>'+esc(r.device_id.slice(0,16))+'…</span>'+
       '<span class="e-time">'+recFmtTime(r.created_at)+'</span></div>'+
       '<div class="e-msg">'+esc(r.message)+'</div>'+
       (r.detail?'<div class="e-detail">'+esc(r.detail)+'</div>':'')+
       '<div class="rf-acts" style="margin-top:8px">'+
-      (r.resolved?'<button class="rec-mini" data-act="unresolve" data-id="'+r.id+'">重新打开</button>':'<button class="rec-mini" data-act="resolve" data-id="'+r.id+'">标记已解决</button>')+
-      '<button class="rec-mini danger" data-act="del" data-id="'+r.id+'">删除</button></div></div>'
-    ).join('');
-    box.querySelectorAll('button[data-act]').forEach(btn=>btn.onclick=async()=>{
-      const id=Number(btn.dataset.id),act=btn.dataset.act;
+      (r.resolved?'<button class="rec-mini" data-act="unresolve" data-id="'+r.id+'">重新打开</button>':'<button class="rec-mini" data-act="resolve" data-id="'+r.id+'">标记已解决并折叠</button>')+
+      '<button class="rec-mini danger" data-act="del" data-id="'+r.id+'">删除</button></div></div>';
+    box.innerHTML=keys.map(k=>{
+      const list=groups[k],d=devMap[k],label=(d&&(d.name||d.hostname))||'(未知设备)';
+      const unc=list.filter(r=>!r.resolved).length,res=list.length-unc;
+      const active=list.filter(r=>!r.resolved).map(renderItem).join('');
+      const done=list.filter(r=>r.resolved).map(renderItem).join('');
+      return '<details class="rec-err-grp"'+(unc>0?' open':'')+'>'+
+        '<summary><span>'+esc(label)+'</span><span class="e-dev-id">'+esc(String(k).slice(0,16))+'…</span>'+
+        '<span class="e-cnt'+(unc?'':' zero')+'">'+unc+' 条待处理</span><span class="spacer"></span>'+
+        (unc?'<button class="btn btn-outline btn-sm" data-act="resolve-group" data-dev="'+esc(k)+'">本设备全部已解决并折叠</button>':'')+
+        '</summary><div class="grp-body">'+
+        (active||'<div class="empty" style="padding:8px">本设备无待处理报错</div>')+
+        (done?'<details class="rec-err-fold"><summary>已解决并折叠（'+res+' 条）</summary>'+done+'</details>':'')+
+        '</div></details>';
+    }).join('');
+    box.querySelectorAll('button[data-act]').forEach(btn=>btn.onclick=async(ev)=>{
+      ev.preventDefault();ev.stopPropagation();
+      const act=btn.dataset.act;
       let res;
-      if(act==='del'){if(!confirm('删除这条报错？'))return;res=await adminWrite('recorder_error_delete',{ids:[id]});}
-      else if(act==='resolve')res=await adminWrite('recorder_error_resolve',{ids:[id],resolved:true});
-      else res=await adminWrite('recorder_error_resolve',{ids:[id],resolved:false});
+      if(act==='resolve-group'){
+        const ids=rows.filter(r=>r.device_id===btn.dataset.dev&&!r.resolved).map(r=>r.id);
+        if(!ids.length)return;
+        res=await adminWrite('recorder_error_resolve',{ids,resolved:true});
+      }else{
+        const id=Number(btn.dataset.id);
+        if(act==='del'){if(!confirm('删除这条报错？'))return;res=await adminWrite('recorder_error_delete',{ids:[id]});}
+        else if(act==='resolve')res=await adminWrite('recorder_error_resolve',{ids:[id],resolved:true});
+        else res=await adminWrite('recorder_error_resolve',{ids:[id],resolved:false});
+      }
       if(res&&res.ok){toast('已更新');loadRecErrors();}else toast('操作失败：'+((res&&res.error)||'未知'));
     });
   }catch(e){box.innerHTML='<div class="empty">加载失败：'+esc(e.message)+'</div>';}
 }
 
 /* 绑定记录管理事件 */
-$('recRefresh').onclick=loadRecDevices;
+$('recRefresh').onclick=()=>{loadRecStorageStats(true);loadRecDevices();};
 $('recFilesRefresh').onclick=()=>REC_CUR&&loadRecFiles(REC_CUR.id);
 $('recDelFailed').onclick=async()=>{
   if(!REC_CUR)return;
