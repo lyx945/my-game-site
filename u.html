@@ -880,42 +880,78 @@ input:disabled{opacity:.55}
     g.addColorStop(0,'#2b2218'); g.addColorStop(0.55,'#1d1813'); g.addColorStop(1,'#15120f');
     ctx.fillStyle=g; ctx.fillRect(20,20,W-40,H-40);
     ctx.strokeStyle='rgba(216,180,108,.5)'; ctx.lineWidth=2; ctx.strokeRect(20,20,W-40,H-40);
+    ctx.textAlign='left'; ctx.textBaseline='alphabetic';
     ctx.fillStyle='#d8b46c'; ctx.font='italic 28px Georgia, serif'; ctx.fillText('303329.xyz',52,80);
     ctx.fillStyle='rgba(216,180,108,.5)'; ctx.font='14px sans-serif'; ctx.fillText('个人主页 · PERSONAL SPACE',52,108);
 
     var p=state.data.profile;
-    var cx=W/2, cy=250, r=76;
-    ctx.save(); ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.closePath(); ctx.clip();
+    /* —— 头像（左）+ 昵称 / 303号 / 平台身份（右） —— */
+    var ax=118, ay=196, r=62;
+    ctx.save(); ctx.beginPath(); ctx.arc(ax,ay,r,0,Math.PI*2); ctx.closePath(); ctx.clip();
     var drew=false;
     if(p.avatar_url){
-      try{ var im=await loadImg(p.avatar_url); ctx.drawImage(im,cx-r,cy-r,r*2,r*2); drew=true; }catch(e){}
+      try{ var im=await loadImg(p.avatar_url); ctx.drawImage(im,ax-r,ay-r,r*2,r*2); drew=true; }catch(e){}
     }
     if(!drew){
-      var ag=ctx.createLinearGradient(cx-r,cy-r,cx+r,cy+r); ag.addColorStop(0,'#e6c57f'); ag.addColorStop(1,'#b48b3f');
-      ctx.fillStyle=ag; ctx.fillRect(cx-r,cy-r,r*2,r*2);
-      ctx.fillStyle='#1b1612'; ctx.font='bold 68px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
-      ctx.fillText((p.username||'U').slice(0,1).toUpperCase(),cx,cy+4);
+      var ag=ctx.createLinearGradient(ax-r,ay-r,ax+r,ay+r); ag.addColorStop(0,'#e6c57f'); ag.addColorStop(1,'#b48b3f');
+      ctx.fillStyle=ag; ctx.fillRect(ax-r,ay-r,r*2,r*2);
+      ctx.fillStyle='#1b1612'; ctx.font='bold 54px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText((p.username||'U').slice(0,1).toUpperCase(),ax,ay+4);
     }
     ctx.restore();
-    ctx.beginPath(); ctx.arc(cx,cy,r+3,0,Math.PI*2); ctx.strokeStyle='rgba(216,180,108,.6)'; ctx.lineWidth=2; ctx.stroke();
-
-    ctx.textAlign='center'; ctx.textBaseline='alphabetic';
-    ctx.fillStyle='#f0ebe3'; ctx.font='bold 38px sans-serif';
-    ctx.fillText(p.username||'用户',cx,392,480);
-    ctx.fillStyle='#b9afa0'; ctx.font='20px sans-serif';
-    ctx.fillText((p.bio||'欢迎访问我的个人空间').slice(0,24),cx,434,480);
+    ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+    ctx.beginPath(); ctx.arc(ax,ay,r+3,0,Math.PI*2); ctx.strokeStyle='rgba(216,180,108,.6)'; ctx.lineWidth=2; ctx.stroke();
+    var rx=ax+r+30;
+    ctx.fillStyle='#f0ebe3'; ctx.font='bold 34px sans-serif';
+    ctx.fillText(p.username||'用户',rx,182,320);
     ctx.fillStyle='#d8b46c'; ctx.font='18px monospace';
-    ctx.fillText('303号：'+(p.handle||''),cx,474);
+    ctx.fillText('303号：'+(p.handle||''),rx,218);
+    var roleText=p.role==='super_admin'?'超级管理员 💎':(p.role==='admin'?'管理员 👑':(p.role==='ai'?'AI 助手':'普通用户'));
+    ctx.fillStyle='#cfc6b8'; ctx.font='17px sans-serif';
+    ctx.fillText(roleText,rx,252);
+    ctx.fillStyle='rgba(216,180,108,.55)'; ctx.font='15px sans-serif';
+    var fol=state.data||{};
+    ctx.fillText('关注 '+Number(fol.following||0)+' · 粉丝 '+Number(fol.followers||0),rx,284);
 
+    ctx.strokeStyle='rgba(216,180,108,.25)'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(52,322); ctx.lineTo(W-52,322); ctx.stroke();
+
+    /* —— 个人信息一览 —— */
+    var self=(state.data&&state.data.isSelf)||false;
+    var hf=(typeof state!=='undefined'&&state.homeFeed)||null;
+    var gm=(hf&&hf.gaming)||null;
+    var reps=(hf&&hf.replays)||null;
+    var bindTags=(self&&state.data.bindTags&&state.data.bindTags.length)?state.data.bindTags.join(' · '):null;
+    var rows=[
+      ['平台身份',roleText],
+      ['注册时间',fmtDate(p.created_at)],
+      ['登录方式',bindTags||(self?'暂未绑定，可在「登录方式」中绑定':'未公开')],
+      ['游戏高光',gm&&gm.bestScore>0?('最高分 '+gm.bestScore+(gm.rank?(' · 第 '+gm.rank+' 名'):'')+' · 上榜 '+gm.totalGames+' 次'):'暂无上榜成绩'],
+      ['直播回放',(reps&&reps.length)?(reps.length+' 场 · 最近 '+fmtDate(reps[0].created_at)):'暂无回放']
+    ];
+    var ry=366;
+    rows.forEach(function(row){
+      ctx.fillStyle='rgba(216,180,108,.85)'; ctx.font='600 15px sans-serif';
+      ctx.fillText(row[0],52,ry);
+      ctx.fillStyle='#f0ebe3'; ctx.font='17px sans-serif';
+      ctx.fillText(row[1],168,ry,380);
+      ry+=52;
+    });
+
+    /* —— 底部：左标语 + 右下角小二维码（微信长按可识别） —— */
+    ctx.fillStyle='#f0ebe3'; ctx.font='bold 20px sans-serif';
+    ctx.fillText('扫码或长按识别',52,706);
+    ctx.fillStyle='#b9afa0'; ctx.font='16px sans-serif';
+    ctx.fillText('访问我的个人主页',52,736);
+    ctx.fillStyle='rgba(216,180,108,.6)'; ctx.font='italic 15px Georgia, serif';
+    ctx.fillText('303329.xyz',52,780);
     if(typeof qrcode==='function'){
       var qr=qrcode(0,'M'); qr.addData(url); qr.make();
-      var n=qr.getModuleCount(), box=210, cell=box/n, qx=cx-box/2, qy=515;
-      ctx.fillStyle='#ffffff'; ctx.fillRect(qx-12,qy-12,box+24,box+24);
+      var n=qr.getModuleCount(), box=150, cell=box/n, qx=W-52-box-14, qy=646;
+      ctx.fillStyle='#ffffff'; ctx.fillRect(qx-10,qy-10,box+20,box+20);
       ctx.fillStyle='#161310';
-      for(var row=0;row<n;row++)for(var col=0;col<n;col++){ if(qr.isDark(row,col)) ctx.fillRect(qx+col*cell,qy+row*cell,Math.ceil(cell),Math.ceil(cell)); }
+      for(var row2=0;row2<n;row2++)for(var col=0;col<n;col++){ if(qr.isDark(row2,col)) ctx.fillRect(qx+col*cell,qy+row2*cell,Math.ceil(cell),Math.ceil(cell)); }
     }
-    ctx.fillStyle='#cfc6b8'; ctx.font='18px sans-serif';
-    ctx.fillText('扫码或长按识别，访问我的个人主页',cx,790);
   }
 
   /* 关注 / 粉丝列表（预取包已带列表，点开零等待） */
