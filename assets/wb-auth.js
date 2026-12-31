@@ -106,6 +106,28 @@
     next = next || (location.pathname.replace(/^\//, '') + location.search);
     location.href = loginUrl(next);
   }
+  /* 登录提速：全站统一预取 auth-hub 要用的自托管 SDK 与中转页，
+     用户还没点登录时浏览器后台就拉好，点击后跳转秒开（2026-12-31） */
+  var warmLoginFlowDone = false;
+  function warmLoginFlow() {
+    if (warmLoginFlowDone) return;
+    warmLoginFlowDone = true;
+    try {
+      var l = document.createElement('link');
+      l.rel = 'prefetch'; l.as = 'script'; l.href = '/assets/workbuddy-cloud-sdk.js';
+      document.head.appendChild(l);
+    } catch (e) {}
+    try {
+      var p = document.createElement('link');
+      p.rel = 'prefetch'; p.href = '/auth-hub/';
+      document.head.appendChild(p);
+    } catch (e) {}
+    try {
+      var f = document.createElement('link');
+      f.rel = 'dns-prefetch'; f.href = 'https://crs-account-hub.app.workbuddy.host';
+      document.head.appendChild(f);
+    } catch (e) {}
+  }
   function homePath(acc) {
     acc = acc || account();
     return acc && acc.handle ? '/' + acc.handle : null;
@@ -548,6 +570,7 @@
   }
   function openAccountMenu(anchorEl, opts) {
     opts = opts || {};
+    warmLoginFlow();
     if (!isLoggedIn()) { goLogin(); return; }
     prewarmMyProfile(false);
     var existing = document.getElementById('wbQuickMenu');
@@ -1033,6 +1056,11 @@
       if (document.documentElement.getAttribute('data-wb-no-widget') !== null || document.body.getAttribute('data-wb-no-widget') !== null) return;
       if (document.getElementById('wbAuthBtn')) return; /* 页面自带胶囊按钮 */
       mountAccountWidget();
+      /* 空闲时预热登录链路：任何页面挂上账号组件后，后台拉好 SDK 与中转页 */
+      if (document.readyState === 'complete') {
+        if (window.requestIdleCallback) requestIdleCallback(function () { warmLoginFlow(); }, { timeout: 4000 });
+        else setTimeout(warmLoginFlow, 1800);
+      } else setTimeout(warmLoginFlow, 1800);
     } catch (e) {}
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', maybeAutoMount);
