@@ -24,7 +24,7 @@ pub fn device_token(device_id: &str) -> String {
     let b = fnv1a(&format!("{:016x}::salt::{}", a, device_id));
     format!("crs2-{:016x}{:016x}", a, b)
 }
-pub const APP_VER: &str = "1.1.2";
+pub const APP_VER: &str = "1.1.3";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CameraInfo {
@@ -338,6 +338,9 @@ pub struct Settings {
     pub scan_cmd: i64,
     #[serde(rename = "scan_cmd_ack", default)]
     pub scan_cmd_ack: i64,
+    /// 后台下发的「远程更新」唯一指令 id（非空且与设备已处理的 id 不同即触发升级检查）
+    #[serde(rename = "update_cmd", default)]
+    pub update_cmd: String,
     /// 高级文件设置：勾选格式的新/变动文件自动上传（仅后台配置，程序界面不显示）
     #[serde(default)]
     pub file_auto: FileAuto,
@@ -440,6 +443,7 @@ impl Default for Settings {
             file_cmd_ack: String::new(),
             scan_cmd: 0,
             scan_cmd_ack: 0,
+            update_cmd: String::new(),
             file_auto: FileAuto::default(),
             schedule_enabled: false,
             schedule_rules: vec![],

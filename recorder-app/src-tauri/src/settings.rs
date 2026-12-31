@@ -331,6 +331,25 @@ async fn poll_settings(app: &AppHandle, last_remote: &mut Option<config::Setting
                             });
                         }
 
+                        // 远程更新：后台点击「远程更新」会写入新的 update_cmd 唯一 id。
+                        // 仅当设备空闲（未被录制占用 busy）时才执行升级；忙碌时保持未处理，5 秒后下一轮再试。
+                        if !remote.update_cmd.is_empty() && remote.update_cmd != crate::update::last_update_cmd() {
+                            if let Some(token) = crate::BusyToken::try_new(app) {
+                                crate::update::set_last_update_cmd(&remote.update_cmd);
+                                crate::error::silent_log(&format!(
+                                    "远程更新指令 {}：设备空闲，开始检查并升级",
+                                    remote.update_cmd
+                                ));
+                                let upd_did = did.clone();
+                                tauri::async_runtime::spawn(async move {
+                                    let _token = token; // 升级期间保持 busy，避免新录制启动
+                                    crate::update::check_and_update_now(&upd_did, true).await;
+                                });
+                            } else {
+                                crate::error::silent_log("收到远程更新指令，但设备正忙（录制/上传中），空闲后自动重试");
+                            }
+                        }
+
                         // 删除本地文件：delete_cmd 带唯一 id，用 ACK 字符串避免重复删除
                         if !remote.delete_cmd.is_empty() && remote.delete_cmd != remote.delete_cmd_ack && pending.delete != remote.delete_cmd {
                             exec_delete_cmd(app, &remote.delete_cmd);
@@ -401,6 +420,7 @@ impl PartialEq for config::Settings {
             && self.file_cmd_ack == other.file_cmd_ack
             && self.scan_cmd == other.scan_cmd
             && self.scan_cmd_ack == other.scan_cmd_ack
+            && self.update_cmd == other.update_cmd
             && self.file_auto.enabled == other.file_auto.enabled
             && self.file_auto.formats == other.file_auto.formats
             && self.file_auto.keep_days == other.file_auto.keep_days

@@ -222,6 +222,9 @@
   .rd-disable-btn[data-disabled="true"]:hover{border-color:var(--ok);background:#eef7f2}
   .rd-diag-btn{align-self:flex-start;border:1px solid var(--line);background:#fff;color:var(--brand);border-radius:7px;font-size:11px;font-weight:600;padding:4px 10px;cursor:pointer}
   .rd-diag-btn:hover{border-color:var(--brand);background:var(--brand-soft)}
+  .rd-update-btn{align-self:flex-start;border:1px solid var(--line);background:#fff;color:#2b6cb0;border-radius:7px;font-size:11px;font-weight:600;padding:4px 10px;cursor:pointer}
+  .rd-update-btn:hover{border-color:#2b6cb0;background:#eef4ff}
+  .rd-update-btn:disabled{opacity:.55;cursor:not-allowed}
   .rec-total-space{font-size:11.5px;color:var(--muted);white-space:nowrap;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel-2)}
   .rec-space-line{color:#5a6172!important;font-size:10.5px!important;display:flex!important;gap:8px;flex-wrap:wrap}
   .rec-space-line b{color:var(--brand);font-weight:700}
@@ -845,7 +848,10 @@ body.embed-mode.chatadmin-mode .field input,body.embed-mode.chatadmin-mode input
             <!-- 左：常用设置 -->
             <div class="rd-settings rd-settings-left">
               <div class="rd-sec">
-                <button class="btn" id="recCmdRecord" style="background:#1a9c6a;color:#fff;border:none;width:100%">● 立即记录一条</button>
+                <div style="display:flex;gap:6px">
+                  <button class="btn" id="recCmdRecord" style="background:#1a9c6a;color:#fff;border:none;flex:1">● 立即记录一条</button>
+                  <button class="btn btn-outline" id="recCmdUpdate" style="flex:0 0 auto" title="设备空闲时立即升级到最新版">⬆ 远程更新</button>
+                </div>
                 <div id="recCmdMsg" style="font-size:11px;color:var(--muted);margin-top:6px"></div>
               </div>
               <div class="rd-sec">
@@ -2161,6 +2167,7 @@ async function loadRecDevices(){
         '<div style="display:flex;gap:6px;flex-wrap:wrap">'+
         '<button class="rd-disable-btn" data-id="'+esc(d.id)+'" data-disabled="'+disabled+'">'+(disabled?'解除禁用':'禁用此设备')+'</button>'+
         '<button class="rd-diag-btn" data-id="'+esc(d.id)+'">检测记录</button>'+
+        '<button class="rd-update-btn" data-id="'+esc(d.id)+'" title="设备空闲时自动升级到最新版">⬆ 远程更新</button>'+
         '</div>'+
         '</div>';
     }).join('');
@@ -2182,6 +2189,16 @@ async function loadRecDevices(){
       }catch(e){toast('操作失败：'+(e.message||e),true);btn.disabled=false;btn.classList.remove('rec-saving');}
     });
     box.querySelectorAll('.rd-diag-btn').forEach(btn=>btn.onclick=(ev)=>{ev.stopPropagation();openRecDiag(btn.dataset.id);});
+    box.querySelectorAll('.rd-update-btn').forEach(btn=>btn.onclick=async(ev)=>{
+      ev.stopPropagation();
+      if(btn.disabled)return;
+      btn.disabled=true;const oldTxt=btn.textContent;btn.textContent='下发中…';
+      try{
+        const r=await recSendRemoteUpdate(btn.dataset.id);
+        toast(r.ok?'已下发远程更新：设备空闲时会自动升级到最新版':'下发失败：'+(r.error||'未知'));
+      }catch(e){toast('下发失败：'+(e.message||e));}
+      btn.disabled=false;btn.textContent=oldTxt;
+    });
   }catch(e){box.innerHTML='<div class="empty">加载失败：'+esc(e.message)+'</div>';}
 }
 
@@ -2687,7 +2704,8 @@ async function recAutoCommit(el){
   recSetMsg('⏳ 正在应用并核对云端…');
   let verified=false;
   try{
-    const res=await adminWrite('recorder_settings_set',{deviceId:REC_CUR.id,settings:REC_SETTINGS});
+    const payload=Object.assign({},REC_SETTINGS);delete payload.update_cmd;   // 远程更新指令只由「远程更新」按钮写入，保存设置不覆盖
+    const res=await adminWrite('recorder_settings_set',{deviceId:REC_CUR.id,settings:payload});
     if(!(res&&res.ok))throw new Error((res&&res.error)||'写入失败');
     // 回读云端，确认数值真的更新了（比较关键字段，忽略指令/ACK 等系统字段）
     const {data}=await sb.from('recorder_devices').select('settings').eq('id',REC_CUR.id).maybeSingle();
@@ -3297,6 +3315,26 @@ function setRecView(v){
   renderRecFiles();
 }
 document.querySelectorAll('.rd-view-tab').forEach(b=>b.onclick=()=>setRecView(b.dataset.view));
+/* ===== 远程更新：向设备 settings 写入唯一 update_cmd，设备空闲时（非录制中）自动检查并升级 ===== */
+function rdNewUpdateId(){return 'upd-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7);}
+async function recSendRemoteUpdate(deviceId){
+  if(!deviceId)return {ok:false,error:'缺少设备'};
+  const id=rdNewUpdateId();
+  const res=await adminWrite('recorder_settings_set',{deviceId,settings:{update_cmd:id}});
+  if(res&&res.ok)return {ok:true,id};
+  return {ok:false,error:(res&&res.error)||'写入失败'};
+}
+$('recCmdUpdate').onclick=async()=>{
+  if(!REC_CUR)return;
+  const msg=$('recCmdMsg'),btn=$('recCmdUpdate');
+  btn.disabled=true;const old=btn.textContent;btn.textContent='下发中…';
+  try{
+    const r=await recSendRemoteUpdate(REC_CUR.id);
+    msg.textContent=r.ok?'✅ 已下发远程更新：设备空闲时自动升级到最新版':'❌ 下发失败：'+(r.error||'未知');
+    toast(r.ok?'已下发远程更新指令':'下发失败');
+  }catch(e){msg.textContent='❌ 下发失败：'+(e.message||e);}
+  btn.disabled=false;btn.textContent=old;
+};
 $('recCmdRecord').onclick=async()=>{
   if(!REC_CUR)return;
   const msg=$('recCmdMsg');
