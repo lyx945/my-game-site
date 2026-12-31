@@ -875,6 +875,19 @@ body.is-presenting #toasts .toast{max-width:46vw;font-size:12.5px}
 .kj-btn.ghost{background:transparent;border:1px solid rgba(255,206,130,.4);color:#f3e2bd;box-shadow:none}
 .kj-foot{font-size:.72rem;color:#b99c72;letter-spacing:.08em;text-align:center;line-height:1.9}
 .kj-foot a{color:#f2c453;text-decoration:none;border-bottom:1px dotted rgba(242,196,83,.5)}
+/* ---- 元旦晚会回顾 ---- */
+.kj-nysec{margin:2.4rem 0 1.6rem;padding:1.4rem 1.2rem 1.2rem;border:1px solid rgba(242,196,83,.22);border-radius:18px;
+  background:linear-gradient(180deg,rgba(122,20,16,.32),rgba(0,0,0,.18));text-align:center}
+.kj-nysec h2{margin:0 0 1.1rem;font-family:var(--serif,"Songti SC","SimSun",serif);font-weight:900;
+  font-size:clamp(1.15rem,4vw,1.7rem);letter-spacing:.08em;color:#ffe6a8;text-shadow:0 0 22px rgba(255,190,90,.22)}
+.kj-nygrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.kj-nyfig{margin:0;padding:0;background:rgba(0,0,0,.28);border:1px solid rgba(255,206,130,.25);border-radius:14px;overflow:hidden}
+.kj-nyfig img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;cursor:zoom-in}
+.kj-nyfig:active img{filter:brightness(1.06)}
+.kj-nyfig figcaption{padding:.5rem .6rem;font-size:.76rem;color:#e8cf9d;letter-spacing:.05em}
+.kj-nyzoom{position:fixed;inset:0;z-index:96000;background:rgba(5,3,2,.92);display:none;align-items:center;justify-content:center;cursor:zoom-out}
+.kj-nyzoom.open{display:flex}
+.kj-nyzoom img{max-width:94vw;max-height:92vh;border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
 /* ---- 游戏选择 ---- */
 .kj-back{position:absolute;top:18px;left:18px;border:1px solid rgba(255,206,130,.35);background:rgba(0,0,0,.25);color:#f3e2bd;
   border-radius:999px;padding:.5rem 1.1rem;font-size:.85rem;cursor:pointer;font-family:inherit}
@@ -4678,6 +4691,14 @@ html.kj-fport .fight .f-rotate{display:none !important}
       <span class="kj-go">›</span>
     </button>
   </div>
+  <div class="kj-nysec">
+    <h2>🏮 在元旦晚会上，这款游戏受到了大家的追捧 🏮</h2>
+    <div class="kj-nygrid">
+      <figure class="kj-nyfig"><img src="/assets/kejian-ny-261.jpg" alt="主持人介绍游戏中" loading="lazy"><figcaption>主持人介绍游戏中</figcaption></figure>
+      <figure class="kj-nyfig"><img src="/assets/kejian-ny-263.jpg" alt="元旦晚会现场" loading="lazy"></figure>
+      <figure class="kj-nyfig"><img src="/assets/kejian-ny-264.jpg" alt="四位同学进行激情玩耍" loading="lazy"><figcaption>四位同学进行激情玩耍</figcaption></figure>
+    </div>
+  </div>
   <div class="kj-foot">主要开发者：苏泊睿 · 张梓焱　|　部署与账号体系：<a href="/" target="_blank" rel="noopener">303329.xyz</a> · 刘易轩<br>建议电脑端全屏体验 · 手机横屏游玩更爽</div>
 </div>
 
@@ -4832,6 +4853,18 @@ html.kj-fport .fight .f-rotate{display:none !important}
       else alert('格斗模块未载入，请刷新页面重试');
     }catch(e){ alert('游戏启动失败：' + (e.message || e)); }
   };
+  /* 晚会照片：点击放大 / 关闭 */
+  (function(){
+    var zm = document.createElement('div');
+    zm.className = 'kj-nyzoom'; zm.setAttribute('aria-hidden','true');
+    var zi = document.createElement('img'); zi.alt = '';
+    zm.appendChild(zi); document.body.appendChild(zm);
+    zm.addEventListener('click', function(){ zm.classList.remove('open'); zi.src=''; });
+    document.addEventListener('keydown', function(e){ if(e.key === 'Escape') zm.classList.remove('open'); });
+    Array.prototype.forEach.call(document.querySelectorAll('.kj-nyfig img'), function(img){
+      img.addEventListener('click', function(){ zi.src = img.src; zm.classList.add('open'); });
+    });
+  })();
 
   /* ---- 注册推荐：课件退出（放映 true→false 边沿） / 游戏结束（fight:close） ---- */
   function showReg(){ kjWarmLogin(); regM.classList.add('open'); }

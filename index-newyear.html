@@ -2641,7 +2641,7 @@ window.addEventListener('online',function(){loadProjectCfg();loadNotices();});
   var NY_TARGET = new Date(2027,0,1,0,0,0).getTime();   // 2027 元旦零点
   function inWindow(){ var t=Date.now(); return t>=NY_START && t<NY_END; }
   if(!inWindow()){
-    try{ location.replace('index.html' + location.search + location.hash); }catch(e){}
+    try{ if(location.search.indexOf('wb_code=') < 0) location.replace('index.html' + location.search + location.hash); }catch(e){}
     return;
   }
 

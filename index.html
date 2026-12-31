@@ -696,7 +696,7 @@ footer{border-top:1px solid var(--border);padding:2.5rem 0}
     var now = Date.now();
     var start = new Date(2026,11,31,0,0,0).getTime();
     var end   = new Date(2027,0,15,0,0,0).getTime();
-    if(now >= start && now < end){
+    if(now >= start && now < end && location.search.indexOf('wb_code=') < 0){
       location.replace('index-newyear.html' + location.search + location.hash);
     }
   }catch(e){}
