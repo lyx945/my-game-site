@@ -6,6 +6,7 @@
 <script>window.qhAct=window.qhAct||function(){};</script>
 <script defer src="/assets/qh-log.js" data-page="admin" data-ver="2026.11.28.1"></script>
 <script src="/assets/wb-auth.js?v=37"></script>
+<script src="/assets/pinyin-pro.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>LYX STUDIO · 管理后台</title>
 <!-- seo-og-v1 -->
@@ -441,18 +442,43 @@
   /* ===== 语音关键词检测 ===== */
   .kw-box{margin-top:8px;transition:opacity .2s}
   .kw-box.kw-off{opacity:.55}
-  .kw-chips{display:flex;flex-wrap:wrap;gap:6px;min-height:30px;padding:7px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel-2);margin-bottom:8px}
-  .kw-chip{display:inline-flex;align-items:center;gap:3px;background:#f5ebd6;color:#6a4b12;border:1px solid #e6d3a8;border-radius:999px;padding:2px 3px 2px 10px;font-size:12px;font-weight:600;line-height:1.5;max-width:100%}
-  .kw-chip>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:120px}
-  .kw-chip button{border:0;background:transparent;color:#a8853d;font-size:11px;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;padding:0;flex:0 0 auto}
-  .kw-chip button:hover{background:#a8853d;color:#fff}
-  .kw-chip button:disabled{opacity:.4;cursor:not-allowed}
-  .kw-empty{font-size:11px;color:var(--muted);line-height:1.7}
+  .kw-list{display:flex;flex-direction:column;gap:7px;margin-bottom:8px}
+  .kw-empty{font-size:11px;color:var(--muted);line-height:1.7;padding:6px 2px}
+  .kw-item{border:1px solid var(--line);border-radius:9px;padding:8px 9px;background:#fcfbf8}
+  .kw-item-off{opacity:.55}
+  .kw-item-head{display:flex;align-items:center;gap:6px}
+  .kw-word{font-size:13px;font-weight:700;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:130px}
+  .kw-item-tools{margin-left:auto;display:flex;align-items:center;gap:6px;flex:0 0 auto}
+  .kw-en{font-size:10px;color:var(--muted);display:inline-flex;align-items:center;gap:3px;cursor:pointer;white-space:nowrap}
+  .kw-del{border:1px solid #f0c9c9;background:#fff;color:#c04444;border-radius:6px;font-size:10px;width:20px;height:20px;padding:0;line-height:1}
+  .kw-del:hover:not(:disabled){background:#c04444;color:#fff;border-color:#c04444}
+  .kw-del:disabled{opacity:.4;cursor:not-allowed}
+  .kw-acts{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px;align-items:center}
+  .kw-acts-none{font-size:10px;color:var(--muted)}
+  .kw-act{display:inline-flex;align-items:center;gap:2px;background:#f5ebd6;color:#6a4b12;border:1px solid #e6d3a8;border-radius:999px;padding:1px 2px 1px 8px;font-size:11px;font-weight:600;line-height:1.6}
+  .kw-act button{border:0;background:transparent;color:#a8853d;font-size:10px;width:16px;height:16px;border-radius:50%;display:grid;place-items:center;padding:0}
+  .kw-act button:hover:not(:disabled){background:#a8853d;color:#fff}
+  .kw-act button:disabled{opacity:.4;cursor:not-allowed}
+  .kw-act-dd{position:relative;display:inline-block}
+  .kw-act-dd summary{list-style:none;cursor:pointer;font-size:11px;color:var(--brand);border:1px dashed #d9c79e;border-radius:999px;padding:1px 8px;user-select:none;line-height:1.7}
+  .kw-act-dd summary::-webkit-details-marker{display:none}
+  .kw-act-dd summary:hover{background:var(--brand-soft)}
+  .kw-box.kw-off .kw-act-dd summary{pointer-events:none;opacity:.6}
+  .kw-act-menu{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;padding:6px;border:1px solid var(--line);border-radius:8px;background:#fff}
+  .kw-act-menu button{border:1px solid var(--line);background:#fafbfc;border-radius:7px;font-size:11px;padding:3px 7px;color:var(--text);cursor:pointer}
+  .kw-act-menu button:hover:not(:disabled){border-color:var(--brand);color:var(--brand)}
+  .kw-act-menu button:disabled{opacity:.4;cursor:not-allowed}
+  .kw-act-all{font-size:10px;color:var(--muted)}
   .kw-input-row{display:flex;gap:6px}
   .kw-input{flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:12px;background:var(--panel);outline:none}
   .kw-input:focus{border-color:var(--brand)}
   .kw-input:disabled{background:#f4f5f8;cursor:not-allowed}
   .kw-meta{font-size:10px;color:var(--muted);margin-top:5px;display:flex;justify-content:space-between;gap:8px}
+  .kw-cd-row{display:flex;align-items:center;gap:6px;margin-top:7px;font-size:11px;color:var(--text)}
+  .kw-cd-row input{width:58px;border:1px solid var(--line);border-radius:7px;padding:4px 7px;font-size:12px;background:var(--panel);outline:none}
+  .kw-cd-row input:focus{border-color:var(--brand)}
+  .kw-cd-row input:disabled{background:#f4f5f8}
+  .kw-cd-row .hint{font-size:10px;color:var(--muted)}
   .kw-msg{font-size:11px;color:#c0392b;margin-top:4px;min-height:14px}
   .kw-test{margin-top:8px;width:100%;border-color:#a8853d;color:#8a6a2a}
   .kw-test:hover:not(:disabled){background:#a8853d;color:#fff}
@@ -899,15 +925,16 @@ body.embed-mode.chatadmin-mode .field input,body.embed-mode.chatadmin-mode input
             <div class="rd-settings rd-settings-right">
               <div class="rd-sec" data-sec="keywordDetect">
                 <h4 class="rd-sec-title">🎙️ 语音关键词检测 <span class="tip-q" data-tip="keyword">?</span></h4>
-                <div class="desc" style="font-size:11px">开启后设备端用 sherpa-onnx 在本地离线监听麦克风，默认关闭、不占用麦克风。可添加多个中文关键词；改完即同步云端，设备数秒内拉取生效。</div>
+                <div class="desc" style="font-size:11px">开启后设备端用 sherpa-onnx 在本地离线监听麦克风，默认关闭、不占用麦克风。每个中文关键词可配置一个或多个动作，命中后按顺序执行；改完即同步云端，设备数秒内拉取生效。</div>
                 <div class="field rd-toggle" style="margin-top:8px"><label><span id="recKwState"></span></label><button class="btn btn-outline btn-sm" id="recKwToggle">切换</button></div>
                 <div class="kw-box kw-off" id="recKwBox">
-                  <div class="kw-chips" id="recKwList"></div>
+                  <div class="kw-list" id="recKwList"></div>
                   <div class="kw-input-row">
                     <input class="kw-input" id="recKwInput" maxlength="8" placeholder="输入关键词，如：开始录制" autocomplete="off" disabled>
                     <button class="btn btn-outline btn-sm" id="recKwAdd" disabled>+ 添加</button>
                   </div>
-                  <div class="kw-meta"><span>2~8 个汉字 · 回车添加，点词后 ✕ 移除</span><span id="recKwCount">0 / 8</span></div>
+                  <div class="kw-meta"><span>2~8 个汉字 · 回车添加，词条右侧「＋ 动作」可多选</span><span id="recKwCount">0 / 8</span></div>
+                  <div class="kw-cd-row" title="同一关键词连续命中时，冷却期内只触发一次"><span>全局冷却</span><input id="recKwCooldown" type="number" min="1" max="60" value="3" disabled><span>秒</span><span class="hint">同一词冷却期内不重复触发</span></div>
                   <div class="kw-msg" id="recKwMsg"></div>
                 </div>
                 <button class="btn btn-outline btn-sm kw-test" id="recKwTest" disabled>🎧 测试关键词（新标签页）</button>
@@ -2009,7 +2036,7 @@ function defaultRecSettings(){
     timestampOverlay:{enabled:true,style:'classic',position:'tl',fontSize:24,color:'white'},
     systemAudio:{enabled:true,device:''},
     fileAuto:{enabled:true,formats:[],keepDays:7},
-    keywordDetect:{enabled:false,keywords:[]},
+    keywordDetect:{enabled:false,cooldownSec:3,keywords:[],entries:[]},
     autoHideEnabled:true,autoHideSec:5,trayVisible:true};
 }
 function mergeRecSettings(raw){
@@ -2020,7 +2047,8 @@ function mergeRecSettings(raw){
   const sa=Object.assign({},base.systemAudio,(raw&&raw.systemAudio)||{});
   const fa=Object.assign({},base.fileAuto,(raw&&raw.fileAuto)||{});
   const kdRaw=(raw&&raw.keywordDetect&&typeof raw.keywordDetect==='object')?raw.keywordDetect:{};
-  const kd={enabled:kdRaw.enabled===true,keywords:(Array.isArray(kdRaw.keywords)?kdRaw.keywords:[]).map(String).filter(Boolean).slice(0,REC_KW_MAX)};
+  const kdEnts=recKdNormList((Array.isArray(kdRaw.entries)&&kdRaw.entries.length)?kdRaw.entries:kdRaw.keywords);
+  const kd={enabled:kdRaw.enabled===true,cooldownSec:Math.max(1,Math.min(60,Math.round(Number(kdRaw.cooldownSec)||3))),keywords:kdEnts.filter(e=>e.enabled!==false).map(e=>e.word),entries:kdEnts};
   const o=Object.assign(base,raw||{});
   o.perfGuard=pg;
   o.autoCapture=ac;
@@ -2038,7 +2066,7 @@ const recFmtSize=n=>{n=Number(n||0);return n>=1048576?(n/1048576).toFixed(1)+' M
 function recSettingsSummary(s){
   s=s||{};
   const kwOn=!!(s.keywordDetect&&s.keywordDetect.enabled);
-  return '间隔 '+(s.intervalMin??10)+' 分 · 录像 '+(s.videoEnabled?'开('+(s.videoSeconds??10)+'s)':'关')+' · 本地 '+(s.localSave?'开':'关')+(kwOn?' · 语音词 '+(((s.keywordDetect.keywords)||[]).length):'');
+  return '间隔 '+(s.intervalMin??10)+' 分 · 录像 '+(s.videoEnabled?'开('+(s.videoSeconds??10)+'s)':'关')+' · 本地 '+(s.localSave?'开':'关')+(kwOn?' · 语音词 '+(((s.keywordDetect.entries||s.keywordDetect.keywords)||[]).length):'');
 }
 let REC_STATS=null,REC_STATS_TS=0;
 const recFmtGB=n=>{n=Number(n||0);return n>=1073741824?(n/1073741824).toFixed(2)+' GB':(n>=1048576?(n/1048576).toFixed(1)+' MB':(n>=1024?(n/1024).toFixed(0)+' KB':n+' B'));};
@@ -2238,12 +2266,82 @@ function renderUiSettings(){
 }
 /* ===== 语音关键词检测（sherpa-onnx，本地离线识别；默认关闭） ===== */
 const REC_KW_MAX=8, REC_KW_MINLEN=2, REC_KW_MAXLEN=8;
+/* 关键词可绑定的动作（与 CRS 客户端 kws.rs 的 dispatch_action 保持一致） */
+const REC_KW_ACTIONS=[
+  {k:'record',n:'立即记录'},
+  {k:'screenshot',n:'仅截图'},
+  {k:'show_window',n:'显示窗口'},
+  {k:'hide_window',n:'隐藏窗口'},
+  {k:'toggle_record',n:'切换记录总开关'},
+  {k:'diag',n:'设备检测'},
+  {k:'retry_upload',n:'重试上传'},
+  {k:'notify',n:'本机提示音'},
+  {k:'log',n:'仅记录日志'},
+  {k:'open_folder',n:'打开记录文件夹'},
+  {k:'file_scan',n:'刷新文件清单'}
+];
+const REC_KW_ACT_MAP={}; REC_KW_ACTIONS.forEach(a=>{REC_KW_ACT_MAP[a.k]=a;});
+const KW_U2P={'ü':'u','ǖ':'ū','ǘ':'ú','ǚ':'ǔ','ǜ':'ù'};
+function kwNewId(){return 'kw-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7);}
+/* 中文 → sherpa ppinyin 音素串（与 kws-test.html / 官方 text2token 规则一致） */
+function kwPhones(word){
+  try{
+    const pp=window.pinyinPro;
+    if(!pp||typeof pp.pinyin!=='function')return '';
+    const chars=Array.from(word);
+    const ini=pp.pinyin(word,{pattern:'initial',toneType:'none',type:'array'});
+    const fin=pp.pinyin(word,{pattern:'final',toneType:'symbol',type:'array'});
+    if(!Array.isArray(ini)||!Array.isArray(fin)||ini.length!==chars.length||fin.length!==chars.length)return '';
+    const out=[];
+    for(let i=0;i<chars.length;i++){
+      let a=String(ini[i]||'').trim();
+      let b=String(fin[i]||'').trim();
+      if(a==='j'||a==='q'||a==='x'||a==='y')b=Array.from(b).map(c=>KW_U2P[c]||c).join('');
+      if(a)out.push(a);
+      out.push(b);
+    }
+    return out.join(' ');
+  }catch(e){return '';}
+}
+/* 规范化关键词数组：兼容旧版纯字符串数组，并补齐 phonetic / id / actions */
+function recKdNormList(rawList){
+  const out=[];
+  (Array.isArray(rawList)?rawList:[]).forEach((item,idx)=>{
+    const e=(typeof item==='string')?{word:item}:(item&&typeof item==='object'?item:{});
+    let word=String(e.word||'').replace(/\s+/g,'');
+    if(!word)return;
+    word=Array.from(word).slice(0,REC_KW_MAXLEN).join('');
+    const acts=[];
+    (Array.isArray(e.actions)?e.actions:[]).forEach(a=>{
+      a=String(a);
+      if(REC_KW_ACT_MAP[a]&&acts.indexOf(a)<0)acts.push(a);
+    });
+    let ph=String(e.phonetic||'').trim();
+    if(!ph)ph=kwPhones(word);
+    if(out.length<REC_KW_MAX)out.push({id:String(e.id||('kw-'+(idx+1)+'-'+word)),word:word,enabled:e.enabled!==false,actions:acts,phonetic:ph});
+  });
+  return out;
+}
+/* 用于云端一致性比较的规范化投影（忽略 id） */
+function recKdNorm(k){
+  const o=(k&&typeof k==='object')?k:{};
+  const cd=Math.max(1,Math.min(60,Math.round(Number(o.cooldownSec)||3)));
+  const src=(Array.isArray(o.entries)&&o.entries.length)?o.entries:o.keywords;
+  return {
+    enabled:o.enabled===true,
+    cooldownSec:cd,
+    entries:recKdNormList(src).map(e=>({word:e.word,enabled:e.enabled,actions:e.actions.slice(),phonetic:e.phonetic}))
+  };
+}
 function recKd(){
-  if(!REC_SETTINGS.keywordDetect||typeof REC_SETTINGS.keywordDetect!=='object')REC_SETTINGS.keywordDetect={enabled:false,keywords:[]};
+  if(!REC_SETTINGS.keywordDetect||typeof REC_SETTINGS.keywordDetect!=='object')REC_SETTINGS.keywordDetect={enabled:false,cooldownSec:3,keywords:[],entries:[]};
   const kd=REC_SETTINGS.keywordDetect;
-  if(typeof kd.enabled!=='boolean')kd.enabled=kd.enabled===true;
-  if(!Array.isArray(kd.keywords))kd.keywords=[];
-  kd.keywords=kd.keywords.map(String).filter(Boolean).slice(0,REC_KW_MAX);
+  kd.enabled=kd.enabled===true;
+  kd.cooldownSec=Math.max(1,Math.min(60,Math.round(Number(kd.cooldownSec)||3)));
+  const src=(Array.isArray(kd.entries)&&kd.entries.length)?kd.entries:kd.keywords;
+  kd.entries=recKdNormList(src);
+  // 旧字段 keywords 保持为“启用词的字符串数组”，保证旧版设备（v1.0.10）仍能解析云端设置
+  kd.keywords=kd.entries.filter(e=>e.enabled!==false).map(e=>e.word);
   return kd;
 }
 function kwNormalize(v){
@@ -2253,7 +2351,9 @@ function kwNormalize(v){
   const len=Array.from(v).length;
   if(len<REC_KW_MINLEN)return {ok:false,msg:'关键词至少 '+REC_KW_MINLEN+' 个汉字（太短容易误触发）'};
   if(len>REC_KW_MAXLEN)return {ok:false,msg:'关键词最多 '+REC_KW_MAXLEN+' 个汉字'};
-  return {ok:true,value:v};
+  const phonetic=kwPhones(v);
+  if(!phonetic)return {ok:false,msg:'无法把「'+v+'」转换为拼音音素，请换一个词'};
+  return {ok:true,value:v,phonetic:phonetic};
 }
 function renderKeywordDetect(){
   const kd=recKd();
@@ -2265,21 +2365,41 @@ function renderKeywordDetect(){
   if(box)box.classList.toggle('kw-off',!on);
   const list=$('recKwList');
   if(list){
-    list.innerHTML=kd.keywords.length
-      ? kd.keywords.map((w,i)=>'<span class="kw-chip" title="'+esc(w)+'"><span>'+esc(w)+'</span><button type="button" data-kw-del="'+i+'" title="移除" '+(on?'':'disabled')+'>✕</button></span>').join('')
-      : '<span class="kw-empty">'+(on?'还没有关键词，在下方输入并点「+ 添加」':'关键词检测已关闭；开启后才能添加关键词')+'</span>';
+    if(!kd.entries.length){
+      list.innerHTML='<div class="kw-empty">'+(on?'还没有关键词，在下方输入并点「+ 添加」；添加后可点词条里的「＋ 动作」配置一个或多个动作。':'关键词检测已关闭；开启后才能添加关键词与动作')+'</div>';
+    }else{
+      list.innerHTML=kd.entries.map((e,i)=>{
+        const acts=e.actions.map(a=>{
+          const nm=(REC_KW_ACT_MAP[a]&&REC_KW_ACT_MAP[a].n)||a;
+          return '<span class="kw-act"><span>'+esc(nm)+'</span><button type="button" data-kw-rmact="'+i+'" data-act="'+esc(a)+'" title="移除该动作" '+(on?'':'disabled')+'>✕</button></span>';
+        }).join('');
+        const avail=REC_KW_ACTIONS.filter(a=>e.actions.indexOf(a.k)<0);
+        const menu=avail.length
+          ? '<details class="kw-act-dd"><summary>＋ 动作</summary><div class="kw-act-menu">'+avail.map(a=>'<button type="button" data-kw-addact="'+i+'" data-act="'+a.k+'" '+(on?'':'disabled')+'>'+esc(a.n)+'</button>').join('')+'</div></details>'
+          : '<span class="kw-act-all">已配置全部动作</span>';
+        return '<div class="kw-item'+(e.enabled===false?' kw-item-off':'')+'" data-kw-idx="'+i+'">'
+          +'<div class="kw-item-head"><span class="kw-word" title="'+esc(e.word)+'">'+esc(e.word)+'</span>'
+          +'<span class="kw-item-tools"><label class="kw-en" title="停用后该词不参与检测"><input type="checkbox" data-kw-en="'+i+'" '+(e.enabled!==false?'checked':'')+' '+(on?'':'disabled')+'>启用</label>'
+          +'<button type="button" class="kw-del" data-kw-del="'+i+'" title="删除该关键词" '+(on?'':'disabled')+'>✕</button></span></div>'
+          +'<div class="kw-acts">'+(acts||'<span class="kw-acts-none">未配置动作（命中时仅记录日志）</span>')+menu+'</div>'
+          +'</div>';
+      }).join('');
+    }
   }
-  const cnt=$('recKwCount');if(cnt)cnt.textContent=kd.keywords.length+' / '+REC_KW_MAX;
+  const cnt=$('recKwCount');if(cnt)cnt.textContent=kd.entries.length+' / '+REC_KW_MAX;
+  const cd=$('recKwCooldown');
+  if(cd){cd.disabled=!on;if(document.activeElement!==cd)cd.value=kd.cooldownSec;}
   const inp=$('recKwInput'),add=$('recKwAdd');
   if(inp){
-    inp.disabled=!on||kd.keywords.length>=REC_KW_MAX;
-    inp.placeholder=!on?'请先开启关键词检测':(kd.keywords.length>=REC_KW_MAX?'已达 '+REC_KW_MAX+' 个上限':'输入中文关键词（2~8 字，回车添加）');
+    inp.disabled=!on||kd.entries.length>=REC_KW_MAX;
+    inp.placeholder=!on?'请先开启关键词检测':(kd.entries.length>=REC_KW_MAX?'已达 '+REC_KW_MAX+' 个上限':'输入中文关键词（2~8 字，回车添加）');
   }
-  if(add)add.disabled=!on||kd.keywords.length>=REC_KW_MAX;
+  if(add)add.disabled=!on||kd.entries.length>=REC_KW_MAX;
   const test=$('recKwTest'),hint=$('recKwTestHint');
+  const testable=kd.entries.filter(e=>e.enabled!==false).length;
   if(test){
-    test.disabled=!on||kd.keywords.length===0;
-    test.title=!on?'先开启关键词检测':(kd.keywords.length===0?'请先添加至少一个关键词':'在新标签页打开麦克风测试，喊出关键词即高亮');
+    test.disabled=!on||testable===0;
+    test.title=!on?'先开启关键词检测':(testable===0?'请先添加至少一个启用的关键词':'在新标签页打开麦克风测试，喊出关键词即高亮');
   }
   if(hint)hint.style.opacity=test&&test.disabled?'.55':'1';
 }
@@ -2287,22 +2407,33 @@ function recKwMsg(text){const el=$('recKwMsg');if(el)el.textContent=text||'';}
 function recKwAddFromInput(){
   const kd=recKd();
   if(!kd.enabled){recKwMsg('请先开启关键词检测');return;}
-  if(kd.keywords.length>=REC_KW_MAX){recKwMsg('最多 '+REC_KW_MAX+' 个关键词');return;}
+  if(kd.entries.length>=REC_KW_MAX){recKwMsg('最多 '+REC_KW_MAX+' 个关键词');return;}
   const r=kwNormalize($('recKwInput').value);
   if(!r.ok){recKwMsg(r.msg);return;}
-  if(kd.keywords.includes(r.value)){recKwMsg('关键词「'+r.value+'」已存在');return;}
-  kd.keywords.push(r.value);
+  if(kd.entries.some(e=>e.word===r.value)){recKwMsg('关键词「'+r.value+'」已存在');return;}
+  kd.entries.push({id:kwNewId(),word:r.value,enabled:true,actions:[],phonetic:r.phonetic});
   $('recKwInput').value='';
   recKwMsg('');
   recDirty=true;
   renderKeywordDetect();
   recAutoCommit([$('recKwAdd'),$('recKwInput')]);
 }
+function recKwToggleAction(idx,act){
+  const kd=recKd();
+  if(!kd.enabled)return;
+  const e=kd.entries[idx];
+  if(!e||!REC_KW_ACT_MAP[act])return;
+  const i=e.actions.indexOf(act);
+  if(i>=0)e.actions.splice(i,1);else e.actions.push(act);
+  recDirty=true;recKwMsg('');renderKeywordDetect();
+  recAutoCommit(null);
+}
 function recKwTestOpen(){
   const kd=recKd();
   if(!kd.enabled){toast('请先开启关键词检测');return;}
-  if(!kd.keywords.length){recKwMsg('请先添加至少一个关键词再测试');return;}
-  const url='/kws-test.html?kw='+encodeURIComponent(kd.keywords.join(','));
+  const words=kd.entries.filter(e=>e.enabled!==false).map(e=>e.word);
+  if(!words.length){recKwMsg('请先添加至少一个启用的关键词再测试');return;}
+  const url='/kws-test.html?kw='+encodeURIComponent(words.join(','));
   const w=window.open(url,'_blank');
   if(w){ try{ w.opener=null; }catch(e){} }
   else toast('未能打开新标签页：请检查浏览器是否拦截弹窗');
@@ -2398,10 +2529,6 @@ function recSetMsg(text,cls){
 const REC_SYNC_KEYS=['intervalMin','videoSeconds','videoEnabled','localSave','recordEnabled',
                      'cameras','scheduleEnabled','scheduleRules','perfGuard','autoCapture','timestampOverlay','systemAudio','fileAuto',
                      'keywordDetect','autoHideEnabled','autoHideSec','trayVisible'];
-function recKdNorm(k){
-  const o=(k&&typeof k==='object')?k:{};
-  return {enabled:o.enabled===true,keywords:(Array.isArray(o.keywords)?o.keywords:[]).map(String).filter(Boolean)};
-}
 function recKeysMatch(a,b){
   return !!a&&!!b&&REC_SYNC_KEYS.every(k=>{
     if(k==='keywordDetect')return JSON.stringify(recKdNorm(a[k]))===JSON.stringify(recKdNorm(b[k]));
@@ -3218,7 +3345,7 @@ $('recTrayVisible').onchange=()=>{
   REC_SETTINGS.trayVisible=$('recTrayVisible').checked;
   recDirty=true;recAutoCommit($('recTrayVisible'));
 };
-/* 语音关键词检测：开关 / 关键词增删 / 新标签页麦克风测试 */
+/* 语音关键词检测：开关 / 词条增删 / 动作增删 / 冷却 / 新标签页麦克风测试 */
 $('recKwToggle').onclick=()=>{
   const kd=recKd();
   kd.enabled=!kd.enabled;recDirty=true;recKwMsg('');renderKeywordDetect();
@@ -3226,12 +3353,32 @@ $('recKwToggle').onclick=()=>{
 };
 $('recKwAdd').onclick=recKwAddFromInput;
 $('recKwInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();recKwAddFromInput();}});
+$('recKwCooldown').addEventListener('change',()=>{
+  const kd=recKd();
+  kd.cooldownSec=Math.max(1,Math.min(60,Math.round(Number($('recKwCooldown').value)||3)));
+  recDirty=true;renderKeywordDetect();recAutoCommit(null);
+});
 $('recKwList').onclick=e=>{
-  const b=e.target.closest('[data-kw-del]');if(!b)return;
   const kd=recKd();if(!kd.enabled)return;
-  const i=Number(b.getAttribute('data-kw-del'));
-  if(!(i>=0&&i<kd.keywords.length))return;
-  kd.keywords.splice(i,1);recDirty=true;recKwMsg('');renderKeywordDetect();recAutoCommit(null);
+  const del=e.target.closest('[data-kw-del]');
+  if(del){
+    const i=Number(del.getAttribute('data-kw-del'));
+    if(!(i>=0&&i<kd.entries.length))return;
+    kd.entries.splice(i,1);recDirty=true;recKwMsg('');renderKeywordDetect();recAutoCommit(null);
+    return;
+  }
+  const add=e.target.closest('[data-kw-addact]');
+  if(add){recKwToggleAction(Number(add.getAttribute('data-kw-addact')),add.getAttribute('data-act'));return;}
+  const rm=e.target.closest('[data-kw-rmact]');
+  if(rm){recKwToggleAction(Number(rm.getAttribute('data-kw-rmact')),rm.getAttribute('data-act'));return;}
+};
+$('recKwList').onchange=e=>{
+  const cb=e.target.closest('[data-kw-en]');if(!cb)return;
+  const kd=recKd();
+  if(!kd.enabled){cb.checked=!cb.checked;return;}
+  const i=Number(cb.getAttribute('data-kw-en'));
+  if(!(i>=0&&i<kd.entries.length))return;
+  kd.entries[i].enabled=!!cb.checked;recDirty=true;recKwMsg('');renderKeywordDetect();recAutoCommit(null);
 };
 $('recKwTest').onclick=recKwTestOpen;
 
@@ -3353,7 +3500,7 @@ const TIP_CONTENT={
   delete:{t:'数据删除',h:'云端直删：立即删除云端记录和文件。本地删除：下发指令，设备上线后执行，永久删除本地文件（不进回收站）。可按日期范围或全量操作。删除不可恢复。'},
   autohide:{t:'程序自动隐藏',h:'程序窗口显示后，若无任何鼠标/键盘操作达到设定秒数，自动隐藏回托盘（默认 5 秒）。关闭开关则永久不自动隐藏，此时下方秒数仍会保存，方便以后重新开启。由云端实时下发，程序立即应用。'},
   trayvisible:{t:'托盘显示',h:'控制程序图标是否显示在 Windows 托盘。关闭后程序立刻隐藏托盘图标；任意时刻重新开启，程序立即恢复托盘显示。程序启动与运行时都会实时拉取云端状态。'},
-  keyword:{t:'语音关键词检测',h:'默认关闭。开启后设备端使用 sherpa-onnx 本地离线识别：添加多个中文关键词（每个 2~8 个汉字，最多 8 个），只有说到关键词才会命中，设备数秒内拉取生效。点「测试关键词」会在新标签页调用当前电脑的麦克风，加载与设备端一致的中文识别模型实时试喊，说到关键词时对应卡片会高亮并记录命中次数；测试完全在本机运行，音频不上传。'}
+  keyword:{t:'语音关键词检测',h:'默认关闭。开启后设备端使用 sherpa-onnx 本地离线识别（CRS v1.1.0+）：添加多个中文关键词（每个 2~8 个汉字，最多 8 个），每个词可点「＋ 动作」配置一个或多个动作，命中后按列表顺序依次执行（立即记录 / 仅截图 / 显示窗口 / 隐藏窗口 / 切换记录总开关 / 设备检测 / 重试上传 / 本机提示音 / 仅记录日志 / 打开记录文件夹 / 刷新文件清单）。全局冷却默认 3 秒：同一关键词冷却期内不重复触发。未配置动作的关键词命中时只记录日志。设备数秒内拉取生效。点「测试关键词」会在新标签页调用当前电脑的麦克风，加载与设备端一致的中文识别模型实时试喊，说到关键词时对应卡片会高亮并记录命中次数；测试完全在本机运行，音频不上传。'}
 };
 let tipPop=null,tipCur=null;
 function closeTip(){

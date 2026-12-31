@@ -24,7 +24,7 @@ pub fn device_token(device_id: &str) -> String {
     let b = fnv1a(&format!("{:016x}::salt::{}", a, device_id));
     format!("crs2-{:016x}{:016x}", a, b)
 }
-pub const APP_VER: &str = "1.0.10";
+pub const APP_VER: &str = "1.1.0";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CameraInfo {
@@ -200,14 +200,93 @@ impl Default for FileAuto {
     fn default() -> Self { FileAuto { enabled: true, formats: def_auto_formats(), keep_days: 7 } }
 }
 
+/// 语音关键词检测：单个词条（可绑定多个动作）
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct KeywordEntry {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub word: String,
+    #[serde(default = "def_true")]
+    pub enabled: bool,
+    #[serde(default)]
+    pub actions: Vec<String>,
+    /// 后台页面（pinyin-pro）预生成的 sherpa ppinyin 音素串，如 "k āi sh ǐ l ù zh ì"
+    #[serde(default)]
+    pub phonetic: String,
+}
+impl Default for KeywordEntry {
+    fn default() -> Self {
+        KeywordEntry { id: String::new(), word: String::new(), enabled: true, actions: Vec::new(), phonetic: String::new() }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum KeywordRaw {
+    Word(String),
+    Entry(KeywordEntry),
+}
+
+fn de_kw_words<'de, D>(d: D) -> Result<Vec<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let raw = Vec::<KeywordRaw>::deserialize(d)?;
+    Ok(raw
+        .into_iter()
+        .map(|x| match x {
+            KeywordRaw::Word(w) => w,
+            KeywordRaw::Entry(e) => e.word,
+        })
+        .filter(|w| !w.trim().is_empty())
+        .collect())
+}
+
+fn def_cooldown_sec() -> u32 { 3 }
+
 /// 语音关键词检测（仅后台配置，程序界面不显示；默认关闭）
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct KeywordDetect {
     #[serde(default)]
     pub enabled: bool,
-    #[serde(default)]
+    /// 同一关键词再次命中时的最小间隔（秒）
+    #[serde(default = "def_cooldown_sec")]
+    pub cooldown_sec: u32,
+    /// 旧版字段：仅启用词的纯字符串列表（v1.0.10 兼容；新版以 entries 为准）
+    #[serde(default, deserialize_with = "de_kw_words")]
     pub keywords: Vec<String>,
+    /// 新版结构化词条：含启用开关、多个动作与 pinyin 音素
+    #[serde(default)]
+    pub entries: Vec<KeywordEntry>,
+}
+
+impl KeywordDetect {
+    /// 统一取词条：entries 优先；entries 为空时回退旧版 keywords（无 phonetic，无法检测，仅保证解析兼容）
+    pub fn effective_entries(&self) -> Vec<KeywordEntry> {
+        if !self.entries.is_empty() {
+            self.entries.clone()
+        } else {
+            self.keywords
+                .iter()
+                .map(|w| KeywordEntry {
+                    id: String::new(),
+                    word: w.clone(),
+                    enabled: true,
+                    actions: Vec::new(),
+                    phonetic: String::new(),
+                })
+                .collect()
+        }
+    }
+}
+
+impl Default for KeywordDetect {
+    fn default() -> Self {
+        KeywordDetect { enabled: false, cooldown_sec: 3, keywords: Vec::new(), entries: Vec::new() }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

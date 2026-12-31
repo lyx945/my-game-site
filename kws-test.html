@@ -400,6 +400,7 @@ function feedChunk(samples){
   while(mod._SherpaOnnxIsKeywordStreamReady(spotter, streamHandle) === 1){
     mod._SherpaOnnxDecodeKeywordStream(spotter, streamHandle);
     var r = mod._SherpaOnnxGetKeywordResult(spotter, streamHandle);
+    var hitWord = '';
     if(r){
       var jsonPtr = mod.getValue(r + RESULT_JSON_OFFSET, 'i8*');
       var json = jsonPtr ? mod.UTF8ToString(jsonPtr) : '';
@@ -407,11 +408,13 @@ function feedChunk(samples){
       if(json){
         try{
           var obj = JSON.parse(json);
-          if(obj && obj.keyword) onHit(String(obj.keyword));
+          if(obj && obj.keyword) hitWord = String(obj.keyword);
         }catch(e){}
       }
+      if(hitWord) onHit(hitWord);
     }
-    mod._SherpaOnnxResetKeywordStream(spotter, streamHandle);
+    // 只在命中后重置：未命中就 reset 会清掉解码状态，关键词永远无法累积触发
+    if(hitWord) mod._SherpaOnnxResetKeywordStream(spotter, streamHandle);
   }
 }
 
