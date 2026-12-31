@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>睡够一万年 · 互动课件 | 303329.xyz</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23161310'/%3E%3Ctext x='32' y='45' font-family='Georgia,serif' font-size='40' font-style='italic' fill='%23d8b46c' text-anchor='middle'%3EL%3C/text%3E%3C/svg%3E" />
 <meta name="description" content="同学的《睡够一万年》元旦晚会互动课件：完整课件放映 × 双人格斗游戏，在线即玩无需安装，手机竖屏横屏都能玩，可接入 303329.xyz 账号体系。" />
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
 <meta name="author" content="苏泊睿 · 张梓焱 · 刘易轩" />
@@ -1489,11 +1490,11 @@ html.kj-fport .fight .f-rotate{display:none !important}
 <div id="toasts" aria-live="polite"></div>
 
 <!-- 内置录音（src 由构建脚本注入为 data URL） -->
-<audio id="rec1" preload="auto"></audio>
-<audio id="rec1h" preload="auto"></audio>
-<audio id="rec2" preload="auto"></audio>
-<audio id="rec3" preload="auto"></audio>
-<audio id="rec4" preload="auto"></audio>
+<audio id="rec1" preload="none"></audio>
+<audio id="rec1h" preload="none"></audio>
+<audio id="rec2" preload="none"></audio>
+<audio id="rec3" preload="none"></audio>
+<audio id="rec4" preload="none"></audio>
 <input type="file" id="recFile" accept="audio/*" hidden>
 
 <script>
@@ -2131,7 +2132,8 @@ html.kj-fport .fight .f-rotate{display:none !important}
     var a = document.getElementById(id);
     if (!a) return;
     audioEls[id] = a;
-    if (REC_SRC[id] && !a.getAttribute('src')) a.src = REC_SRC[id];
+    /* 素材外置（2026-12-31）：音频不预载，播放/预热时才拉取——网页先出、音频后载 */
+    if (REC_SRC[id]) a.dataset.recUrl = REC_SRC[id];
     a.addEventListener('pause', function () { clearPlaying(id); });
   });
   function clearPlaying(id) {
@@ -2157,7 +2159,12 @@ html.kj-fport .fight .f-rotate{display:none !important}
     function next() {
       if (token !== chainToken || idx >= ids.length) return;
       var a = audioEls[ids[idx++]];
-      if (!a || !a.getAttribute('src')) { next(); return; }
+      if (!a) { next(); return; }
+      if (!a.getAttribute('src')) {
+        var u = REC_SRC[ids[idx - 1]] || a.dataset.recUrl;
+        if (!u) { next(); return; }
+        a.src = u;
+      }
       a.muted = false;
       try { a.currentTime = 0; } catch (e) { }
       var pr;
@@ -2190,7 +2197,8 @@ html.kj-fport .fight .f-rotate{display:none !important}
     audioWarm = true;
     REC_ORDER.forEach(function (id) {
       var a = audioEls[id];
-      if (!a || !a.getAttribute('src')) return;
+      if (!a) return;
+      if (!a.getAttribute('src')) { var wu = REC_SRC[id] || a.dataset.recUrl; if (!wu) return; a.src = wu; }
       try {
         a.muted = true;
         var pr = a.play();
@@ -2211,8 +2219,9 @@ html.kj-fport .fight .f-rotate{display:none !important}
     if (!a) return;
     var meta = REC_META[id] || { name: id };
     if (!a.getAttribute('src')) {
-      toast(esc(meta.name) + '：音频尚未载入（把文件放进 build/audio/ 后重新构建）', 2600);
-      return;
+      var ru = REC_SRC[id] || a.dataset.recUrl;
+      if (!ru) { toast(esc(meta.name) + '：音频尚未载入（把文件放进 build/audio/ 后重新构建）', 2600); return; }
+      a.src = ru;
     }
     if (!a.paused) { a.pause(); clearPlaying(id); return; }
     stopRecs();
@@ -4584,6 +4593,7 @@ html.kj-fport .fight .f-rotate{display:none !important}
   /* ---------- 打开 / 关闭 ---------- */
   function open() {
     if (S.open) return;
+    warmFightImages();
     if (!D) build();
     S.open = true;
     D.root.classList.add('on');
@@ -4642,19 +4652,23 @@ html.kj-fport .fight .f-rotate{display:none !important}
     setTimeout(function () { if (S.open) resize(); }, 260);
   });
 
-  for (var ai = 0; ai < AVATARS.length; ai++) {
-    (function (idx) {
-      var aim = new Image();
-      aim.src = AVATARS[idx].img;
-      AVATAR_IMGS[idx] = aim;
-    })(ai);
-  }
-  if (TEACHER_IMG) {
-    var timg = new Image();
-    timg.onload = function () { S.teacherImg = timg; };
-    timg.src = TEACHER_IMG;
-  }
-  (function loadBgImages() {
+  /* 素材外置（2026-12-31）：图片预载延迟到打开游戏时——网页先出、素材后载（绘制处均有守卫） */
+  var FIGHT_IMGS_WARMED = false;
+  function warmFightImages() {
+    if (FIGHT_IMGS_WARMED) return;
+    FIGHT_IMGS_WARMED = true;
+    for (var ai = 0; ai < AVATARS.length; ai++) {
+      (function (idx) {
+        var aim = new Image();
+        aim.src = AVATARS[idx].img;
+        AVATAR_IMGS[idx] = aim;
+      })(ai);
+    }
+    if (TEACHER_IMG) {
+      var timg = new Image();
+      timg.onload = function () { S.teacherImg = timg; };
+      timg.src = TEACHER_IMG;
+    }
     for (var i = 0; i < BG_IMAGES.length; i++) {
       if (!BG_IMAGES[i]) continue;
       var im = new Image();
@@ -4662,7 +4676,7 @@ html.kj-fport .fight .f-rotate{display:none !important}
       im.src = BG_IMAGES[i];
       BG_IMG_ELS[i] = im;
     }
-  })();
+  }
 
   window.Fight = {
     open: open,
