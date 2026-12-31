@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>语音关键词测试 · CRS</title>
+<style>
+  :root{
+    --bg:#f7f5f0; --panel:#ffffff; --line:#e8e1d3; --text:#2a241b; --muted:#8a7f6c;
+    --brand:#a8853d; --brand-d:#8a6a2a; --brand-soft:#f5ebd6; --ok:#2e8f5b; --ok-soft:#e6f4ec; --err:#c0392b; --err-soft:#fdecea;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.6}
+  .wrap{max-width:780px;margin:0 auto;padding:22px 16px 40px}
+  .head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+  .brand{display:flex;align-items:center;gap:12px;min-width:0}
+  .logo{width:42px;height:42px;border-radius:12px;background:var(--brand);display:grid;place-items:center;font-size:20px;flex:0 0 auto}
+  h1{margin:0;font-size:18px;letter-spacing:.2px}
+  .sub{margin:2px 0 0;font-size:12px;color:var(--muted)}
+  .status{font-size:12px;font-weight:600;padding:5px 12px;border-radius:999px;background:#efece4;color:var(--muted);white-space:nowrap}
+  .status.ok{background:var(--ok-soft);color:var(--ok)}
+  .status.listen{background:var(--brand-soft);color:var(--brand-d)}
+  .status.err{background:var(--err-soft);color:var(--err)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 6px 20px rgba(60,45,20,.05)}
+  .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .btn{border:1px solid var(--line);background:#fff;color:var(--text);border-radius:10px;padding:10px 16px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;transition:.15s}
+  .btn:hover:not(:disabled){border-color:var(--brand);color:var(--brand-d)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+  .btn.primary:hover:not(:disabled){background:var(--brand-d);border-color:var(--brand-d);color:#fff}
+  .btn.stop{color:var(--err);border-color:#ecc9c4}
+  .btn.stop:hover:not(:disabled){background:var(--err);border-color:var(--err);color:#fff}
+  .meter{flex:1;min-width:120px;height:10px;border-radius:999px;background:#f0ece2;overflow:hidden}
+  .meter-fill{height:100%;width:0%;background:linear-gradient(90deg,#c9a75a,#a8853d);border-radius:999px;transition:width .08s linear}
+  .progress{height:8px;border-radius:999px;background:#f0ece2;overflow:hidden;margin-top:12px}
+  .progress.hidden{display:none}
+  .progress-fill{height:100%;width:0%;background:linear-gradient(90deg,#c9a75a,#a8853d);transition:width .2s}
+  .progress-text{font-size:12px;color:var(--muted);margin-top:6px}
+  .err{margin-top:10px;border:1px solid #f0c9c4;background:var(--err-soft);color:var(--err);border-radius:9px;padding:9px 11px;font-size:12px;word-break:break-word}
+  .err.hidden{display:none}
+  .sec-title{font-size:13px;font-weight:700;margin:0 0 10px;display:flex;align-items:center;gap:6px}
+  .sec-title .count{font-size:11px;color:var(--muted);font-weight:400}
+  .kw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+  .kw-card{border:1.5px solid var(--line);border-radius:12px;padding:14px 12px;background:#fcfbf8;transition:border-color .2s,background .2s,box-shadow .2s,transform .2s;min-height:74px;display:flex;flex-direction:column;justify-content:center;gap:4px}
+  .kw-name{font-size:17px;font-weight:700;letter-spacing:.5px}
+  .kw-state{font-size:11px;color:var(--muted)}
+  .kw-card.hit{border-color:var(--brand);background:var(--brand-soft);box-shadow:0 0 0 4px rgba(168,133,61,.18);transform:translateY(-1px)}
+  .kw-card.hit .kw-name{color:var(--brand-d)}
+  .kw-card.hit .kw-state{color:var(--brand-d);font-weight:700}
+  .hint{font-size:12px;color:var(--muted);margin-top:10px;line-height:1.7}
+  .log{max-height:200px;overflow:auto;font-size:12px}
+  .log-empty{color:var(--muted)}
+  .log-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;background:#fcfbf8}
+  .log-kw{font-weight:700;color:var(--brand-d)}
+  .log-meta{color:var(--muted);font-size:11px;white-space:nowrap}
+  .foot{font-size:11px;color:var(--muted);text-align:center;line-height:1.7;margin-top:8px}
+  @media (max-width:480px){
+    .wrap{padding:14px 12px 30px}
+    .kw-grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
+    .kw-name{font-size:15px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="head">
+    <div class="brand">
+      <div class="logo">🎙️</div>
+      <div>
+        <h1>语音关键词测试</h1>
+        <p class="sub">sherpa-onnx 中文关键词检测 · 本机离线运行，音频不上传</p>
+      </div>
+    </div>
+    <div class="status" id="status">准备中…</div>
+  </header>
+
+  <section class="card">
+    <div class="row">
+      <button class="btn primary" id="btnStart" disabled>▶ 开始监听</button>
+      <button class="btn stop" id="btnStop" disabled>■ 停止</button>
+      <div class="meter" title="麦克风音量"><div class="meter-fill" id="meterFill"></div></div>
+    </div>
+    <div class="progress" id="progress"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="progress-text" id="progressText">正在准备识别引擎…</div>
+    <div class="err hidden" id="errBox"></div>
+  </section>
+
+  <section class="card">
+    <div class="sec-title">测试关键词 <span class="count" id="kwCount"></span></div>
+    <div class="kw-grid" id="kwGrid"></div>
+    <div class="hint">模型加载完成后点「开始监听」并允许麦克风权限，然后对麦克风说出关键词；识别到时对应卡片会高亮 4 秒并记录次数与时间。需要 https 或 localhost 才能调用麦克风。</div>
+  </section>
+
+  <section class="card">
+    <div class="sec-title">识别记录</div>
+    <div class="log" id="log"><div class="log-empty">暂无命中</div></div>
+  </section>
+
+  <footer class="foot">
+    识别引擎：sherpa-onnx（Apache-2.0）· 中文模型：sherpa-onnx-kws-zipformer-wenetspeech-3.3M（Apache-2.0）<br>
+    仅用于后台“语音关键词检测”参数自测；本页不收集、不上传任何音频。
+  </footer>
+</div>
+
+<script src="./assets/pinyin-pro.js"></script>
+<script>
+(function(){
+'use strict';
+var $ = function(id){ return document.getElementById(id); };
+var TARGET_SR = 16000;
+var CHUNK = 1600;              // 100ms @16k
+var PTR = 4;
+var RESULT_JSON_OFFSET = 24;
+
+/* ---- sherpa-onnx 结构体布局（与 c-api.h / 参考实现保持一致） ---- */
+var TRANSDUCER_LEN = 3 * PTR;
+var PARAFORMER_LEN = 2 * PTR;
+var ZIPFORMER2_CTC_LEN = PTR;
+var TAIL_FIELDS_LEN = 9 * PTR;
+var NEMO_CTC_LEN = PTR;
+var TONE_CTC_LEN = PTR;
+var MODEL_CONFIG_LEN = TRANSDUCER_LEN + PARAFORMER_LEN + ZIPFORMER2_CTC_LEN + TAIL_FIELDS_LEN + NEMO_CTC_LEN + TONE_CTC_LEN;
+var MODEL_CONFIG_OFFSET_TOKENS = TRANSDUCER_LEN + PARAFORMER_LEN + ZIPFORMER2_CTC_LEN;
+var FEAT_CONFIG_LEN = 2 * PTR;
+var KWS_TAIL_LEN = 7 * PTR;
+var KWS_CONFIG_LEN = FEAT_CONFIG_LEN + MODEL_CONFIG_LEN + KWS_TAIL_LEN;
+
+var U2P = { 'ü':'u', 'ǖ':'ū', 'ǘ':'ú', 'ǚ':'ǔ', 'ǜ':'ù' };
+var KEYWORDS = parseKeywords();
+var hits = Object.create(null);
+
+var mod = null, spotter = 0, streamHandle = 0, tokensSet = null, ready = false;
+var audioCtx = null, micStream = null, procNode = null, gainNode = null, listening = false;
+var pendBuf = new Float32Array(0);
+var heapPtr = 0, heapCap = 0;
+
+function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); }
+function fmtTime(d){ var p=function(n){return String(n).padStart(2,'0');}; return p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds()); }
+function fmtMB(n){ return (Number(n||0)/1048576).toFixed(1)+'MB'; }
+
+function parseKeywords(){
+  var raw = '';
+  try{ raw = new URLSearchParams(location.search).get('kw') || ''; }catch(e){}
+  if(!raw && location.hash){
+    var m = /(?:^|[#&])kw=([^&]+)/.exec(location.hash);
+    if(m){ try{ raw = decodeURIComponent(m[1]); }catch(e){} }
+  }
+  var arr = String(raw).split(',').map(function(s){ return s.trim(); }).filter(Boolean);
+  var out = [];
+  for(var i=0;i<arr.length;i++){
+    var k = arr[i];
+    if(!/^[\u4e00-\u9fff]{1,8}$/.test(k)) continue;
+    if(out.indexOf(k) >= 0) continue;
+    out.push(k);
+    if(out.length >= 8) break;
+  }
+  return out;
+}
+
+/* ---------- 界面工具 ---------- */
+function setStatus(text, cls){
+  var el = $('status');
+  el.textContent = text;
+  el.className = 'status' + (cls ? ' ' + cls : '');
+}
+function setErr(msg){
+  var el = $('errBox');
+  if(!msg){ el.classList.add('hidden'); el.textContent=''; return; }
+  el.textContent = msg; el.classList.remove('hidden');
+}
+function clearErr(){ setErr(''); }
+function setProgress(ratio, text){
+  var r = Math.max(0, Math.min(1, Number(ratio) || 0));
+  $('progressFill').style.width = (r*100).toFixed(1)+'%';
+  if(text) $('progressText').textContent = text;
+}
+function updateMeter(peak){
+  $('meterFill').style.width = Math.min(100, Math.round(peak * 140)) + '%';
+}
+function errText(e){
+  if(!e) return '未知错误';
+  if(e.name === 'NotAllowedError' || e.name === 'SecurityError') return '麦克风权限被拒绝，请在浏览器地址栏允许麦克风后重试';
+  if(e.name === 'NotFoundError' || e.name === 'OverconstrainedError') return '没有检测到可用的麦克风设备';
+  if(e.name === 'NotReadableError') return '麦克风被其他程序占用，请关闭占用程序后重试';
+  return (e.message || e.name || String(e));
+}
+
+function buildCards(){
+  $('kwCount').textContent = '（' + KEYWORDS.length + ' 个）';
+  if(!KEYWORDS.length){
+    $('kwGrid').innerHTML = '<div class="hint">没有可测试的关键词。</div>';
+    return;
+  }
+  $('kwGrid').innerHTML = KEYWORDS.map(function(k){
+    return '<div class="kw-card" data-kw="' + esc(k) + '"><div class="kw-name">' + esc(k) + '</div><div class="kw-state">等待识别…</div></div>';
+  }).join('');
+}
+
+/* ---------- 初始化：WASM + 模型 + spotter ---------- */
+function loadWasm(){
+  return new Promise(function(resolve, reject){
+    function boot(){
+      var factory = window.createSherpaKws;
+      if(typeof factory !== 'function'){ reject(new Error('WASM 脚本未导出 createSherpaKws 工厂函数')); return; }
+      Promise.resolve(factory({
+        locateFile: function(path){ return './kws-wasm/' + path; },
+        print: function(line){ if(window.console) console.debug('[sherpa]', line); },
+        printErr: function(line){ if(window.console) console.warn('[sherpa]', line); }
+      })).then(resolve, reject);
+    }
+    if(typeof window.createSherpaKws === 'function'){ boot(); return; }
+    var s = document.createElement('script');
+    s.src = './kws-wasm/sherpa-onnx-wasm-kws-main.js';
+    s.async = true;
+    s.onload = boot;
+    s.onerror = function(){ reject(new Error('无法加载 kws-wasm/sherpa-onnx-wasm-kws-main.js（文件不存在或被拦截）')); };
+    document.head.appendChild(s);
+  });
+}
+
+function fetchToFs(url, fsPath, onBytes){
+  return fetch(url).then(function(res){
+    if(!res.ok) throw new Error('下载失败 HTTP ' + res.status + '：' + url);
+    var total = Number(res.headers.get('content-length') || 0);
+    if(res.body && res.body.getReader){
+      var reader = res.body.getReader();
+      var parts = [], loaded = 0;
+      var pump = function(){
+        return reader.read().then(function(r){
+          if(r.done){
+            var merged = new Uint8Array(loaded), off = 0;
+            for(var i=0;i<parts.length;i++){ merged.set(parts[i], off); off += parts[i].length; }
+            mod.FS.writeFile(fsPath, merged);
+            return merged.length;
+          }
+          if(r.value){ parts.push(r.value); loaded += r.value.length; if(onBytes) onBytes(loaded, total); }
+          return pump();
+        });
+      };
+      return pump();
+    }
+    return res.arrayBuffer().then(function(ab){
+      var bytes = new Uint8Array(ab);
+      mod.FS.writeFile(fsPath, bytes);
+      if(onBytes) onBytes(bytes.length, bytes.length);
+      return bytes.length;
+    });
+  });
+}
+
+function loadModelToFs(){
+  var dir = '/models/zh';
+  mod.FS.mkdirTree(dir);
+  var files = [
+    { name:'encoder.onnx', url:'./kws-models/zh/encoder.onnx', size:4777666 },
+    { name:'decoder.onnx', url:'./kws-models/zh/decoder.onnx', size:675349 },
+    { name:'joiner.onnx', url:'./kws-models/zh/joiner.onnx', size:65242 },
+    { name:'tokens.txt', url:'./kws-models/zh/tokens.txt', size:1627 }
+  ];
+  var totalAll = files.reduce(function(s,f){ return s + f.size; }, 0);
+  var done = 0;
+  var chain = Promise.resolve();
+  files.forEach(function(f){
+    chain = chain.then(function(){
+      return fetchToFs(f.url, dir + '/' + f.name, function(loaded, total){
+        var size = total || f.size;
+        setProgress((done + Math.min(loaded, f.size)) / totalAll, '下载中文模型：' + f.name + ' ' + fmtMB(Math.min(loaded, f.size)) + ' / ' + fmtMB(f.size));
+      }).then(function(){
+        done += f.size;
+        setProgress(done / totalAll, '下载中文模型：' + f.name + ' 完成');
+      });
+    });
+  });
+  return chain.then(function(){
+    var text = new TextDecoder().decode(mod.FS.readFile(dir + '/tokens.txt'));
+    var set = new Set();
+    text.split('\n').forEach(function(line){
+      var t = line.trim(); if(!t) return;
+      var sym = t.split(/\s+/)[0]; if(sym) set.add(sym);
+    });
+    tokensSet = set;
+  });
+}
+
+function buildSentinel(tokensPath){
+  var token = '<unk>';
+  try{
+    var text = new TextDecoder().decode(mod.FS.readFile(tokensPath));
+    var syms = text.split('\n').map(function(l){ return l.trim().split(/\s+/)[0]; }).filter(Boolean);
+    if(syms.indexOf('<unk>') < 0) token = syms[syms.length - 1] || '<unk>';
+  }catch(e){}
+  return token + ' @__kws_sentinel :0 #1.0';
+}
+
+function allocStrings(list){
+  var lens = list.map(function(s){ return mod.lengthBytesUTF8(s) + 1; });
+  var total = lens.reduce(function(a,b){ return a + b; }, 0);
+  var buf = mod._malloc(total);
+  var ptrs = [], off = 0;
+  for(var i=0;i<list.length;i++){
+    mod.stringToUTF8(list[i], buf + off, lens[i]);
+    ptrs.push(buf + off);
+    off += lens[i];
+  }
+  return { buf: buf, ptrs: ptrs, free: function(){ mod._free(buf); } };
+}
+
+function createSpotter(){
+  var dir = '/models/zh';
+  var sentinel = buildSentinel(dir + '/tokens.txt');
+  var strings = allocStrings([
+    dir + '/encoder.onnx', dir + '/decoder.onnx', dir + '/joiner.onnx', dir + '/tokens.txt', 'cpu', sentinel
+  ]);
+  var a = strings.ptrs;
+  var ptr = mod._malloc(KWS_CONFIG_LEN);
+  mod.HEAPU8.fill(0, ptr, ptr + KWS_CONFIG_LEN);
+  /* featConfig */
+  mod.setValue(ptr + 0, TARGET_SR, 'i32');
+  mod.setValue(ptr + 4, 80, 'i32');
+  /* modelConfig */
+  var mc = ptr + FEAT_CONFIG_LEN;
+  mod.setValue(mc + 0, a[0], 'i8*');
+  mod.setValue(mc + 4, a[1], 'i8*');
+  mod.setValue(mc + 8, a[2], 'i8*');
+  mod.setValue(mc + MODEL_CONFIG_OFFSET_TOKENS + 0, a[3], 'i8*');
+  mod.setValue(mc + MODEL_CONFIG_OFFSET_TOKENS + 4, 1, 'i32');
+  mod.setValue(mc + MODEL_CONFIG_OFFSET_TOKENS + 8, a[4], 'i8*');
+  mod.setValue(mc + MODEL_CONFIG_OFFSET_TOKENS + 12, 0, 'i32');
+  /* keyword spotter tail */
+  var tail = ptr + FEAT_CONFIG_LEN + MODEL_CONFIG_LEN;
+  mod.setValue(tail + 0, 4, 'i32');
+  mod.setValue(tail + 4, 1, 'i32');
+  mod.setValue(tail + 8, 1.0, 'float');
+  mod.setValue(tail + 12, 0.25, 'float');
+  mod.setValue(tail + 16, a[5], 'i8*');
+  mod.setValue(tail + 20, 0, 'i8*');
+  mod.setValue(tail + 24, 0, 'i32');
+  spotter = mod._SherpaOnnxCreateKeywordSpotter(ptr);
+  strings.free();
+  mod._free(ptr);
+  if(!spotter) throw new Error('创建关键词检测器失败（详见控制台 [sherpa] 日志）');
+}
+
+/* ---------- 中文关键词 → ppinyin 音素（与 sherpa-onnx-cli text2token 一致） ---------- */
+function tokenizeKeyword(kw){
+  var chars = Array.from(kw);
+  var pp = window.pinyinPro;
+  if(!pp || typeof pp.pinyin !== 'function') throw new Error('拼音组件未加载（assets/pinyin-pro.js）');
+  var initials = pp.pinyin(kw, { pattern:'initial', toneType:'none', type:'array' });
+  var finals = pp.pinyin(kw, { pattern:'final', toneType:'symbol', type:'array' });
+  if(!Array.isArray(initials) || !Array.isArray(finals) || initials.length !== chars.length || finals.length !== chars.length){
+    throw new Error('拼音解析结果与字数不符：' + kw);
+  }
+  var phones = [];
+  for(var i=0;i<chars.length;i++){
+    var ini = String(initials[i] || '').trim();
+    var fin = String(finals[i] || '').trim();
+    if(ini === 'j' || ini === 'q' || ini === 'x' || ini === 'y'){
+      fin = Array.from(fin).map(function(c){ return U2P[c] || c; }).join('');
+    }
+    if(ini) phones.push(ini);
+    phones.push(fin);
+  }
+  for(var j=0;j<phones.length;j++){
+    if(!tokensSet.has(phones[j])) throw new Error('音素“' + phones[j] + '”不在模型 tokens 中（' + kw + '）');
+  }
+  return phones;
+}
+
+function buildKeywordsPayload(){
+  return KEYWORDS.map(function(kw){
+    var phones = tokenizeKeyword(kw);
+    return phones.join(' ') + ' @' + kw + ' :1.0 #0.25';
+  }).join('/');
+}
+
+function createStream(){
+  var payload = buildKeywordsPayload();
+  var len = mod.lengthBytesUTF8(payload) + 1;
+  var ptr = mod._malloc(len);
+  mod.stringToUTF8(payload, ptr, len);
+  var h = 0;
+  try{ h = mod._SherpaOnnxCreateKeywordStreamWithKeywords(spotter, ptr); }
+  finally { mod._free(ptr); }
+  if(!h) throw new Error('创建关键词流失败：词条未被识别引擎接受');
+  streamHandle = h;
+}
+
+/* ---------- 音频喂入与命中回调 ---------- */
+function feedChunk(samples){
+  if(!streamHandle || !samples || !samples.length) return;
+  if(heapCap < samples.length){
+    if(heapPtr) mod._free(heapPtr);
+    heapPtr = mod._malloc(samples.length * PTR);
+    heapCap = samples.length;
+  }
+  mod.HEAPF32.set(samples, heapPtr / PTR);
+  mod._SherpaOnnxOnlineStreamAcceptWaveform(streamHandle, TARGET_SR, heapPtr, samples.length);
+  while(mod._SherpaOnnxIsKeywordStreamReady(spotter, streamHandle) === 1){
+    mod._SherpaOnnxDecodeKeywordStream(spotter, streamHandle);
+    var r = mod._SherpaOnnxGetKeywordResult(spotter, streamHandle);
+    if(r){
+      var jsonPtr = mod.getValue(r + RESULT_JSON_OFFSET, 'i8*');
+      var json = jsonPtr ? mod.UTF8ToString(jsonPtr) : '';
+      mod._SherpaOnnxDestroyKeywordResult(r);
+      if(json){
+        try{
+          var obj = JSON.parse(json);
+          if(obj && obj.keyword) onHit(String(obj.keyword));
+        }catch(e){}
+      }
+    }
+    mod._SherpaOnnxResetKeywordStream(spotter, streamHandle);
+  }
+}
+
+function push16k(chunk){
+  if(!chunk || !chunk.length) return;
+  var merged;
+  if(pendBuf.length === 0){ merged = chunk; }
+  else {
+    merged = new Float32Array(pendBuf.length + chunk.length);
+    merged.set(pendBuf); merged.set(chunk, pendBuf.length);
+  }
+  var off = 0;
+  while(merged.length - off >= CHUNK){
+    feedChunk(merged.subarray(off, off + CHUNK));
+    off += CHUNK;
+  }
+  pendBuf = merged.slice(off);
+  if(pendBuf.length > CHUNK * 4) pendBuf = new Float32Array(0);
+}
+
+function makeResampler(inRate, outRate){
+  if(inRate === outRate) return null;
+  var ratio = inRate / outRate;
+  var tail = new Float32Array(0);
+  var idx = 0;
+  return function(input){
+    var buf = new Float32Array(tail.length + input.length);
+    buf.set(tail); buf.set(input, tail.length);
+    var out = [];
+    while(idx + 1 < buf.length){
+      var i0 = Math.floor(idx), frac = idx - i0;
+      out.push(buf[i0] * (1 - frac) + buf[i0 + 1] * frac);
+      idx += ratio;
+    }
+    var shift = Math.min(Math.floor(idx), buf.length);
+    tail = buf.slice(shift);
+    idx -= shift;
+    return Float32Array.from(out);
+  };
+}
+
+function onHit(kw){
+  var now = new Date();
+  var t = fmtTime(now);
+  hits[kw] = (hits[kw] || 0) + 1;
+  var cards = document.querySelectorAll('.kw-card');
+  for(var i=0;i<cards.length;i++){
+    var card = cards[i];
+    if(card.getAttribute('data-kw') === kw){
+      card.classList.add('hit');
+      var st = card.querySelector('.kw-state');
+      if(st) st.textContent = '✓ 已识别 · 第 ' + hits[kw] + ' 次 · ' + t;
+      (function(c){
+        clearTimeout(c._t);
+        c._t = setTimeout(function(){ c.classList.remove('hit'); }, 4000);
+      })(card);
+    }
+  }
+  var log = $('log');
+  var empty = log.querySelector('.log-empty');
+  if(empty) empty.remove();
+  var row = document.createElement('div');
+  row.className = 'log-row';
+  row.innerHTML = '<span class="log-kw">' + esc(kw) + '</span><span class="log-meta">命中 · ' + t + '</span>';
+  log.insertBefore(row, log.firstChild);
+  while(log.children.length > 30) log.removeChild(log.lastChild);
+}
+
+/* ---------- 麦克风 ---------- */
+function startListen(){
+  if(!ready || listening) return;
+  clearErr();
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    setErr('当前页面无法调用麦克风：请通过 https 或 localhost 打开本页。');
+    return;
+  }
+  // 在点击事件里同步创建 AudioContext，确保满足浏览器的自动播放策略
+  var AC = window.AudioContext || window.webkitAudioContext;
+  var ctx;
+  try{ ctx = new AC({ sampleRate: TARGET_SR }); }
+  catch(e){ ctx = new AC(); }
+  audioCtx = ctx;
+  var resume = (ctx.state === 'suspended' && ctx.resume) ? ctx.resume() : Promise.resolve();
+  resume.catch(function(){});
+  navigator.mediaDevices.getUserMedia({
+    audio: { channelCount: { ideal: 1 }, echoCancellation: false, noiseSuppression: false, autoGainControl: true }
+  }).then(function(stream){
+    micStream = stream;
+    return resume.then(function(){
+      var inRate = ctx.sampleRate || TARGET_SR;
+      var resample = makeResampler(inRate, TARGET_SR);
+      var src = ctx.createMediaStreamSource(stream);
+      var proc = ctx.createScriptProcessor(4096, 1, 1);
+      var gain = ctx.createGain();
+      gain.gain.value = 0;
+      proc.onaudioprocess = function(ev){
+        if(!listening || !ev || !ev.inputBuffer) return;
+        var input = ev.inputBuffer.getChannelData(0);
+        var peak = 0;
+        for(var i=0;i<input.length;i++){ var v = input[i] < 0 ? -input[i] : input[i]; if(v > peak) peak = v; }
+        updateMeter(peak);
+        var out = resample ? resample(input) : input;
+        if(out && out.length) push16k(out);
+      };
+      src.connect(proc);
+      proc.connect(gain);
+      gain.connect(ctx.destination);
+      procNode = proc; gainNode = gain;
+      createStream();
+      pendBuf = new Float32Array(0);
+      listening = true;
+      $('btnStart').disabled = true;
+      $('btnStop').disabled = false;
+      setStatus('正在聆听… 请说出关键词', 'listen');
+    });
+  }).catch(function(e){
+    setErr('无法开始监听：' + errText(e));
+    stopListen(true);
+  });
+}
+
+function stopListen(silent){
+  listening = false;
+  if(procNode){ try{ procNode.disconnect(); }catch(e){} try{ procNode.onaudioprocess = null; }catch(e){} procNode = null; }
+  if(gainNode){ try{ gainNode.disconnect(); }catch(e){} gainNode = null; }
+  if(micStream){ try{ micStream.getTracks().forEach(function(t){ t.stop(); }); }catch(e){} micStream = null; }
+  if(audioCtx){ try{ audioCtx.close(); }catch(e){} audioCtx = null; }
+  if(mod && streamHandle){ try{ mod._SherpaOnnxDestroyOnlineStream(streamHandle); }catch(e){} streamHandle = 0; }
+  if(mod && heapPtr){ try{ mod._free(heapPtr); }catch(e){} heapPtr = 0; heapCap = 0; }
+  pendBuf = new Float32Array(0);
+  updateMeter(0);
+  if(ready){
+    $('btnStart').disabled = false;
+    $('btnStop').disabled = true;
+  }
+  if(!silent) setStatus('已停止监听', 'idle');
+}
+
+/* ---------- 启动 ---------- */
+function init(){
+  buildCards();
+  if(!KEYWORDS.length){
+    setStatus('缺少关键词参数', 'err');
+    $('progressText').textContent = '等待关键词参数';
+    setErr('没有收到关键词。请回到后台设备设置 →「语音关键词检测」，添加关键词后点击「测试关键词」按钮打开本页。');
+    return;
+  }
+  setStatus('加载识别引擎…', '');
+  $('progress').classList.remove('hidden');
+  loadWasm().then(function(m){
+    mod = m;
+    setProgress(0.35, '识别引擎已加载，开始下载中文模型（约 5.5MB）…');
+    return loadModelToFs();
+  }).then(function(){
+    setProgress(0.8, '正在创建关键词检测器…');
+    createSpotter();
+    setProgress(1, '模型就绪');
+    ready = true;
+    $('btnStart').disabled = false;
+    $('progress').classList.add('hidden');
+    setStatus('就绪，点「开始监听」并允许麦克风', 'ok');
+  }).catch(function(e){
+    console.error('[kws-test] init failed', e);
+    setStatus('初始化失败', 'err');
+    setErr('初始化失败：' + ((e && e.message) || e));
+  });
+}
+
+$('btnStart').addEventListener('click', startListen);
+$('btnStop').addEventListener('click', function(){ stopListen(false); });
+window.addEventListener('pagehide', function(){ stopListen(true); });
+init();
+})();
+</script>
+</body>
+</html>
