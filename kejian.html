@@ -4784,7 +4784,23 @@ html.kj-fport .fight .f-rotate{display:none !important}
   function gate(go){
     if(LOGGED() || authSkipped()){ go(); return; }
     pendingGo = go;
+    kjWarmLogin();
     authM.classList.add('open');
+  }
+  /* 预取登录中转页要用的自托管 SDK（70KB），用户看提示的几秒里后台拉好，点击后秒开 */
+  var kjWarmDone = false;
+  function kjWarmLogin(){
+    if(kjWarmDone) return; kjWarmDone = true;
+    try{
+      var l = document.createElement('link');
+      l.rel = 'prefetch'; l.href = '/assets/workbuddy-cloud-sdk.js'; l.as = 'script';
+      document.head.appendChild(l);
+    }catch(e){}
+    try{
+      var f = document.createElement('link');
+      f.rel = 'dns-prefetch'; f.href = 'https://crs-account-hub.app.workbuddy.host';
+      document.head.appendChild(f);
+    }catch(e){}
   }
   function closeAuth(){ authM.classList.remove('open'); }
   $('kjAuthGo').onclick = function(){ try{ sessionStorage.setItem('kj_auth_skip','1'); }catch(e){} location.href = LOGIN_URL; };
@@ -4818,7 +4834,7 @@ html.kj-fport .fight .f-rotate{display:none !important}
   };
 
   /* ---- 注册推荐：课件退出（放映 true→false 边沿） / 游戏结束（fight:close） ---- */
-  function showReg(){ regM.classList.add('open'); }
+  function showReg(){ kjWarmLogin(); regM.classList.add('open'); }
   function closeReg(){ regM.classList.remove('open'); }
   $('kjRegGo').onclick = function(){ location.href = LOGIN_URL; };
   $('kjRegSkip').onclick = closeReg;

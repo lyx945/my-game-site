@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>登录 · LYX STUDIO 账号中心</title>
+<meta name="robots" content="noindex,nofollow" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23161310'/%3E%3Ctext x='32' y='45' font-family='Georgia,serif' font-size='40' font-style='italic' fill='%23d8b46c' text-anchor='middle'%3EL%3C/text%3E%3C/svg%3E" />
+<style>
+:root{
+  --background:#161310; --foreground:#ece7df; --card:#221d19; --muted:#a59d92;
+  --line:rgba(216,180,108,.18); --gold:#d8b46c; --gold-soft:rgba(216,180,108,.12);
+  --danger:#e2685c; --ok:#4fb783;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--background);color:var(--foreground);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
+  -webkit-font-smoothing:antialiased;min-height:100%}
+body{display:flex;align-items:center;justify-content:center;padding:28px 18px}
+.wrap{width:100%;max-width:420px}
+.brand{display:flex;align-items:center;gap:10px;justify-content:center;margin-bottom:22px}
+.brand .mark{width:38px;height:38px;border-radius:11px;background:#161310;border:1px solid var(--line);
+  display:grid;place-items:center;font-family:Georgia,serif;font-style:italic;font-size:22px;color:var(--gold)}
+.brand b{font-family:Georgia,serif;font-style:italic;font-weight:500;font-size:19px;letter-spacing:.02em}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:24px 22px 22px;
+  box-shadow:0 24px 60px rgba(0,0,0,.35)}
+h1{font-size:19px;margin:0 0 6px;font-weight:600}
+.sub{color:var(--muted);font-size:12.5px;line-height:1.7;margin:0 0 18px}
+.tabs{display:flex;gap:6px;background:#1a1613;border:1px solid var(--line);border-radius:11px;padding:4px;margin-bottom:16px}
+.tabs button{flex:1;border:0;background:transparent;color:var(--muted);font-size:12.5px;padding:8px 6px;border-radius:8px;cursor:pointer;transition:.2s}
+.tabs button.on{background:var(--gold-soft);color:var(--gold);font-weight:600}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+input{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:#1a1613;
+  color:var(--foreground);font-size:14px;outline:none;transition:border-color .2s}
+input:focus{border-color:var(--gold)}
+input:disabled{opacity:.55}
+.row{display:flex;gap:8px}
+.row input{flex:1}
+.btn{border:0;border-radius:10px;padding:11px 14px;font-size:13.5px;cursor:pointer;transition:.2s;font-weight:600}
+.btn-gold{background:var(--gold);color:#1b1612;width:100%}
+.btn-gold:hover{filter:brightness(1.06)}
+.btn-ghost{background:transparent;color:var(--gold);border:1px solid var(--line);white-space:nowrap}
+.btn-ghost:disabled,.btn-gold:disabled{opacity:.5;cursor:not-allowed}
+.btn-oauth{width:100%;display:flex;align-items:center;justify-content:center;gap:9px;background:#1a1613;
+  color:var(--foreground);border:1px solid var(--line);margin-top:10px;padding:12px 14px;font-weight:500}
+.btn-oauth:hover{border-color:var(--gold);color:var(--gold)}
+.divider{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:11.5px;margin:18px 0 6px}
+.divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--line)}
+.msg{min-height:20px;font-size:12.5px;margin-top:10px;line-height:1.6}
+.msg.err{color:var(--danger)} .msg.ok{color:var(--ok)} .msg.info{color:var(--muted)}
+.hint{font-size:11.5px;color:var(--muted);margin-top:4px}
+.foot{margin-top:16px;font-size:11.5px;color:var(--muted);text-align:center;line-height:1.7}
+.foot a{color:var(--gold);text-decoration:none}
+.hide{display:none !important}
+.spin{display:inline-block;width:13px;height:13px;border:2px solid rgba(0,0,0,.25);border-top-color:#1b1612;
+  border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* Matrix 代码雨与终端过渡（Canvas 矢量绘制，低内存） */
+body.mx-active{background:#060b08 !important}
+#mxCanvas{position:fixed;inset:0;width:100vw;height:100vh;z-index:0;pointer-events:none;opacity:.85}
+.wrap{position:relative;z-index:2}
+body.mx-active .card{background:rgba(10,16,12,.82) !important;border-color:rgba(52,211,153,.35) !important;backdrop-filter:blur(14px);box-shadow:0 0 60px rgba(16,185,129,.15),0 24px 80px rgba(0,0,0,.6) !important;max-width:560px !important;transition:all .4s ease}
+body.mx-active .brand{color:#a7f3d0 !important}
+.mx-term{font-family:'JetBrains Mono',Consolas,Menlo,monospace;margin-top:4px}
+.mx-head{display:flex;align-items:center;gap:10px;font-size:12px;color:#6ee7b7;letter-spacing:.05em;margin-bottom:10px}
+.mx-dots{display:inline-flex;gap:5px}
+.mx-dots i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.mx-dots i:nth-child(1){background:#f87171}.mx-dots i:nth-child(2){background:#fbbf24}.mx-dots i:nth-child(3){background:#34d399}
+.mx-title{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mx-pct{color:#fcd34d;font-weight:700;font-variant-numeric:tabular-nums}
+.mx-bar-wrap{height:5px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden;margin-bottom:12px}
+.mx-bar{height:100%;width:4%;border-radius:99px;background:linear-gradient(90deg,#10b981,#5eead4,#fcd34d);transition:width .35s ease;box-shadow:0 0 12px rgba(52,211,153,.6)}
+.mx-steps{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:12px;font-family:-apple-system,'PingFang SC',sans-serif}
+.mx-st{text-align:center;font-size:10.5px;color:#5b6e63;padding:4px 0;border-radius:7px;background:rgba(255,255,255,.02);transition:.25s}
+.mx-st.on{color:#34d399;background:rgba(52,211,153,.1)}
+.mx-st.done{color:#fcd34d;background:rgba(252,211,77,.08)}
+.mx-log{height:205px;overflow:hidden;background:rgba(0,0,0,.5);border:1px solid rgba(52,211,153,.18);border-radius:10px;padding:10px 12px;font-size:11.5px;line-height:1.75;display:flex;flex-direction:column;justify-content:flex-end}
+.mx-line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#a7f3d0;animation:mxIn .18s ease-out}
+.mx-line .lt{color:#4b7a61;margin-right:6px}
+.mx-line .tag{color:#fcd34d;margin-right:6px;font-weight:700}
+.mx-line .cmd{color:#e5e7eb}
+.mx-line.gold{color:#fde68a}.mx-line.gold .tag{color:#fde68a}
+.mx-line.err{color:#fca5a5}
+@keyframes mxIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.mx-status{margin-top:12px;font-size:12.5px;color:#6ee7b7;display:flex;align-items:center;gap:6px;line-height:1.6}
+.mx-cursor{display:inline-block;width:7px;height:14px;background:#34d399;animation:mxBlink .8s infinite;vertical-align:-2px}
+@keyframes mxBlink{0%,49%{opacity:1}50%,100%{opacity:0}}
+.wx-box{text-align:center;padding:8px 0 4px}
+.wx-ico{width:84px;height:84px;border-radius:24px;background:linear-gradient(135deg,#22c55e,#16a34a);margin:6px auto 16px;display:grid;place-items:center;box-shadow:0 12px 36px rgba(34,197,94,.3)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand"><span class="mark">L</span><b>LYX STUDIO · 账号中心</b></div>
+
+  <div class="card">
+    <h1 id="title">登录你的账号</h1>
+    <p class="sub" id="desc">登录后即可在 303329.xyz 全站使用同一账号：聊天、直播、个人中心与后台。</p>
+
+    <!-- 回调处理中 -->
+    <div id="cbBox" class="hide">
+      <div class="msg info" id="cbMsg"><span class="spin"></span>正在完成登录…</div>
+    </div>
+
+    <!-- 登录表单 -->
+    <div id="formBox">
+      <div class="tabs" role="tablist">
+        <button type="button" id="tabPhone" class="on" data-tab="phone">手机号</button>
+        <button type="button" id="tabEmail" data-tab="email">邮箱</button>
+      </div>
+
+      <div id="phonePane">
+        <div class="field">
+          <label for="phone">手机号</label>
+          <input id="phone" type="tel" inputmode="numeric" maxlength="11" placeholder="请输入 11 位手机号" autocomplete="tel" />
+          <div class="hint" id="phoneHint"></div>
+        </div>
+      </div>
+
+      <div id="emailPane" class="hide">
+        <div class="field">
+          <label for="email">邮箱</label>
+          <input id="email" type="email" placeholder="name@example.com" autocomplete="email" />
+          <div class="hint" id="emailHint"></div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="code">验证码</label>
+        <div class="row">
+          <input id="code" type="text" inputmode="numeric" maxlength="8" placeholder="收到的验证码" autocomplete="one-time-code" />
+          <button type="button" class="btn btn-ghost" id="btnSend">获取验证码</button>
+        </div>
+      </div>
+
+      <button type="button" class="btn btn-gold" id="btnSubmit">登录 / 注册</button>
+      <div class="msg" id="msg"></div>
+
+      <div class="divider">其他登录方式</div>
+      <button type="button" class="btn btn-oauth" id="btnWechat">微信登录</button>
+    </div>
+
+    <!-- 专属微信绑定面板（仅绑定微信时显示） -->
+    <div id="wxBindBox" class="hide">
+      <div class="wx-box">
+        <div class="wx-ico"><svg width="46" height="46" viewBox="0 0 24 24" fill="#fff"><path d="M9.5 4C5.9 4 3 6.4 3 9.4c0 1.7.9 3.2 2.4 4.2L4.7 16l2.7-1.4c.7.2 1.4.3 2.1.3h.6c-.2-.5-.3-1-.3-1.6 0-3.1 2.9-5.5 6.4-5.5h.4C15.9 5.6 12.9 4 9.5 4zm-2.4 4.3a.8.8 0 110-1.6.8.8 0 010 1.6zm4.8 0a.8.8 0 110-1.6.8.8 0 010 1.6zM21 13.4c0-2.6-2.4-4.6-5.3-4.6s-5.3 2-5.3 4.6 2.4 4.6 5.3 4.6c.6 0 1.2-.1 1.8-.3l2.3 1.2-.6-2c1-.8 1.8-1.9 1.8-3.3zm-7.1-.5a.7.7 0 110-1.4.7.7 0 010 1.4zm3.6 0a.7.7 0 110-1.4.7.7 0 010 1.4z"/></svg></div>
+        <div style="font-size:16px;font-weight:600;margin-bottom:8px">使用微信完成授权绑定</div>
+        <div class="hint" style="margin-bottom:18px;line-height:1.7">点击下方按钮后使用微信扫码（或微信内确认），验证通过后会自动绑定到你当前登录的账号，不会退出当前账号。</div>
+        <button type="button" class="btn btn-gold" id="btnWxBindGo" style="width:100%;font-size:15px;padding:12px">微信授权绑定</button>
+        <div class="msg" id="wxBindErr"></div>
+      </div>
+    </div>
+
+    <!-- 登录/绑定过渡终端 -->
+    <div id="doneBox" class="hide">
+      <div class="mx-term">
+        <div class="mx-head"><span class="mx-dots"><i></i><i></i><i></i></span><span class="mx-title" id="mxStageTitle">LYX SECURE LINK · 安全连接通道</span><span class="mx-pct" id="mxPct">8%</span></div>
+        <div class="mx-bar-wrap"><div class="mx-bar" id="mxBar"></div></div>
+        <div class="mx-steps" id="mxSteps"></div>
+        <div class="mx-log" id="mxLog"></div>
+        <div id="doneMsg" class="mx-status">正在建立安全通道…</div>
+        <div id="doneHint"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">
+    首次登录会自动创建账号 · <a href="https://303329.xyz/">返回 303329.xyz</a>
+  </div>
+</div>
+
+<script src="/assets/workbuddy-cloud-sdk.js"></script>
+<script>
+(function(){
+'use strict';
+
+/* ========== 1. 配置（publicConfig 来自云服务激活结果，可公开；无任何私钥） ========== */
+var PUBLIC_CONFIG = {
+  endpoint: 'https://crs-account-hub.app.workbuddy.host',
+  oauthRelayBaseUrl: 'https://www.workbuddy.cn/v2/as/genie-baas/oauth',
+  publishableKey: 'wbpk_muueIxIyioqarPmxJe1f74_vxalh34nmsbJbCQMRqYneW74EjsyrSRq'
+};
+var BRIDGE_URL = 'https://znqiksqldqthcnlbrwzi.supabase.co/functions/v1/auth-bridge';
+var BRIDGE_KEY = 'sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg';
+var ALLOWED_RETURNS = ['https://303329.xyz', 'https://www.303329.xyz'];
+
+var $ = function(id){ return document.getElementById(id); };
+function show(id, on){ $(id).classList.toggle('hide', !on); }
+function setMsg(text, cls){ var m=$('msg'); m.textContent=text||''; m.className='msg'+(cls?' '+cls:''); }
+function setHint(id, text){ $(id).textContent = text || ''; }
+
+/* ========== 2. 业务参数（登录往返必须保留；回调参数不能带过去） ========== */
+var url = new URL(location.href);
+var rawReturn = url.searchParams.get('return_to') || '';
+var returnTo = ALLOWED_RETURNS.indexOf(rawReturn.replace(/\/$/, '')) >= 0
+  ? rawReturn.replace(/\/$/, '')
+  : 'https://303329.xyz';
+var nextPage = url.searchParams.get('next') || '';
+var BIND_MODE = url.searchParams.get('mode') === 'bind';
+var BIND_TICKET = (url.searchParams.get('ticket') || '').replace(/[^a-f0-9]/g, '').slice(0, 64);
+var BIND_PURPOSE = url.searchParams.get('purpose') === 'sudo' ? 'sudo' : 'bind';
+var BIND_KIND = ['phone', 'email', 'wechat'].indexOf(url.searchParams.get('bind_kind')) >= 0 ? url.searchParams.get('bind_kind') : '';
+if (!/^[\w\-./?=&%]{0,200}$/.test(nextPage) || nextPage.indexOf('//') === 0) nextPage = '';
+
+/* ========== 3. 初始化 SDK ========== */
+var cloud = null;
+try {
+  cloud = WorkBuddyCloud.createWorkBuddyCloud({
+    endpoint: PUBLIC_CONFIG.endpoint,
+    oauthRelayBaseUrl: PUBLIC_CONFIG.oauthRelayBaseUrl,
+    publishableKey: PUBLIC_CONFIG.publishableKey
+  });
+} catch (e) {
+  setMsg('登录组件加载失败，请刷新重试。', 'err');
+}
+
+var tab = 'phone';
+var pending = null;            // { kind:'phone'|'email', value, verificationId, isExistingUser }
+var sending = false, submitting = false, countdown = 0, cdTimer = null;
+
+/* ========== 4. OTP：发送与提交是两个独立动作 ========== */
+function currentValue(){
+  return tab === 'phone' ? $('phone').value.trim() : $('email').value.trim();
+}
+function validPhone(v){ return /^1\d{10}$/.test(v); }
+function validEmail(v){ return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v); }
+
+function startCountdown(sec){
+  countdown = sec;
+  clearInterval(cdTimer);
+  var btn = $('btnSend');
+  btn.disabled = true;
+  btn.textContent = countdown + ' 秒后重发';
+  cdTimer = setInterval(function(){
+    countdown -= 1;
+    if (countdown <= 0) {
+      clearInterval(cdTimer);
+      btn.disabled = false;
+      btn.textContent = '重新获取';
+    } else {
+      btn.textContent = countdown + ' 秒后重发';
+    }
+  }, 1000);
+}
+
+function humanVerify(){
+  return new Promise(function(resolve){
+    var mask = document.createElement('div');
+    mask.style.cssText = 'position:fixed;inset:0;background:rgba(10,8,6,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px';
+    mask.innerHTML = '<div style="background:#fff;border-radius:14px;padding:22px;width:320px;box-shadow:0 20px 60px rgba(0,0,0,.3);font-size:14px;color:#222">'
+      + '<div style="font-weight:600;margin-bottom:6px">安全验证</div>'
+      + '<div id="hvTip" style="font-size:12px;color:#666;margin-bottom:14px">按住滑块拖动到最右侧，防止机器刷短信</div>'
+      + '<div id="hvTrack" style="position:relative;width:276px;height:44px;background:#f0f0f0;border-radius:22px;overflow:hidden;user-select:none;touch-action:none">'
+      + '<div id="hvFill" style="position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(216,180,108,.35)"></div>'
+      + '<div id="hvThumb" style="position:absolute;left:0;top:0;width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#e2c07c,#cfa252);box-shadow:0 2px 6px rgba(0,0,0,.2);display:flex;align-items:center;justify-content:center;cursor:grab;font-weight:700;color:#3b2c12">→</div>'
+      + '</div>'
+      + '<div style="margin-top:12px;text-align:right"><button type="button" id="hvCancel" style="border:none;background:none;color:#888;font-size:12px;cursor:pointer">取消</button></div></div>';
+    document.body.appendChild(mask);
+    var track = mask.querySelector('#hvTrack'), thumb = mask.querySelector('#hvThumb'), fill = mask.querySelector('#hvFill'), tip = mask.querySelector('#hvTip');
+    var dragging = false, startX = 0, x = 0, moves = 0, t0 = 0, done = false;
+    var MAX = 276 - 44;
+    var timer = setTimeout(function(){ finish(false); }, 60000);
+    function cleanup(){ clearTimeout(timer); if (mask.parentNode) mask.parentNode.removeChild(mask); }
+    function finish(ok){ if (done) return; done = true; cleanup(); resolve(ok); }
+    mask.querySelector('#hvCancel').onclick = function(){ finish(false); };
+    function render(){ thumb.style.left = x + 'px'; fill.style.width = (x + 44) + 'px'; }
+    thumb.onpointerdown = function(e){ dragging = true; startX = e.clientX - x; moves = 0; t0 = Date.now(); try{ thumb.setPointerCapture(e.pointerId); }catch(_){} };
+    thumb.onpointermove = function(e){
+      if (!dragging) return;
+      moves++;
+      x = Math.max(0, Math.min(MAX, e.clientX - startX));
+      render();
+    };
+    thumb.onpointerup = function(){
+      if (!dragging) return;
+      dragging = false;
+      if (x >= MAX - 3) {
+        var dt = Date.now() - t0;
+        if (moves < 3 || dt < 120) { tip.textContent = '请手动匀速拖动滑块'; tip.style.color = '#c0392b'; x = 0; render(); return; }
+        tip.textContent = '验证通过'; tip.style.color = '#2e8b57'; finish(true);
+      } else { x = 0; render(); }
+    };
+  });
+}
+
+async function sendCode(){
+  if (sending || !cloud) return;
+  var v = currentValue();
+  if (tab === 'phone' && !validPhone(v)) { setHint('phoneHint', '请输入正确的 11 位手机号'); return; }
+  if (tab === 'email' && !validEmail(v)) { setHint('emailHint', '请输入正确的邮箱地址'); return; }
+  setHint('phoneHint', ''); setHint('emailHint', '');
+  sending = true;
+  var okHuman = false;
+  try { okHuman = await humanVerify(); } catch (_) { okHuman = false; }
+  if (!okHuman) { sending = false; return; }
+  sending = true;
+  var btn = $('btnSend');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span>发送中';
+  setMsg('', '');
+  try {
+    hlog('send_code_req', { kind: tab, len: v.length });
+    var res = tab === 'phone' ? await cloud.auth.sendOtp({ phone: v }) : await cloud.auth.sendOtp({ email: v });
+    hlog('send_code_res', { hasErr: !!(res && res.error), err: (res && res.error && (res.error.message || res.error.code)) || '', hasVId: !!(res && res.data && res.data.verificationId) });
+    if (res && res.error) {
+      setMsg(res.error.message || '验证码发送失败，请稍后重试。', 'err');
+      btn.disabled = false; btn.textContent = '获取验证码';
+      sending = false;
+      return;
+    }
+    pending = { kind: tab, value: v, verificationId: res.data.verificationId, isExistingUser: res.data.isExistingUser };
+    setMsg('验证码已发送，请注意查收。', 'ok');
+    startCountdown(60);
+  } catch (e) {
+    setMsg('网络异常，验证码未发送，请重试。', 'err');
+    btn.disabled = false; btn.textContent = '获取验证码';
+  }
+  sending = false;
+}
+
+async function submitCode(){
+  if (submitting || !cloud) return;
+  var v = currentValue();
+  var code = $('code').value.trim();
+  if (!code) { setMsg('请输入验证码。', 'err'); return; }
+  if (!pending || pending.kind !== tab || pending.value !== v) {
+    setMsg('请先为当前账号获取验证码。', 'err');
+    return;
+  }
+  submitting = true;
+  var btn = $('btnSubmit');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span>登录中';
+  setMsg('', '');
+  try {
+    var payload = { verificationId: pending.verificationId, isExistingUser: pending.isExistingUser, token: code };
+    if (tab === 'phone') payload.phone = v; else payload.email = v;
+    var res = await Promise.race([
+      cloud.auth.verifyOtp(payload),
+      new Promise(function(_, rej){ setTimeout(function(){ rej(new Error('验证响应超时')); }, 15000); })
+    ]);
+    if (res && res.error) {
+      setMsg(res.error.message || '验证码不正确或已过期，请重试。', 'err');
+      btn.disabled = false; btn.textContent = '登录 / 注册';
+      submitting = false;
+      return;
+    }
+    pending = null;
+    await finishLogin();
+  } catch (e) {
+    setMsg('网络超时或异常，请点击下方按钮重试（验证码有效期内可直接重试）。', 'err');
+    btn.disabled = false; btn.textContent = '登录 / 注册';
+  }
+  submitting = false;
+}
+
+/* ========== 5. OAuth 登录：同标签页跳转，redirectTo 必须是站点根路径 ========== */
+function buildRedirectTo(){
+  var u = new URL(location.origin + '/');
+  /* 发布链接带 sharecode（裸根路径会 403），回调必须回到带 sharecode 的根路径 */
+  var sc = url.searchParams.get('sharecode');
+  if (sc) u.searchParams.set('sharecode', sc);
+  if (nextPage) u.searchParams.set('next', nextPage);
+  if (BIND_MODE) { u.searchParams.set('mode', 'bind'); u.searchParams.set('ticket', BIND_TICKET); u.searchParams.set('purpose', BIND_PURPOSE); if (BIND_KIND) u.searchParams.set('bind_kind', BIND_KIND); }
+  u.searchParams.set('return_to', returnTo);
+  return u.toString();
+}
+async function startOAuth(provider){
+  hlog('start_oauth', { provider: provider, bindMode: !!BIND_MODE });
+  if (!cloud) return;
+  setMsg('正在跳转到授权页面…', 'info');
+  try {
+    var res = await cloud.auth.signInWithOAuth({ provider: provider, redirectTo: buildRedirectTo() });
+    if (res && res.error) { setMsg(res.error.message || '该登录方式暂不可用。', 'err'); return; }
+    location.assign(res.data.url);   // 同标签页，PKCE 校验才有效
+  } catch (e) {
+    setMsg('无法发起授权登录，请稍后重试。', 'err');
+  }
+}
+
+/* ========== 6. 登录成功后：换取一次性中转码并跳回 303329.xyz ========== */
+
+/* 中转页本地诊断日志（保存在本地；登录/绑定回传时附带最近 120 条给服务端审计） */
+var __hubLogs = (function(){ try { return JSON.parse(localStorage.getItem('crs_hub_diag_v1') || '[]'); } catch(e){ return []; } })();
+function hlog(ty, data){
+  try{
+    __hubLogs.push({ t: new Date().toISOString(), ty: ty, d: data });
+    if (__hubLogs.length > 1500) __hubLogs = __hubLogs.slice(-1500);
+    localStorage.setItem('crs_hub_diag_v1', JSON.stringify(__hubLogs));
+  }catch(e){}
+}
+function hubLogsPayload(){
+  return __hubLogs.slice(-120).map(function(x){
+    var s = JSON.stringify(x.d || '');
+    if (s.length > 600) s = s.slice(0, 600) + '...';
+    return { t: x.t, ty: x.ty, d: s };
+  });
+}
+window.addEventListener('error', function(e){ hlog('error', { msg: e.message, line: e.lineno }); });
+window.addEventListener('unhandledrejection', function(e){ hlog('reject', { reason: String(e.reason && (e.reason.message || e.reason)) }); });
+hlog('hub_init', { href: location.pathname + location.search.replace(/(code|ticket|state)=[^&]+/g, '$1=len') });
+
+async function finishBind(){
+  show('formBox', false); show('wxBindBox', false); show('cbBox', false); show('doneBox', true);
+  MatrixBoot.start('bind');
+  await runBindVerify();
+}
+
+async function runBindVerify(){
+  var token = null;
+  try {
+    var s = await withTimeout(cloud.auth.getSession(), 2500, 'getSession timeout');
+    token = s && s.data && s.data.session && s.data.session.access_token;
+  } catch (e) {}
+  if (!token) {
+    try { token = await withTimeout(cloud.auth.getAccessToken(), 6000, 'getToken timeout'); } catch (e) { token = null; }
+  }
+  if (!token) {
+    MatrixBoot.fail('验证凭证读取超时，请点击重试（无需重新扫码）', function(){ MatrixBoot.start('bind'); runBindVerify(); });
+    return;
+  }
+
+  var data = null, lastErr = '', bizErr = false;
+  for (var attempt = 1; attempt <= 3; attempt++) {
+    try {
+      var ctrl = new AbortController();
+      var timer = setTimeout(function(){ try { ctrl.abort(); } catch(e){} }, 25000);
+      var res = await fetch(BRIDGE_URL, {
+        method: 'POST',
+        signal: ctrl.signal,
+        headers: { 'apikey': BRIDGE_KEY, 'Content-Type': 'application/json', 'x-wb-token': token },
+        body: JSON.stringify({ action: 'bind_verify', ticket: BIND_TICKET, hub_logs: hubLogsPayload() })
+      });
+      clearTimeout(timer);
+      var text = await res.text();
+      try { data = JSON.parse(text); } catch (_) { data = { error: '服务响应异常 (HTTP ' + res.status + ')' }; }
+      hlog('bind_verify_res', { attempt: attempt, status: res.status, ok: !!(data && data.ok), outcome: data && data.outcome, error: data && data.error });
+      if (res.ok && data && data.ok) break;
+      lastErr = (data && data.error) || ('HTTP ' + res.status);
+      if (res.status === 400 || res.status === 403 || res.status === 404) { bizErr = true; break; }
+      data = null;
+    } catch (e) {
+      lastErr = (e && e.name === 'AbortError') ? '验证响应超时（已自动重试）' : '网络连接异常';
+      hlog('bind_verify_err', { attempt: attempt, err: lastErr });
+    }
+    if (attempt < 3) await new Promise(function(r){ setTimeout(r, 1000 * attempt); });
+  }
+
+  if (!data || !data.ok) {
+    MatrixBoot.fail((bizErr ? '' : '网络异常：') + (lastErr || '绑定结果未确认'), function(){
+      if (bizErr && /绑定「|本次操作/.test(lastErr)) {
+        // 方式选错：停动画并跳回专属绑定表单重新验证
+        MatrixBoot.stop();
+        location.href = location.origin + '/?sharecode=' + encodeURIComponent(url.searchParams.get('sharecode') || '') + '&mode=bind&ticket=' + encodeURIComponent(BIND_TICKET) + '&bind_kind=' + encodeURIComponent(BIND_KIND) + '&return_to=' + encodeURIComponent(returnTo);
+        return;
+      }
+      MatrixBoot.start('bind');
+      runBindVerify();
+    });
+    return;
+  }
+
+  var back;
+  if (data.next_path && /^[\w\-./?=&%]+$/.test(data.next_path) && data.next_path.indexOf('//') !== 0) {
+    back = new URL(returnTo + '/' + data.next_path);
+  } else {
+    back = new URL(returnTo + '/');
+    if (nextPage) back.searchParams.set('next', nextPage);
+  }
+  back.searchParams.set('bind_ticket', BIND_TICKET);
+  MatrixBoot.finish(back.toString());
+}
+
+function withTimeout(promise, ms, label){
+  return Promise.race([
+    promise,
+    new Promise(function(_, rej){ setTimeout(function(){ rej(new Error(label || 'timeout')); }, ms); })
+  ]);
+}
+
+async function finishLogin(){
+  if (BIND_MODE) return finishBind();
+  show('formBox', false); show('cbBox', false); show('wxBindBox', false); show('doneBox', true);
+  MatrixBoot.start('login');
+
+  var token = null;
+  try {
+    var s = await withTimeout(cloud.auth.getSession(), 2500, 'getSession timeout');
+    token = s && s.data && s.data.session && s.data.session.access_token;
+  } catch (e) {}
+  if (!token) {
+    try { token = await withTimeout(cloud.auth.getAccessToken(), 6000, 'getToken timeout'); } catch (e) { token = null; }
+  }
+  if (!token) {
+    MatrixBoot.fail('登录凭证读取超时，请点击下方按钮重试（无需重新输入验证码）', function(){ MatrixBoot.start('login'); finishLogin(); });
+    return;
+  }
+
+  var data = null, lastErr = '';
+  for (var attempt = 1; attempt <= 3; attempt++) {
+    try {
+      var ctrl = new AbortController();
+      var timer = setTimeout(function(){ try { ctrl.abort(); } catch(e){} }, 15000);
+      var res = await fetch(BRIDGE_URL, {
+        method: 'POST',
+        signal: ctrl.signal,
+        headers: { 'apikey': BRIDGE_KEY, 'Content-Type': 'application/json', 'x-wb-token': token },
+        body: JSON.stringify({ action: 'handoff', return_to: returnTo, hub_logs: hubLogsPayload() })
+      });
+      clearTimeout(timer);
+      data = await res.json();
+      hlog('handoff_res', { attempt: attempt, status: res.status, ok: !!(data && data.ok), error: data && data.error });
+      if (res.ok && data && data.ok && data.code) break;
+      lastErr = (data && data.error) || ('HTTP ' + res.status);
+      if (res.status === 403 || res.status === 410) { data = null; break; }
+      data = null;
+    } catch (e) {
+      lastErr = (e && e.name === 'AbortError') ? '网络请求超时' : '网络连接异常';
+      hlog('handoff_err', { attempt: attempt, err: lastErr });
+    }
+    if (attempt < 3) await new Promise(function(r){ setTimeout(r, 800 * attempt); });
+  }
+
+  if (!data || !data.code) {
+    MatrixBoot.fail('连接账号服务失败：' + (lastErr || '未知错误'), function(){ finishLogin(); });
+    return;
+  }
+
+  var back = new URL(returnTo + '/');
+  back.searchParams.set('wb_code', data.code);
+  if (nextPage) back.searchParams.set('next', nextPage);
+  MatrixBoot.finish(back.toString());
+}
+
+/* ================= Matrix 代码雨 + 分步终端过渡动画 ================= */
+var MatrixBoot = (function(){
+  var rainTimer = null, stepTimer = null, drops = null, canvas = null, ctx = null;
+  var running = false, idx = 0, script = [], fastMode = false, mode = 'login', pendingDoneUrl = '';
+  var chars = '01{}[]<>/\\=+-*#$@abcdefuvwxyz0123456789asyncawaitencryptoauthconsttoken';
+  var STAGE_NAMES = ['身份核验', '加密隧道', '数据同步', '令牌签发', '跃迁回站'];
+  var LOGIN_SCRIPT = [
+    ['AUTH', 'await cloud.auth.getSession()  // 读取本地安全会话凭证'],
+    ['NET',  'TLS1.3 handshake -> crs-account-hub.app.workbuddy.host  [200 OK]'],
+    ['SEC',  'channel.encrypt(payload, AES_256_GCM)  // 端到端通道已加密'],
+    ['AUTH', 'bearer token ................................. verified'],
+    ['SEC',  'integrity check :: sha256(token) = 0x' + '9f2a7c41'],
+    ['SYNC', 'POST /auth-bridge  { action: "handoff" }  // 申请一次性回执'],
+    ['SYNC', 'lookup account_identities -> mapping identity record'],
+    ['SYNC', 'merge contacts [phone / email / wechat] -> account profile'],
+    ['DATA', 'SELECT profile, handle, role FROM accounts LIMIT 1  -- OK'],
+    ['DATA', 'ensure personal handle // 确认专属个人主页地址'],
+    ['NET',  'latency ........ 38ms   packet loss ........ 0.0%'],
+    ['AUTH', 'sign_handoff_code()  // 签发一次性安全中转码'],
+    ['AUTH', 'nonce = crypto.getRandomValues(32 bytes)  // 防重放校验通过'],
+    ['AUTH', 'code.ttl = 90s   code.single_use = true  // 已锁定安全策略'],
+    ['SYNC', 'syncing session state -> localStorage  [safe]'],
+    ['LINK', 'route.prepare("https://303329.xyz")'],
+    ['LINK', 'handshake packet assembled: wb_code=0x8e3f...'],
+    ['LINK', 'await redirect("https://303329.xyz/?wb_code=...")  // 准备跃迁']
+  ];
+  var BIND_SCRIPT = [
+    ['AUTH', 'oauth.callback  // 接收平台身份授权回调'],
+    ['SEC',  'verifying identity token with auth provider...'],
+    ['SEC',  'channel.encrypt(binding_ticket)  // 票据通道已加密'],
+    ['AUTH', 'cloud.auth.getAccessToken()  ->  token acquired'],
+    ['SYNC', 'POST /auth-bridge  { action: "bind_verify" }'],
+    ['SYNC', 'loading bind ticket & expected login provider...'],
+    ['DATA', 'check account_contacts uniqueness  -- 0 conflict?'],
+    ['DATA', 'verify binding ownership // 核对账号归属关系'],
+    ['NET',  'secure socket active :: keepalive ping ... OK'],
+    ['AUTH', 'validate provider credential & signature'],
+    ['SYNC', 'bind_ticket.status -> verified'],
+    ['DATA', 'upsert account_contacts, account_identities'],
+    ['AUTH', 'revoke stale handoff tickets  [clean]'],
+    ['SEC',  'audit_log.record("bind_event")  // 安全审计已落盘'],
+    ['LINK', 'route.prepare(return_to)  // 计算回跳地址'],
+    ['LINK', 'attach bind_ticket receipt to return URL'],
+    ['LINK', 'preparing final redirect ...']
+  ];
+
+  function ensureCanvas(){
+    canvas = document.getElementById('mxCanvas');
+    if (!canvas) {
+      canvas = document.createElement('canvas');
+      canvas.id = 'mxCanvas';
+      document.body.insertBefore(canvas, document.body.firstChild);
+    }
+    ctx = canvas.getContext('2d');
+    canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+    var cols = Math.floor(canvas.width / 15);
+    drops = new Array(cols);
+    for (var i = 0; i < cols; i++) drops[i] = Math.random() * -40;
+  }
+
+  function drawRain(){
+    if (!ctx) return;
+    ctx.fillStyle = 'rgba(6, 11, 8, 0.085)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.font = '14px Consolas, monospace';
+    for (var i = 0; i < drops.length; i++) {
+      var ch = chars.charAt(Math.floor(Math.random() * chars.length));
+      var y = drops[i] * 16;
+      // 头部亮金，主体翠绿
+      ctx.fillStyle = Math.random() > 0.965 ? '#fde68a' : '#34d399';
+      ctx.fillText(ch, i * 15, y);
+      if (y > canvas.height && Math.random() > 0.976) drops[i] = 0;
+      drops[i] += (Math.random() > 0.5 ? 1.1 : 0.7);
+    }
+  }
+
+  function renderSteps(stepIdx, allDone){
+    var el = document.getElementById('mxSteps');
+    if (!el) return;
+    el.innerHTML = STAGE_NAMES.map(function(name, i){
+      var cls = 'mx-st';
+      if (allDone || i < stepIdx) cls += ' done';
+      else if (i === stepIdx) cls += ' on';
+      return '<div class="' + cls + '">' + (allDone || i < stepIdx ? '✓ ' : '') + name + '</div>';
+    }).join('');
+  }
+
+  function pushLine(item, isGold){
+    var log = document.getElementById('mxLog');
+    if (!log) return;
+    var sec = ((Date.now() - startTs) / 1000).toFixed(2);
+    var div = document.createElement('div');
+    div.className = 'mx-line' + (isGold ? ' gold' : '');
+    div.innerHTML = '<span class="lt">+' + sec + 's</span><span class="tag">[' + item[0] + ']</span><span class="cmd">' + item[1].replace(/</g,'&lt;') + '</span>';
+    log.appendChild(div);
+    while (log.children.length > 9) log.removeChild(log.firstChild);
+    var stepIdx = Math.min(4, Math.floor((idx / script.length) * 5));
+    renderSteps(stepIdx, isGold);
+    var pct = isGold ? 100 : Math.min(92, Math.round((idx / script.length) * 92));
+    var bar = document.getElementById('mxBar'), pt = document.getElementById('mxPct');
+    if (bar) bar.style.width = Math.max(5, pct) + '%';
+    if (pt) pt.textContent = pct + '%';
+  }
+
+  var startTs = 0;
+  return {
+    start: function(m){
+      try { show('formBox', false); show('wxBindBox', false); show('cbBox', false); show('doneBox', true); } catch (e) {}
+      mode = m || 'login';
+      startTs = Date.now();
+      try {
+        document.getElementById('title').textContent = mode === 'bind' ? '正在安全验证身份' : '正在安全登录';
+        var dEl = document.getElementById('desc'); if (dEl) dEl.style.display = 'none';
+        document.querySelectorAll('.foot').forEach(function(f){ f.style.display = 'none'; });
+      } catch (e) {}
+      script = (mode === 'bind') ? BIND_SCRIPT : LOGIN_SCRIPT;
+      idx = 0; fastMode = false; pendingDoneUrl = '';
+      document.body.classList.add('mx-active');
+      ensureCanvas();
+      if (rainTimer) clearInterval(rainTimer);
+      rainTimer = setInterval(drawRain, 36);
+      var log = document.getElementById('mxLog'); if (log) log.innerHTML = '';
+      document.getElementById('mxStageTitle').textContent = mode === 'bind' ? 'LYX BIND LINK · 安全绑定通道' : 'LYX SECURE LINK · 安全登录通道';
+      var dm = document.getElementById('doneMsg');
+      if (dm) { dm.className = 'mx-status'; dm.innerHTML = '正在执行安全登录与身份校验流程… <span class="mx-cursor"></span>'; }
+      running = true;
+      this._tick();
+      stepTimer = setInterval(this._tick.bind(this), 420);
+    },
+    _tick: function(){
+      if (!running || fastMode) return;
+      if (idx < script.length) {
+        pushLine(script[idx], false);
+        idx++;
+        // 播完所有预设步骤后，若真实流程仍未完成，停在最后一行等待（规则 c）
+        if (idx >= script.length) {
+          clearInterval(stepTimer); stepTimer = null;
+          var dm = document.getElementById('doneMsg');
+          if (dm) dm.innerHTML = '通道已就绪，正在等待账号服务确认响应（网络拥堵时将持续自动重试）… <span class="mx-cursor"></span>';
+        }
+      }
+    },
+    finish: function(url){
+      if (!url) return;
+      if (fastMode && pendingDoneUrl) return; // 已在快进
+      fastMode = true; pendingDoneUrl = url;
+      if (stepTimer) { clearInterval(stepTimer); stepTimer = null; }
+      // 快进剩余代码行（每 28ms 一行高速刷完），完成后立即跳转（规则 b）
+      fastTimer = setInterval(function(){
+        if (idx < script.length) {
+          // 每次快进刷 2 行，更丝滑迅猛
+          pushLine(script[idx], false); idx++;
+          if (idx < script.length) { pushLine(script[idx], false); idx++; }
+        } else {
+          clearInterval(fastTimer); fastTimer = null;
+          var finMsg = mode === 'bind' ? '✔ 身份验证通过 · 绑定成功，正在返回个人中心' : '✔ ACCESS GRANTED · 验证通过，正在跃迁回主站';
+          pushLine(['OK', finMsg], true);
+          var dm = document.getElementById('doneMsg');
+          if (dm) { dm.style.color = '#34d399'; dm.innerHTML = finMsg; }
+          var back = new URL(pendingDoneUrl);
+          var safeLink = document.createElement('a');
+          safeLink.href = pendingDoneUrl;
+          safeLink.className = 'btn btn-gold';
+          safeLink.style.cssText = 'display:inline-block;margin-top:10px;text-decoration:none;padding:8px 18px;font-size:12.5px';
+          safeLink.textContent = '点击立即进入（已携带登录凭证）';
+          document.getElementById('doneHint').innerHTML = '<div style="font-size:11.5px;color:#9e9589;margin-top:8px">若浏览器未自动跳转，请点击下方按钮：</div>';
+          document.getElementById('doneHint').appendChild(safeLink);
+          document.querySelectorAll('.foot a').forEach(function(a){ if (a.textContent.indexOf('返回 303329.xyz') >= 0) a.style.display = 'none'; });
+          setTimeout(function(){ location.replace(pendingDoneUrl); }, 320);
+          setTimeout(function(){ if (location.hostname.indexOf('workbuddy') >= 0) location.href = pendingDoneUrl; }, 1800);
+        }
+      }, 28);
+    },
+    fail: function(errText, onRetry){
+      if (stepTimer) { clearInterval(stepTimer); stepTimer = null; }
+      running = false;
+      // 背景代码雨继续保持缓慢流动，证明页面未死机
+      var dm = document.getElementById('doneMsg');
+      if (dm) { dm.style.color = '#fca5a5'; dm.innerHTML = '⚠ ' + String(errText || '网络异常'); }
+      var hint = document.getElementById('doneHint');
+      if (hint) {
+        hint.innerHTML = '';
+        var btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'btn btn-gold'; btn.textContent = '立即重试（无需重新扫码/输码）';
+        btn.style.cssText = 'margin-top:12px;padding:10px 24px;font-size:14px';
+        btn.onclick = function(){
+          dm.style.color = ''; dm.style.removeProperty('color');
+          if (onRetry) onRetry();
+        };
+        hint.appendChild(btn);
+      }
+    },
+    stop: function(){
+      if (rainTimer) { clearInterval(rainTimer); rainTimer = null; }
+      if (stepTimer) { clearInterval(stepTimer); stepTimer = null; }
+      document.body.classList.remove('mx-active');
+      try {
+        var dEl = document.getElementById('desc'); if (dEl) dEl.style.display = '';
+        document.querySelectorAll('.foot').forEach(function(f){ f.style.display = ''; });
+      } catch (e) {}
+    }
+  };
+})();
+var fastTimer = null;
+window.MatrixBoot = MatrixBoot;
+
+/* ========== 7. 回调分发器：必须先于任何守卫执行；按 provider 只调一个处理器 ========== */
+function cleanCallbackParams(){
+  var u = new URL(location.href);
+  ['code', 'state', 'provider', 'error', 'error_description'].forEach(function(k){ u.searchParams.delete(k); });
+  history.replaceState(null, '', u.pathname + (u.search ? u.search : '') + u.hash);
+}
+
+async function restoreAuth(){
+  if (!cloud) return;
+  var u = new URL(location.href);
+  var hasCallback = u.searchParams.has('code') || u.searchParams.has('error');
+  if (!hasCallback) {
+    // 普通访问：已有会话就直接回跳，没有就展示登录表单
+    if (BIND_MODE && !BIND_TICKET) {
+      $('title').textContent = '绑定请求无效';
+      $('desc').textContent = '请回到 303329.xyz 个人中心重新发起绑定。';
+      show('formBox', false);
+      return;
+    }
+    if (BIND_MODE) { initBindTitle(); return; }
+    try {
+      var s = await cloud.auth.getSession();
+      if (s && s.data && s.data.session) { await finishLogin(); return; }
+    } catch (e) {}
+    return;
+  }
+
+  function backToForm(errText){
+    MatrixBoot.stop();
+    show('doneBox', false); show('cbBox', false); show('wxBindBox', false);
+    setTimeout(function(){
+      if (BIND_MODE) { initBindTitle(); }
+      else { document.getElementById('title').textContent = '登录你的账号'; show('formBox', true); }
+      if (errText) setMsg(errText, 'err');
+    }, 1100);
+  }
+
+  show('formBox', false); show('wxBindBox', false); show('cbBox', false); show('doneBox', true); MatrixBoot.start(BIND_MODE ? 'bind' : 'login');
+  var provider = u.searchParams.get('provider');
+  if (provider !== 'workbuddy' && provider !== 'wechat') {
+    MatrixBoot.fail('授权回调缺少有效的登录方式，正在返回登录页…', function(){ MatrixBoot.stop(); cleanCallbackParams(); show('doneBox',false); if(BIND_MODE) initBindTitle(); else show('formBox',true); });
+    cleanCallbackParams();
+    backToForm('授权回调缺少有效的登录方式，请重新选择登录方式。');
+    return;
+  }
+  var handler = provider === 'workbuddy' ? cloud.auth.handleWorkBuddyCallback : cloud.auth.handleWechatWebCallback;
+  if (typeof handler !== 'function') {
+    MatrixBoot.stop();
+    cleanCallbackParams();
+    backToForm('当前登录方式暂未开启或不可用，请联系管理员。');
+    return;
+  }
+  try {
+    var r = await handler.call(cloud.auth);
+    cleanCallbackParams();          // 成功后清掉一次性 code，防刷新重放
+    if (r && r.error) {
+      MatrixBoot.fail('授权未完成：' + (r.error.message || '可能已取消授权'), function(){ MatrixBoot.stop(); show('doneBox',false); if(BIND_MODE) initBindTitle(); else show('formBox',true); });
+      setTimeout(function(){ backToForm(r.error.message || '授权已取消，请重新选择登录方式。'); }, 1200);
+      return;
+    }
+    if (r && r.data) { await finishLogin(); return; }
+    MatrixBoot.stop();
+    backToForm('');
+  } catch (e) {
+    cleanCallbackParams();
+    MatrixBoot.fail('授权处理异常，请重新尝试。', function(){ MatrixBoot.stop(); show('doneBox',false); if(BIND_MODE) initBindTitle(); else show('formBox',true); });
+    setTimeout(function(){ backToForm('授权处理超时或异常，请重新点击登录。'); }, 1200);
+  }
+}
+
+/* ========== 8. 事件绑定 ========== */
+function switchTab(t){
+  tab = t;
+  $('tabPhone').classList.toggle('on', t === 'phone');
+  $('tabEmail').classList.toggle('on', t === 'email');
+  show('phonePane', t === 'phone');
+  show('emailPane', t === 'email');
+  pending = null;                    // 切换账号类型后必须重新发码
+  setMsg('', ''); setHint('phoneHint', ''); setHint('emailHint', '');
+  clearInterval(cdTimer); countdown = 0;
+  var b = $('btnSend'); b.disabled = false; b.textContent = '获取验证码';
+}
+$('tabPhone').onclick = function(){ switchTab('phone'); };
+$('tabEmail').onclick = function(){ switchTab('email'); };
+$('phone').addEventListener('input', function(){ setHint('phoneHint', ''); pending = null; });
+$('email').addEventListener('input', function(){ setHint('emailHint', ''); pending = null; });
+$('btnSend').onclick = sendCode;
+$('code').addEventListener('input', function(){
+  this.value = this.value.replace(/\D/g, '').slice(0, 6);
+  if (this.value.length === 6 && !submitting) {
+    hlog('otp_auto_submit', { len: this.value.length });
+    submitCode();
+  }
+});
+$('code').addEventListener('keydown', function(e){ if (e.key === 'Enter' && !submitting) submitCode(); });
+$('btnSubmit').onclick = submitCode;
+$('code').addEventListener('keydown', function(e){ if (e.key === 'Enter') submitCode(); });
+$('phone').addEventListener('keydown', function(e){ if (e.key === 'Enter') sendCode(); });
+$('email').addEventListener('keydown', function(e){ if (e.key === 'Enter') sendCode(); });
+$('btnWechat').onclick = function(){ startOAuth('wechat'); };
+function initBindTitle(){
+  var lblMap = { phone: '手机号', email: '邮箱', wechat: '微信' };
+  if (BIND_KIND && BIND_PURPOSE !== 'sudo') {
+    var lbl = lblMap[BIND_KIND];
+    $('title').textContent = '绑定' + lbl;
+    if (BIND_KIND === 'wechat') {
+      $('desc').textContent = '通过微信授权将「微信」绑定到你当前登录的账号。';
+      show('formBox', false); show('wxBindBox', true);
+      $('btnWxBindGo').onclick = function(){ $('wxBindErr').textContent = ''; startOAuth('wechat'); };
+    } else {
+      show('formBox', true); show('wxBindBox', false);
+      switchTab(BIND_KIND);
+      document.querySelector('.tabs').style.display = 'none';
+      document.querySelector('.divider').style.display = 'none';
+      show('btnWechat', false);
+      $('btnSubmit').textContent = '验证并绑定' + lbl;
+      $('desc').textContent = '本页面仅用于绑定' + lbl + '。输入后完成验证码验证即可自动绑定并返回个人主页。';
+    }
+    return;
+  }
+  if (BIND_PURPOSE === 'sudo') {
+    $('title').textContent = '安全验证（确认是本人操作）';
+    $('desc').textContent = '为防止他人趁您不在时合并或注销账号，请使用当前账号本人已绑定的手机号、邮箱或微信完成一次验证（5 分钟内有效）。';
+  } else {
+    $('title').textContent = '验证并绑定登录方式';
+    $('desc').textContent = '请用要绑定的手机号、邮箱或微信完成一次验证码/授权验证。若该方式已绑定其他账号，确认后可合并两个账号。';
+  }
+}
+
+restoreAuth();
+})();
+</script>
+</body>
+</html>
