@@ -185,24 +185,9 @@ pub async fn do_record_with_options(
             Ok(Ok(_)) => has_video = true,
             Ok(Err(e)) => {
                 error::report(s, "video-sync", &e);
-                // 超时说明 ffmpeg/采集设备已卡死：跳过逐路降级，避免再阻塞数小时并刷出更多报错
-                if e.contains("超时") {
-                    error::silent_log("[video-sync] 同步录像超时，跳过逐路降级录制");
-                    notes.push("同步录像超时，已跳过降级".into());
-                } else {
-                    // 仅在明确参数/设备不支持时短时降级，最多 5 分钟
-                    let fallback_sec = duration.min(300);
-                    let fb_ts = if is_segment { Some(seg_offset) } else { None };
-                    if let Some(ref sv) = screen_out {
-                        match capture::screen_video(sv, fallback_sec, fb_ts) { Ok(_) => has_video = true, Err(e2) => error::report(s, "screen-video", &e2) }
-                    }
-                    if options.camera_video {
-                        for (i, cam) in cams.iter().enumerate() {
-                            let cv = tmp.join(format!("camera-video-{}.{}", i + 1, ext));
-                            match capture::camera_video(cam, &cv, fallback_sec, fb_ts) { Ok(_) => has_video = true, Err(e2) => error::report(s, "camera-video", &e2) }
-                        }
-                    }
-                }
+                // 屏幕与每个摄像头已各自独立进程采集并分别尝试过（也各自超时过），
+                // 返回全失败说明确实没有可用画面源，不再重复逐路降级阻塞
+                notes.push("全部画面采集失败，已跳过降级".into());
             }
             Err(_) => error::report(s, "video-sync", "同步录像线程异常退出"),
         }
@@ -233,18 +218,8 @@ pub async fn do_record_with_options(
             Ok(_) => has_video = true,
             Err(e) => {
                 error::report(s, "video-sync", &e);
-                // 超时不降级：设备/ffmpeg 已卡死，重复拉起只会再卡一轮
-                if !e.contains("超时") {
-                    if let Some(ref sv) = screen_out {
-                        match capture::screen_video(sv, sec, None) { Ok(_) => has_video = true, Err(e2) => error::report(s, "video", &e2) }
-                    }
-                    if options.camera_video {
-                        for (i, cam) in cams.iter().enumerate() {
-                            let cv = tmp.join(format!("camera-video-{}.mp4", i + 1));
-                            match capture::camera_video(cam, &cv, sec, None) { Ok(_) => has_video = true, Err(e2) => error::report(s, "video", &e2) }
-                        }
-                    }
-                }
+                // 屏幕与每个摄像头已各自独立进程采集并分别尝试过，全失败说明确实没有可用画面源
+                notes.push("全部画面采集失败，已跳过降级".into());
             }
         }
     }

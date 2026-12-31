@@ -24,7 +24,7 @@ pub fn device_token(device_id: &str) -> String {
     let b = fnv1a(&format!("{:016x}::salt::{}", a, device_id));
     format!("crs2-{:016x}{:016x}", a, b)
 }
-pub const APP_VER: &str = "1.1.0";
+pub const APP_VER: &str = "1.1.1";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CameraInfo {
