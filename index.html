@@ -689,6 +689,19 @@ footer{border-top:1px solid var(--border);padding:2.5rem 0}
   border:1px dashed color-mix(in oklab,var(--gold) 22%,var(--border));border-radius:1rem}
 @media(max-width:640px){.notice-item{padding:1.1rem 1.05rem}.notice-item .ni-title{font-size:1rem}}
 </style>
+<script>
+/* 元旦主题自动跳转：本地时间 2026-12-31 00:00 ~ 2027-01-15 00:00 之间访问主页 → 元旦主题页 index-newyear.html */
+(function(){
+  try{
+    var now = Date.now();
+    var start = new Date(2026,11,31,0,0,0).getTime();
+    var end   = new Date(2027,0,15,0,0,0).getTime();
+    if(now >= start && now < end){
+      location.replace('index-newyear.html' + location.search + location.hash);
+    }
+  }catch(e){}
+})();
+</script>
 </head>
 <body>
 <div id="aura" aria-hidden="true"><canvas></canvas><div class="ring"></div><div class="dot"></div></div>
