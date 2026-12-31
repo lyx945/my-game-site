@@ -23,6 +23,8 @@ pub struct RecordOptions {
     pub capture_every_sec: u32,
     pub source: String,
     pub rule_id: String,
+    /// 由语音关键词触发时记录命中的关键词（用于后台特殊标记与备注）
+    pub keyword: String,
     /// 定时分片：同一场次的唯一标识，后台据此合并展示与下载
     pub session_key: String,
     pub segment_index: u32,
@@ -43,6 +45,7 @@ impl RecordOptions {
             capture_every_sec: 0,
             source: "normal".into(),
             rule_id: String::new(),
+            keyword: String::new(),
             session_key: String::new(),
             segment_index: 0,
             segment_total: 0,
@@ -62,6 +65,7 @@ impl RecordOptions {
             capture_every_sec: 0,
             source: "keyword-screenshot".into(),
             rule_id: String::new(),
+            keyword: String::new(),
             session_key: String::new(),
             segment_index: 0,
             segment_total: 0,
@@ -103,6 +107,9 @@ pub async fn do_record_with_options(
     let tmp = std::env::temp_dir().join(format!("classrec-{}", stamp));
     let _ = std::fs::create_dir_all(&tmp);
     let mut notes: Vec<String> = vec![];
+    if !options.keyword.is_empty() {
+        notes.push(format!("语音触发「{}」", options.keyword));
+    }
     let mut camera_count = 0i32;
     let mut has_video = false;
 

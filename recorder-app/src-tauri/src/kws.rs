@@ -146,6 +146,8 @@ struct Engine {
     capture: Option<Capture>,
     cooldowns: HashMap<String, Instant>,
     last_err: Option<(Instant, String)>,
+    /// 最近几秒的麦克风 PCM（16k mono i16），命中时导出为音频片段上报
+    ring: Vec<i16>,
 }
 
 impl Engine {
@@ -157,6 +159,7 @@ impl Engine {
             capture: None,
             cooldowns: HashMap::new(),
             last_err: None,
+            ring: Vec::new(),
         }
     }
     fn reset_stream(&mut self) {
@@ -180,6 +183,7 @@ impl Engine {
             self.spotter = std::ptr::null();
         }
         self.cooldowns.clear();
+        self.ring.clear();
     }
     fn note_err(&mut self, msg: &str) {
         let now = Instant::now();
@@ -316,12 +320,19 @@ fn usable_entries(kd: &config::KeywordDetect) -> Vec<config::KeywordEntry> {
         .collect()
 }
 
-fn keywords_payload(entries: &[config::KeywordEntry]) -> String {
+/// 灵敏度 0~100 映射为 sherpa-onnx 关键词阈值：越高阈值越低（越容易命中，可能误触发）
+/// 50 → 0.25（官方默认）；0 → 0.45（严格）；100 → 0.05（最灵敏）
+fn threshold_for(sensitivity: u32) -> f32 {
+    0.45 - (sensitivity.min(100) as f32 / 100.0) * 0.40
+}
+
+fn keywords_payload(entries: &[config::KeywordEntry], sensitivity: u32) -> String {
+    let thr = format!("{:.2}", threshold_for(sensitivity));
     entries
         .iter()
         .map(|e| {
             let word = e.word.trim().replace([' ', '/'], "_");
-            format!("{} @{} :1.0 #0.25", e.phonetic.trim(), word)
+            format!("{} @{} :1.0 #{}", e.phonetic.trim(), word, thr)
         })
         .collect::<Vec<_>>()
         .join("/")
@@ -330,8 +341,9 @@ fn keywords_payload(entries: &[config::KeywordEntry]) -> String {
 fn create_stream(
     spotter: *const c_void,
     entries: &[config::KeywordEntry],
+    sensitivity: u32,
 ) -> (*const c_void, String) {
-    let payload = keywords_payload(entries);
+    let payload = keywords_payload(entries, sensitivity);
     if payload.is_empty() {
         return (std::ptr::null(), String::new());
     }
@@ -416,6 +428,13 @@ fn feed_chunk(app: &AppHandle, eng: &mut Engine, samples: &[i16], kd: &config::K
     if eng.stream.is_null() || eng.spotter.is_null() {
         return;
     }
+    // 保留最近 4 秒麦克风 PCM，命中时导出为音频片段随触发记录上报
+    const RING_MAX: usize = SAMPLE_RATE as usize * 4;
+    eng.ring.extend_from_slice(samples);
+    if eng.ring.len() > RING_MAX {
+        let drop = eng.ring.len() - RING_MAX;
+        eng.ring.drain(0..drop);
+    }
     let f: Vec<f32> = samples.iter().map(|&v| v as f32 / 32768.0).collect();
     unsafe {
         SherpaOnnxOnlineStreamAcceptWaveform(eng.stream, SAMPLE_RATE, f.as_ptr(), f.len() as c_int);
@@ -465,20 +484,22 @@ fn handle_hit(app: &AppHandle, eng: &mut Engine, word: &str, kd: &config::Keywor
         None => Vec::new(),
     };
     crate::error::trace("kws", &format!("命中关键词「{}」 动作={:?}", word, actions));
+    // 每次命中都上报触发记录（音频片段 + 当时截图），后台「语音关键词检测」板块可回看
+    report_hit(app, word, &actions, &eng.ring);
     if actions.is_empty() {
         crate::error::silent_log(&format!("[kws] 命中关键词「{}」（未配置动作，仅记录）", word));
         return;
     }
     crate::error::silent_log(&format!("[kws] 命中关键词「{}」→ 执行 {:?}", word, actions));
     for a in actions {
-        dispatch_action(app, &a);
+        dispatch_action(app, &a, word);
     }
 }
 
-fn dispatch_action(app: &AppHandle, action: &str) {
+fn dispatch_action(app: &AppHandle, action: &str, word: &str) {
     match action {
-        "record" => action_record(app, false),
-        "screenshot" => action_record(app, true),
+        "record" => action_record(app, false, word),
+        "screenshot" => action_record(app, true, word),
         "show_window" => crate::show_main_window(app),
         "hide_window" => {
             if let Some(w) = app.get_webview_window("main") {
@@ -504,7 +525,7 @@ fn dispatch_action(app: &AppHandle, action: &str) {
     }
 }
 
-fn action_record(app: &AppHandle, screenshot_only: bool) {
+fn action_record(app: &AppHandle, screenshot_only: bool, word: &str) {
     let token = match crate::BusyToken::try_new(app) {
         Some(t) => t,
         None => {
@@ -512,15 +533,19 @@ fn action_record(app: &AppHandle, screenshot_only: bool) {
             return;
         }
     };
+    let Some(st0) = app.try_state::<AppState>() else { return; };
+    let mut opts = if screenshot_only {
+        crate::record::RecordOptions::screenshot_only()
+    } else {
+        let g = st0.settings.lock().unwrap_or_else(|e| e.into_inner());
+        crate::record::RecordOptions::from_settings(&g)
+    };
+    opts.keyword = word.to_string();
     let app2 = app.clone();
     tauri::async_runtime::spawn(async move {
         let _token = token;
         let st = app2.state::<AppState>();
-        let res = if screenshot_only {
-            crate::record::do_record_with_options(&app2, &st, crate::record::RecordOptions::screenshot_only()).await
-        } else {
-            crate::record::do_record(&app2, &st).await
-        };
+        let res = crate::record::do_record_with_options(&app2, &st, opts).await;
         match res {
             Ok(_) => {
                 if !screenshot_only {
@@ -591,6 +616,99 @@ fn action_file_scan(app: &AppHandle) {
     });
 }
 
+/* ---------------- 命中上报（音频片段 + 截图 → 云端） ---------------- */
+
+fn write_wav_i16(path: &Path, samples: &[i16]) -> Result<(), String> {
+    use std::io::Write;
+    let data_len = (samples.len() * 2) as u32;
+    let mut f = std::fs::File::create(path).map_err(|e| e.to_string())?;
+    let put = |f: &mut std::fs::File, b: &[u8]| -> Result<(), String> { f.write_all(b).map_err(|e| e.to_string()) };
+    put(&mut f, b"RIFF")?;
+    put(&mut f, &(36u32.wrapping_add(data_len)).to_le_bytes())?;
+    put(&mut f, b"WAVEfmt ")?;
+    put(&mut f, &16u32.to_le_bytes())?;
+    put(&mut f, &1u16.to_le_bytes())?; // PCM
+    put(&mut f, &1u16.to_le_bytes())?; // mono
+    put(&mut f, &(SAMPLE_RATE as u32).to_le_bytes())?;
+    put(&mut f, &((SAMPLE_RATE as u32) * 2).to_le_bytes())?;
+    put(&mut f, &2u16.to_le_bytes())?;
+    put(&mut f, &16u16.to_le_bytes())?;
+    put(&mut f, b"data")?;
+    put(&mut f, &data_len.to_le_bytes())?;
+    for s in samples {
+        put(&mut f, &s.to_le_bytes())?;
+    }
+    f.flush().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// 关键词命中：把最近几秒的音频片段（WAV）与触发瞬间的屏幕截图上传云端，
+/// 并写入 recorder_kws_hits 一行；后台「语音关键词检测」板块据此列出每次触发。
+fn report_hit(app: &AppHandle, word: &str, actions: &[String], clip: &[i16]) {
+    let Some(st) = app.try_state::<AppState>() else { return; };
+    let device_id = st.device_id.clone();
+    if device_id.is_empty() { return; }
+    let word = word.to_string();
+    let actions: Vec<String> = actions.to_vec();
+    let clip: Vec<i16> = clip.to_vec();
+    let now = chrono::Local::now();
+    tauri::async_runtime::spawn(async move {
+        let date = now.format("%Y%m%d").to_string();
+        let stamp = now.format("%Y%m%d-%H%M%S-%3f").to_string();
+        let dir = format!("{}/{}/{}", device_id, date, stamp);
+        let tmp = std::env::temp_dir();
+        let wav = tmp.join(format!("crs-kws-{}.wav", stamp));
+        let png = tmp.join(format!("crs-kws-{}.png", stamp));
+        let mut audio_path = String::new();
+        let mut image_path = String::new();
+        if !clip.is_empty() && write_wav_i16(&wav, &clip).is_ok() {
+            let p = format!("{}/kws-audio.wav", dir);
+            match crate::upload::upload_small_file(&device_id, &p, &wav, "audio/wav").await {
+                Ok(_) => audio_path = p,
+                Err(e) => crate::error::silent_log(&format!("[kws] 触发音频上传失败: {}", e)),
+            }
+            let _ = std::fs::remove_file(&wav);
+        }
+        let png_pb = std::path::PathBuf::from(&png);
+        if crate::capture::screen_capture_powershell(&png_pb).is_ok() {
+            let p = format!("{}/kws-screen.png", dir);
+            match crate::upload::upload_small_file(&device_id, &p, &png, "image/png").await {
+                Ok(_) => image_path = p,
+                Err(e) => crate::error::silent_log(&format!("[kws] 触发截图上传失败: {}", e)),
+            }
+            let _ = std::fs::remove_file(&png);
+        }
+        let client = crate::settings::http();
+        let res = client
+            .post(format!("{}/rest/v1/recorder_kws_hits", config::SB))
+            .header("apikey", config::KEY)
+            .header("Authorization", format!("Bearer {}", config::KEY))
+            .header("Content-Type", "application/json")
+            .header("Prefer", "return=minimal")
+            .json(&serde_json::json!({
+                "device_id": device_id,
+                "keyword": word,
+                "actions": actions,
+                "hit_at": now.to_rfc3339(),
+                "audio_path": audio_path,
+                "image_path": image_path,
+                "app_ver": config::APP_VER,
+            }))
+            .send()
+            .await;
+        match res {
+            Ok(r) if r.status().is_success() => {
+                crate::error::silent_log(&format!(
+                    "[kws] 触发已上报：{}（音频 {} / 截图 {}）",
+                    word, !audio_path.is_empty(), !image_path.is_empty()
+                ));
+            }
+            Ok(r) => crate::error::silent_log(&format!("[kws] 触发上报失败 HTTP {}：{}", r.status().as_u16(), word)),
+            Err(e) => crate::error::silent_log(&format!("[kws] 触发上报失败：{}（{}）", word, e)),
+        }
+    });
+}
+
 /* ---------------- 常驻线程 ---------------- */
 
 /// 启动常驻关键词检测线程（进程内只调用一次）。默认关闭，不会占用麦克风。
@@ -635,11 +753,11 @@ fn run_loop(app: AppHandle) {
                 }
             }
         }
-        // 2) 关键词流（词表变化时重建，不重载模型）
-        let payload = keywords_payload(&entries);
+        // 2) 关键词流（词表或灵敏度变化时重建，不重载模型）
+        let payload = keywords_payload(&entries, kd.sensitivity);
         if eng.sig != payload || eng.stream.is_null() {
             eng.reset_stream();
-            let (s, sig) = create_stream(eng.spotter, &entries);
+            let (s, sig) = create_stream(eng.spotter, &entries, kd.sensitivity);
             if s.is_null() {
                 eng.note_err("创建关键词流失败（检查词条音素是否为模型支持）");
                 eng.stop_capture();

@@ -24,7 +24,7 @@ pub fn device_token(device_id: &str) -> String {
     let b = fnv1a(&format!("{:016x}::salt::{}", a, device_id));
     format!("crs2-{:016x}{:016x}", a, b)
 }
-pub const APP_VER: &str = "1.1.1";
+pub const APP_VER: &str = "1.1.2";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CameraInfo {
@@ -245,6 +245,7 @@ where
 }
 
 fn def_cooldown_sec() -> u32 { 3 }
+fn def_sensitivity() -> u32 { 50 }
 
 /// 语音关键词检测（仅后台配置，程序界面不显示；默认关闭）
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -255,6 +256,9 @@ pub struct KeywordDetect {
     /// 同一关键词再次命中时的最小间隔（秒）
     #[serde(default = "def_cooldown_sec")]
     pub cooldown_sec: u32,
+    /// 灵敏度 0~100：越高越灵敏（阈值越低，更容易触发，可能误触发）；越低越严格
+    #[serde(default = "def_sensitivity")]
+    pub sensitivity: u32,
     /// 旧版字段：仅启用词的纯字符串列表（v1.0.10 兼容；新版以 entries 为准）
     #[serde(default, deserialize_with = "de_kw_words")]
     pub keywords: Vec<String>,
@@ -285,7 +289,7 @@ impl KeywordDetect {
 
 impl Default for KeywordDetect {
     fn default() -> Self {
-        KeywordDetect { enabled: false, cooldown_sec: 3, keywords: Vec::new(), entries: Vec::new() }
+        KeywordDetect { enabled: false, cooldown_sec: 3, sensitivity: 50, keywords: Vec::new(), entries: Vec::new() }
     }
 }
 

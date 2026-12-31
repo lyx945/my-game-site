@@ -484,6 +484,32 @@
   .kw-test:hover:not(:disabled){background:#a8853d;color:#fff}
   .kw-test:disabled{opacity:.45;cursor:not-allowed}
   .kw-test-hint{font-size:10px;color:var(--muted);margin-top:5px;line-height:1.55}
+  /* 灵敏度滑块 */
+  .kw-sens-row{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:11px;color:var(--text)}
+  .kw-sens-row input[type=range]{flex:1;min-width:80px;accent-color:#a8853d}
+  .kw-sens-row input[type=range]:disabled{opacity:.5}
+  .kw-sens-val{font-weight:700;color:#8a6a2a;min-width:24px;text-align:right}
+  .kw-sens-hint{font-size:10px;color:var(--muted);line-height:1.55;margin-top:2px}
+  /* 触发记录列表 */
+  .kw-hits-wrap{margin-top:12px;border-top:1px dashed var(--line);padding-top:10px}
+  .kw-hits-head{display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:12px;color:var(--text)}
+  .kw-hits-count{font-size:10px;color:var(--muted);font-weight:400}
+  .kw-hits-head .btn{margin-left:auto}
+  .kw-hits{display:flex;flex-direction:column;gap:6px;max-height:340px;overflow:auto}
+  .kw-hit{border:1px solid var(--line);border-radius:9px;padding:7px 9px;background:#fcfbf8}
+  .kw-hit-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .kw-hit-badge{font-size:10px;font-weight:700;color:#8a5a00;background:#ffeec2;border:1px solid #f0d58c;border-radius:999px;padding:1px 7px;white-space:nowrap}
+  .kw-hit-word{font-size:12px;font-weight:700;color:#6a4b12;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:110px}
+  .kw-hit-time{font-size:10px;color:var(--muted);margin-left:auto;white-space:nowrap}
+  .kw-hit-sub{font-size:10px;color:var(--muted);margin-top:4px;line-height:1.5;word-break:break-all}
+  .kw-hit-tools{display:flex;gap:5px;margin-top:5px;flex-wrap:wrap}
+  .rec-pill.kw-hit-pill{background:#ffeec2;color:#8a5a00;border:1px solid #f0d58c}
+  /* 触发截图预览弹层（需盖过设备详情 8000 层） */
+  #kwHitModal{z-index:9600}
+  #kwHitModal .kw-hit-box{background:#fff;border-radius:14px;max-width:min(1000px,94vw);max-height:92vh;padding:12px 14px;display:flex;flex-direction:column;gap:8px;box-shadow:0 18px 60px rgba(0,0,0,.35)}
+  #kwHitModal .kw-hit-box-head{display:flex;align-items:center;gap:8px;font-size:13px;color:#2d3444}
+  #kwHitModal .kw-hit-box-head .btn-icon{margin-left:auto}
+  #kwHitModal img{max-width:100%;max-height:78vh;object-fit:contain;border-radius:8px;border:1px solid var(--line);background:#111}
 </style>
 
 <style id="embedModeStyle">
@@ -935,10 +961,17 @@ body.embed-mode.chatadmin-mode .field input,body.embed-mode.chatadmin-mode input
                   </div>
                   <div class="kw-meta"><span>2~8 个汉字 · 回车添加，词条右侧「＋ 动作」可多选</span><span id="recKwCount">0 / 8</span></div>
                   <div class="kw-cd-row" title="同一关键词连续命中时，冷却期内只触发一次"><span>全局冷却</span><input id="recKwCooldown" type="number" min="1" max="60" value="3" disabled><span>秒</span><span class="hint">同一词冷却期内不重复触发</span></div>
+                  <div class="kw-sens-row" title="灵敏度 0~100：越高越容易命中（阈值越低，可能把别的词误判进来）；越低越严格（可能漏词）。默认 50。"><span>灵敏度</span><input id="recKwSens" type="range" min="0" max="100" step="5" value="50" disabled><span class="kw-sens-val" id="recKwSensVal">50</span></div>
+                  <div class="kw-sens-hint">越高越灵敏：不容易漏掉关键词，但可能把别的词误识别抓拍；越低越严格（默认 50）。</div>
                   <div class="kw-msg" id="recKwMsg"></div>
                 </div>
                 <button class="btn btn-outline btn-sm kw-test" id="recKwTest" disabled>🎧 测试关键词（新标签页）</button>
                 <div class="kw-test-hint" id="recKwTestHint">点击后新开标签页并调用本机麦克风，喊出关键词被识别到就会高亮；模型约 18MB，首次加载稍慢，音频只在本机处理、不上传。</div>
+                <div class="kw-hits-wrap">
+                  <div class="kw-hits-head"><b>📋 触发记录</b><span class="kw-hits-count" id="recKwHitCount"></span><button type="button" class="btn btn-outline btn-sm" id="recKwHitRefresh">刷新</button></div>
+                  <div class="kw-hits" id="recKwHits"><div class="kw-empty">暂无触发记录</div></div>
+                  <div class="kw-test-hint">每次命中自动上报：最近约 4 秒音频片段 + 触发瞬间屏幕截图，均以本设备名义存档（仅后台可看）。</div>
+                </div>
               </div>
               <div class="rd-sec" data-sec="autoHide">
                 <h4 class="rd-sec-title">程序自动隐藏 <span class="tip-q" data-tip="autohide">?</span></h4>
@@ -1140,6 +1173,15 @@ body.embed-mode.chatadmin-mode .field input,body.embed-mode.chatadmin-mode input
     <div class="modal-head"><b id="recPrevTitle">记录预览</b>
       <button type="button" class="btn-icon" id="recPrevClose" aria-label="关闭">✕</button></div>
     <div id="recPreviewBody"></div>
+  </div>
+</div>
+
+<!-- 语音触发截图预览弹层 -->
+<div class="modal-mask" id="kwHitModal">
+  <div class="kw-hit-box">
+    <div class="kw-hit-box-head"><span class="kw-hit-badge">🎙 语音触发</span><b id="kwHitModalTitle">触发截图</b>
+      <button type="button" class="btn-icon" id="kwHitModalClose" aria-label="关闭">✕</button></div>
+    <img id="kwHitModalImg" src="" alt="触发截图">
   </div>
 </div>
 
@@ -2036,7 +2078,7 @@ function defaultRecSettings(){
     timestampOverlay:{enabled:true,style:'classic',position:'tl',fontSize:24,color:'white'},
     systemAudio:{enabled:true,device:''},
     fileAuto:{enabled:true,formats:[],keepDays:7},
-    keywordDetect:{enabled:false,cooldownSec:3,keywords:[],entries:[]},
+    keywordDetect:{enabled:false,cooldownSec:3,sensitivity:50,keywords:[],entries:[]},
     autoHideEnabled:true,autoHideSec:5,trayVisible:true};
 }
 function mergeRecSettings(raw){
@@ -2048,7 +2090,9 @@ function mergeRecSettings(raw){
   const fa=Object.assign({},base.fileAuto,(raw&&raw.fileAuto)||{});
   const kdRaw=(raw&&raw.keywordDetect&&typeof raw.keywordDetect==='object')?raw.keywordDetect:{};
   const kdEnts=recKdNormList((Array.isArray(kdRaw.entries)&&kdRaw.entries.length)?kdRaw.entries:kdRaw.keywords);
-  const kd={enabled:kdRaw.enabled===true,cooldownSec:Math.max(1,Math.min(60,Math.round(Number(kdRaw.cooldownSec)||3))),keywords:kdEnts.filter(e=>e.enabled!==false).map(e=>e.word),entries:kdEnts};
+  const kdSensRaw=Number(kdRaw.sensitivity);
+  const kdSens=Number.isFinite(kdSensRaw)?Math.max(0,Math.min(100,Math.round(kdSensRaw))):50;
+  const kd={enabled:kdRaw.enabled===true,cooldownSec:Math.max(1,Math.min(60,Math.round(Number(kdRaw.cooldownSec)||3))),sensitivity:kdSens,keywords:kdEnts.filter(e=>e.enabled!==false).map(e=>e.word),entries:kdEnts};
   const o=Object.assign(base,raw||{});
   o.perfGuard=pg;
   o.autoCapture=ac;
@@ -2162,9 +2206,12 @@ async function openRecDevice(id){
     // 重置文件区状态
     REC_FILES=[];REC_CAL_YM='';REC_CAL_DAY='';
     $('recFileList')._sig='';
+    REC_KW_HITS=[];REC_KW_HITS_FOR='';REC_KW_HITS_SIG='';
+    renderRecKwHits();
     setRecView('calendar');
     renderRecSettings();
     await loadRecFiles(id);
+    loadRecKwHits(true);
     loadDeviceFiles(id);
   }catch(e){toast('打开设备失败：'+e.message);}
 }
@@ -2326,18 +2373,22 @@ function recKdNormList(rawList){
 function recKdNorm(k){
   const o=(k&&typeof k==='object')?k:{};
   const cd=Math.max(1,Math.min(60,Math.round(Number(o.cooldownSec)||3)));
+  const snRaw=Number(o.sensitivity);
+  const sn=Number.isFinite(snRaw)?Math.max(0,Math.min(100,Math.round(snRaw))):50;
   const src=(Array.isArray(o.entries)&&o.entries.length)?o.entries:o.keywords;
   return {
     enabled:o.enabled===true,
     cooldownSec:cd,
+    sensitivity:sn,
     entries:recKdNormList(src).map(e=>({word:e.word,enabled:e.enabled,actions:e.actions.slice(),phonetic:e.phonetic}))
   };
 }
 function recKd(){
-  if(!REC_SETTINGS.keywordDetect||typeof REC_SETTINGS.keywordDetect!=='object')REC_SETTINGS.keywordDetect={enabled:false,cooldownSec:3,keywords:[],entries:[]};
+  if(!REC_SETTINGS.keywordDetect||typeof REC_SETTINGS.keywordDetect!=='object')REC_SETTINGS.keywordDetect={enabled:false,cooldownSec:3,sensitivity:50,keywords:[],entries:[]};
   const kd=REC_SETTINGS.keywordDetect;
   kd.enabled=kd.enabled===true;
   kd.cooldownSec=Math.max(1,Math.min(60,Math.round(Number(kd.cooldownSec)||3)));
+  { const v=Number(kd.sensitivity); kd.sensitivity=Number.isFinite(v)?Math.max(0,Math.min(100,Math.round(v))):50; }
   const src=(Array.isArray(kd.entries)&&kd.entries.length)?kd.entries:kd.keywords;
   kd.entries=recKdNormList(src);
   // 旧字段 keywords 保持为“启用词的字符串数组”，保证旧版设备（v1.0.10）仍能解析云端设置
@@ -2389,6 +2440,9 @@ function renderKeywordDetect(){
   const cnt=$('recKwCount');if(cnt)cnt.textContent=kd.entries.length+' / '+REC_KW_MAX;
   const cd=$('recKwCooldown');
   if(cd){cd.disabled=!on;if(document.activeElement!==cd)cd.value=kd.cooldownSec;}
+  const sens=$('recKwSens'),sensVal=$('recKwSensVal');
+  if(sens){sens.disabled=!on;if(document.activeElement!==sens)sens.value=kd.sensitivity;}
+  if(sensVal)sensVal.textContent=String(kd.sensitivity);
   const inp=$('recKwInput'),add=$('recKwAdd');
   if(inp){
     inp.disabled=!on||kd.entries.length>=REC_KW_MAX;
@@ -2433,11 +2487,92 @@ function recKwTestOpen(){
   if(!kd.enabled){toast('请先开启关键词检测');return;}
   const words=kd.entries.filter(e=>e.enabled!==false).map(e=>e.word);
   if(!words.length){recKwMsg('请先添加至少一个启用的关键词再测试');return;}
-  const url='/kws-test.html?kw='+encodeURIComponent(words.join(','));
+  const url='/kws-test.html?kw='+encodeURIComponent(words.join(','))+'&sens='+encodeURIComponent(kd.sensitivity);
   const w=window.open(url,'_blank');
   if(w){ try{ w.opener=null; }catch(e){} }
   else toast('未能打开新标签页：请检查浏览器是否拦截弹窗');
 }
+
+/* ===== 语音触发记录（每次关键词命中自动上报：音频片段 + 屏幕截图） ===== */
+let REC_KW_HITS=[],REC_KW_HITS_FOR='',REC_KW_HITS_SIG='';
+function kwHitDir(p){p=String(p||'');const i=p.lastIndexOf('/');return i>0?p.slice(0,i):'';}
+async function loadRecKwHits(force){
+  if(!sb||!REC_CUR)return;
+  const box=$('recKwHits');
+  try{
+    const {data,error}=await sb.from('recorder_kws_hits')
+      .select('id,keyword,actions,hit_at,audio_path,image_path,app_ver')
+      .eq('device_id',REC_CUR.id).order('hit_at',{ascending:false}).limit(30);
+    if(error)throw error;
+    const rows=data||[];
+    const sig=REC_CUR.id+'|'+JSON.stringify(rows);
+    if(!force&&sig===REC_KW_HITS_SIG&&REC_KW_HITS_FOR===REC_CUR.id)return;
+    const old=new Map(REC_KW_HITS.map(h=>[String(h.id),h]));
+    rows.forEach(r=>{const o=old.get(String(r.id));if(o){r._audioUrl=o._audioUrl;r._imgUrl=o._imgUrl;r._files=o._files;}});
+    REC_KW_HITS=rows;REC_KW_HITS_SIG=sig;REC_KW_HITS_FOR=REC_CUR.id;
+    renderRecKwHits();
+  }catch(e){
+    if(box)box.innerHTML='<div class="kw-empty">触发记录加载失败：'+esc((e&&e.message)||e)+'</div>';
+  }
+}
+function renderRecKwHits(){
+  const box=$('recKwHits');if(!box)return;
+  const cnt=$('recKwHitCount');
+  if(cnt)cnt.textContent=REC_KW_HITS.length?('最近 '+REC_KW_HITS.length+' 条'):'';
+  if(!REC_KW_HITS.length){
+    box.innerHTML='<div class="kw-empty">暂无触发记录：设备开启关键词检测并命中后，这里会自动列出每次触发的音频片段与时间。</div>';
+    return;
+  }
+  box.innerHTML=REC_KW_HITS.map(h=>{
+    const acts=(h.actions||[]).map(a=>(REC_KW_ACT_MAP[a]&&REC_KW_ACT_MAP[a].n)||a);
+    return '<div class="kw-hit" data-kwh="'+h.id+'">'+
+      '<div class="kw-hit-head"><span class="kw-hit-badge">🎙 语音触发</span><span class="kw-hit-word" title="'+esc(h.keyword||'')+'">'+esc(h.keyword||'—')+'</span>'+
+      '<span class="kw-hit-time">'+recFmtTime(h.hit_at)+'</span></div>'+
+      '<div class="kw-hit-sub">动作：'+esc(acts.join('、')||'仅记录')+(h.app_ver?' · v'+esc(h.app_ver):'')+'</div>'+
+      '<div class="kw-hit-tools">'+
+      (h.audio_path?'<button type="button" class="rec-mini" data-kwh-audio="'+h.id+'">▶ 播放音频片段</button>':'<span class="kw-hit-sub">无音频片段</span>')+
+      (h.image_path?'<button type="button" class="rec-mini" data-kwh-img="'+h.id+'">🖼 查看对应图片</button>':'')+
+      '</div>'+
+      (h._audioUrl?'<audio controls autoplay src="'+esc(h._audioUrl)+'" style="width:100%;height:30px;margin-top:6px"></audio>':'')+
+    '</div>';
+  }).join('');
+}
+async function kwHitEnsureFiles(h){
+  if(h._files)return h._files;
+  const dir=kwHitDir(h.image_path||h.audio_path);
+  if(!dir)throw new Error('记录缺少文件路径');
+  const res=await adminWrite('recorder_preview',{path:dir});
+  if(!res||!res.ok)throw new Error((res&&res.error)||'获取预览文件失败');
+  const map={};(res.files||[]).forEach(f=>{map[f.name]=f.url;});
+  h._files=map;
+  const pick=re=>Object.keys(map).find(n=>re.test(n));
+  const an=pick(/\.(wav|mp3|m4a|ogg|opus)$/i),im=pick(/\.(png|jpg|jpeg|webp)$/i);
+  if(an&&!h._audioUrl)h._audioUrl=map[an];
+  if(im&&!h._imgUrl)h._imgUrl=map[im];
+  return map;
+}
+$('recKwHits').onclick=async e=>{
+  const ab=e.target.closest('[data-kwh-audio]'),ib=e.target.closest('[data-kwh-img]');
+  if(!ab&&!ib)return;
+  const id=ab?ab.getAttribute('data-kwh-audio'):ib.getAttribute('data-kwh-img');
+  const h=REC_KW_HITS.find(x=>String(x.id)===String(id));
+  if(!h)return;
+  try{
+    await kwHitEnsureFiles(h);
+    if(ab){ if(h._audioUrl){renderRecKwHits();} else toast('该记录没有音频片段'); }
+    else{
+      if(h._imgUrl){
+        $('kwHitModalImg').src=h._imgUrl;
+        $('kwHitModalTitle').textContent='触发截图 · '+(h.keyword||'关键词')+' · '+recFmtTime(h.hit_at);
+        $('kwHitModal').classList.add('on');
+      }else toast('该记录没有截图');
+    }
+  }catch(err){toast('读取失败：'+((err&&err.message)||err));}
+};
+$('recKwHitRefresh').onclick=()=>{if(REC_CUR)loadRecKwHits(true);};
+$('kwHitModalClose').onclick=()=>{$('kwHitModal').classList.remove('on');$('kwHitModalImg').src='';};
+$('kwHitModal').addEventListener('click',e=>{if(e.target===$('kwHitModal')){$('kwHitModal').classList.remove('on');$('kwHitModalImg').src='';}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('kwHitModal').classList.contains('on')){$('kwHitModal').classList.remove('on');$('kwHitModalImg').src='';}});
 
 function renderRecSettings(){
   const dis=REC_SETTINGS.deviceDisabled===true;
@@ -2643,6 +2778,7 @@ function recFileHtml(r){
   if(r.segments)tags.push('<span class="rec-pill">合并 '+r.segments.length+' 段</span>');
   if(r.has_video)tags.push('<span class="rec-pill">含录像</span>');
   if(r.camera_count)tags.push('<span class="rec-pill">'+r.camera_count+' 路摄像头</span>');
+  if(String(r.note||'').indexOf('语音触发')>=0)tags.push('<span class="rec-pill kw-hit-pill">🎙 语音触发</span>');
   return '<div class="rec-file" data-id="'+r.id+'">'+
     '<div class="rf-main"><b>'+recFmtTime(r.recorded_at)+'　'+tags.join(' ')+'</b>'+
     '<small>'+recFmtSize(r.size_bytes)+' · '+esc(r.file_path)+(r.note?' · '+esc(r.note):'')+'</small></div>'+
@@ -3358,6 +3494,12 @@ $('recKwCooldown').addEventListener('change',()=>{
   kd.cooldownSec=Math.max(1,Math.min(60,Math.round(Number($('recKwCooldown').value)||3)));
   recDirty=true;renderKeywordDetect();recAutoCommit(null);
 });
+$('recKwSens').addEventListener('input',()=>{const v=$('recKwSensVal');if(v)v.textContent=String($('recKwSens').value);});
+$('recKwSens').addEventListener('change',()=>{
+  const kd=recKd();
+  kd.sensitivity=Math.max(0,Math.min(100,Math.round(Number($('recKwSens').value)||0)));
+  recDirty=true;renderKeywordDetect();recAutoCommit(null);
+});
 $('recKwList').onclick=e=>{
   const kd=recKd();if(!kd.enabled)return;
   const del=e.target.closest('[data-kw-del]');
@@ -3486,6 +3628,7 @@ setInterval(async ()=>{
       }
     }catch(_){}
     loadRecFiles(REC_CUR.id);
+    loadRecKwHits();
   }
 },5000);
 
@@ -3500,7 +3643,7 @@ const TIP_CONTENT={
   delete:{t:'数据删除',h:'云端直删：立即删除云端记录和文件。本地删除：下发指令，设备上线后执行，永久删除本地文件（不进回收站）。可按日期范围或全量操作。删除不可恢复。'},
   autohide:{t:'程序自动隐藏',h:'程序窗口显示后，若无任何鼠标/键盘操作达到设定秒数，自动隐藏回托盘（默认 5 秒）。关闭开关则永久不自动隐藏，此时下方秒数仍会保存，方便以后重新开启。由云端实时下发，程序立即应用。'},
   trayvisible:{t:'托盘显示',h:'控制程序图标是否显示在 Windows 托盘。关闭后程序立刻隐藏托盘图标；任意时刻重新开启，程序立即恢复托盘显示。程序启动与运行时都会实时拉取云端状态。'},
-  keyword:{t:'语音关键词检测',h:'默认关闭。开启后设备端使用 sherpa-onnx 本地离线识别（CRS v1.1.0+）：添加多个中文关键词（每个 2~8 个汉字，最多 8 个），每个词可点「＋ 动作」配置一个或多个动作，命中后按列表顺序依次执行（立即记录 / 仅截图 / 显示窗口 / 隐藏窗口 / 切换记录总开关 / 设备检测 / 重试上传 / 本机提示音 / 仅记录日志 / 打开记录文件夹 / 刷新文件清单）。全局冷却默认 3 秒：同一关键词冷却期内不重复触发。未配置动作的关键词命中时只记录日志。设备数秒内拉取生效。点「测试关键词」会在新标签页调用当前电脑的麦克风，加载与设备端一致的中文识别模型实时试喊，说到关键词时对应卡片会高亮并记录命中次数；测试完全在本机运行，音频不上传。'}
+  keyword:{t:'语音关键词检测',h:'默认关闭。开启后设备端使用 sherpa-onnx 本地离线识别（CRS v1.1.1+）：添加多个中文关键词（每个 2~8 个汉字，最多 8 个），每个词可点「＋ 动作」配置一个或多个动作，命中后按列表顺序依次执行（立即记录 / 仅截图 / 显示窗口 / 隐藏窗口 / 切换记录总开关 / 设备检测 / 重试上传 / 本机提示音 / 仅记录日志 / 打开记录文件夹 / 刷新文件清单）。全局冷却默认 3 秒：同一关键词冷却期内不重复触发。灵敏度 0~100（默认 50）：越高越容易命中（阈值 0.45→0.05，可能把别的词误判进来，不容易漏词）；越低越严格。每次命中设备都会自动上报一条「触发记录」，在下方列出时间与音频片段（最近约 4 秒），点击「查看对应图片」可预览触发瞬间的屏幕截图；由语音触发的记录在记录列表里也带「🎙 语音触发」标记。设备数秒内拉取生效。'}
 };
 let tipPop=null,tipCur=null;
 function closeTip(){

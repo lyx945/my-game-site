@@ -135,6 +135,17 @@ var audioCtx = null, micStream = null, procNode = null, gainNode = null, listeni
 var pendBuf = new Float32Array(0);
 var heapPtr = 0, heapCap = 0;
 
+/* 灵敏度 0~100（与设备端 kws.rs 一致）：越高阈值越低、越容易命中，可能误触发 */
+function thresholdFor(sens){ return 0.45 - (Math.max(0, Math.min(100, Number(sens) || 0)) / 100) * 0.40; }
+var SENSITIVITY = (function(){
+  var v = 50;
+  try{
+    var s = new URLSearchParams(location.search).get('sens');
+    if(s !== null && s !== '' && isFinite(Number(s))) v = Number(s);
+  }catch(e){}
+  return Math.max(0, Math.min(100, Math.round(v)));
+})();
+
 function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); }
 function fmtTime(d){ var p=function(n){return String(n).padStart(2,'0');}; return p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds()); }
 function fmtMB(n){ return (Number(n||0)/1048576).toFixed(1)+'MB'; }
@@ -369,9 +380,10 @@ function tokenizeKeyword(kw){
 }
 
 function buildKeywordsPayload(){
+  var thr = thresholdFor(SENSITIVITY).toFixed(2);
   return KEYWORDS.map(function(kw){
     var phones = tokenizeKeyword(kw);
-    return phones.join(' ') + ' @' + kw + ' :1.0 #0.25';
+    return phones.join(' ') + ' @' + kw + ' :1.0 #' + thr;
   }).join('/');
 }
 
