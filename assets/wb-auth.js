@@ -740,6 +740,11 @@
       var slotEl = typeof opts.slot === 'string' ? document.querySelector(opts.slot) : opts.slot;
       if (slotEl) { wrap.style.position = 'static'; slotEl.appendChild(wrap); } else { document.body.appendChild(wrap); }
     } else { document.body.appendChild(wrap); }
+    /* 任何挂载路径（含页面显式挂载）都在空闲时预热登录链路 */
+    if (document.readyState === 'complete') {
+      if (window.requestIdleCallback) requestIdleCallback(function () { warmLoginFlow(); }, { timeout: 4000 });
+      else setTimeout(warmLoginFlow, 1800);
+    } else setTimeout(warmLoginFlow, 1800);
     wrap.innerHTML = '<button type="button" class="wb-uni-bell" id="wbUniBell" title="通知" style="display:none">🔔<span class="wb-uni-dot" id="wbUniDot"></span></button>'
       + '<button type="button" class="wb-uni-pill" id="wbUniPill" title="账号菜单：个人主页 / 退出登录"><span class="wb-uni-av" id="wbUniAv">L</span><span class="wb-uni-name" id="wbUniName">登录</span><span style="font-size:10px;color:#b8ae9f;margin-left:-2px">▾</span></button>'
       + '<div class="wb-uni-drop" id="wbUniDrop"><div class="wb-uni-dhead"><span id="wbUniHeadTitle">消息通知</span><div class="wb-uni-tabs"><button type="button" data-bell-tab="notify" class="on">通知</button><button type="button" data-bell-tab="system">系统消息</button><button type="button" data-bell-tab="assistant">系统助手</button></div><button type="button" id="wbUniReadAll">全部已读</button></div>'
