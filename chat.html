@@ -374,6 +374,20 @@ try{var __ks=[];for(var __i=0;__i<localStorage.length;__i++){var __k=localStorag
   .composer textarea:focus{border-color:var(--brand-2);background:#fff}
   .ai-balance{font-size:11px;font-weight:600;color:var(--brand);background:var(--brand-soft);border:1px solid var(--brand-2);border-radius:10px;padding:3px 8px;white-space:nowrap;cursor:pointer}
   .ai-balance:hover{background:var(--brand-2);color:#fff}
+  .ai-toolbar{display:none;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 12px;border-top:1px solid var(--line);background:var(--panel);font-size:11.5px}
+  .ai-toolbar.on{display:flex}
+  .ai-tgl{border:1px solid var(--line);background:var(--panel-2);color:var(--muted);border-radius:8px;padding:4px 9px;font-size:11.5px;cursor:pointer;white-space:nowrap}
+  .ai-tgl:hover{border-color:var(--brand-2);color:var(--brand)}
+  .ai-tgl.on{background:var(--brand-soft);border-color:var(--brand-2);color:var(--brand);font-weight:600}
+  .ai-toolbar select{border:1px solid var(--line);background:var(--panel-2);color:var(--text);border-radius:8px;padding:4px 6px;font-size:11.5px;outline:none}
+  .ai-think{margin:3px 0 8px;border:1px solid var(--line);border-radius:9px;background:var(--panel-2);padding:6px 9px;font-size:11.5px;color:var(--muted)}
+  .ai-think summary{cursor:pointer;font-weight:600;color:var(--brand);list-style:none}
+  .ai-think summary::-webkit-details-marker{display:none}
+  .ai-think summary::before{content:'▸';display:inline-block;margin-right:5px;transition:transform .15s}
+  .ai-think[open] summary::before{transform:rotate(90deg)}
+  .ai-think pre{margin:6px 0 0;white-space:pre-wrap;word-break:break-word;font-family:inherit;font-size:11.5px;line-height:1.6;max-height:220px;overflow:auto}
+  .ai-cites{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+  .ai-cite{font-size:10.5px;color:var(--brand);border:1px solid var(--line);background:var(--panel-2);border-radius:6px;padding:2px 6px;text-decoration:none;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .mention-pop{display:none;position:absolute;bottom:calc(100% + 6px);left:12px;right:12px;max-height:230px;overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.14);z-index:40}
   .mention-pop.show{display:block}
   .mention-pop .mt-item{display:flex;align-items:center;gap:9px;padding:8px 12px;cursor:pointer;border-bottom:1px solid var(--line)}
@@ -989,6 +1003,15 @@ html[data-qh-theme="dark"] .admin-head{background:#27221B;border-color:#332E26}
         <span class="grow" id="recHint">正在录音 · 最长 60 秒</span>
         <button id="recCancel" type="button">取消</button>
         <button id="recSend" class="primary" type="button">发送</button>
+      </div>
+      <div class="ai-toolbar" id="aiToolbar">
+        <button type="button" class="ai-tgl" id="aiThinkBtn" title="开启后显示深度思考过程">🧠 深度思考</button>
+        <button type="button" class="ai-tgl" id="aiSearchBtn" title="联网搜索并附引用">🌐 联网搜索</button>
+        <button type="button" class="ai-tgl" id="aiLinkBtn" title="自动阅读消息中的链接">🔗 阅读链接</button>
+        <button type="button" class="ai-tgl" id="aiFileBtn" title="上传 PDF / Word / PPT / 图片 / 文本给 DeepSeek 分析（≤20MB）">📎 上传文件</button>
+        <input type="file" id="aiFileInput" hidden accept=".pdf,.doc,.docx,.ppt,.pptx,.png,.jpg,.jpeg,.webp,.gif,.bmp,.tiff,.txt,.md,.csv,.json,.xlsx,.xls,.epub,.mobi,.py,.js,.ts,.html,.css,.java,.cpp,.c,.go,.rs,.sql">
+        <select id="aiCtxSel" title="携带多少条聊天上下文"><option value="0">仅本条</option><option value="8">上下文 8 条</option><option value="16" selected>上下文 16 条</option><option value="32">上下文 32 条</option><option value="60">上下文 60 条</option></select>
+        <select id="aiModelSel" title="模型选择（所有登录用户可用）"><option value="deepseek-flash">Flash</option><option value="deepseek-v4-pro">V4 Pro</option></select>
       </div>
       <div class="composer">
         <button class="icon-btn" id="emojiBtn" title="表情" disabled>😊</button>
@@ -3027,6 +3050,52 @@ const AI_ACCOUNT={id:AI_ID,username:'DeepSeek',role:'ai',avatar_url:'https://znq
 const MODEL_LABELS={ 'deepseek-flash':'Flash', 'deepseek-v4-pro':'V4 Pro' };
 let currentAIModel='deepseek-flash', currentAIModelLabel='Flash';
 function aiDisplayName(){return 'DeepSeek · '+(MODEL_LABELS[currentAIModel]||currentAIModelLabel||'AI');}
+// 官方客户端风格选项（所有登录用户可用，无等级限制；仅在本机保存偏好）
+const LS_AI_OPTS='qh_ai_opts_v1', LS_AI_EXTRA='qh_ai_extra_v1';
+let aiOpts={thinking:false,reasoningEffort:'high',webSearch:false,readUrl:true,contextLimit:16,model:''};
+let aiExtra={};
+try{const _o=JSON.parse(localStorage.getItem(LS_AI_OPTS)||'null');if(_o)aiOpts=Object.assign(aiOpts,_o);}catch(e){}
+try{aiExtra=JSON.parse(localStorage.getItem(LS_AI_EXTRA)||'{}')||{};}catch(e){aiExtra={};}
+function saveAIOpts(){try{localStorage.setItem(LS_AI_OPTS,JSON.stringify(aiOpts));}catch(e){}}
+function saveAIExtra(id,reasoning,cites){
+  if(!id)return;
+  aiExtra[id]={r:String(reasoning||'').slice(0,6000),c:Array.isArray(cites)?cites.slice(0,12):[]};
+  try{localStorage.setItem(LS_AI_EXTRA,JSON.stringify(Object.fromEntries(Object.entries(aiExtra).slice(-80))));}catch(e){}
+}
+function aiHeaders(){
+  return {'apikey':SUPABASE_ANON_KEY,'Authorization':'Bearer '+SUPABASE_ANON_KEY,'Content-Type':'application/json',
+    'x-crs-session':localStorage.getItem('wb_session_token')||''};
+}
+function syncAIToolbar(){
+  const box=$('aiToolbar');if(!box)return;
+  const show=!groupView&&currentPeer&&currentPeer.id===AI_ID&&isLoggedIn;
+  box.classList.toggle('on',!!show);
+  $('aiThinkBtn').classList.toggle('on',!!aiOpts.thinking);
+  $('aiSearchBtn').classList.toggle('on',!!aiOpts.webSearch);
+  $('aiLinkBtn').classList.toggle('on',!!aiOpts.readUrl);
+  if($('aiCtxSel'))$('aiCtxSel').value=String(aiOpts.contextLimit);
+  if($('aiModelSel'))$('aiModelSel').value=aiOpts.model||currentAIModel||'deepseek-flash';
+}
+function buildAIExtras(m){
+  const ex=aiExtra[m.id];if(!ex||(!ex.r&&!(ex.c&&ex.c.length)))return null;
+  const frag=document.createDocumentFragment();
+  if(ex.r){
+    const d=document.createElement('details');d.className='ai-think';
+    const s=document.createElement('summary');s.textContent='已深度思考';
+    const pre=document.createElement('pre');pre.textContent=ex.r;
+    d.append(s,pre);frag.appendChild(d);
+  }
+  if(ex.c&&ex.c.length){
+    const wrap=document.createElement('div');wrap.className='ai-cites';
+    ex.c.forEach((src,i)=>{
+      if(!src||!src.url)return;
+      const a=document.createElement('a');a.className='ai-cite';a.href=src.url;a.target='_blank';a.rel='noopener noreferrer';
+      a.textContent=(i+1)+'. '+(src.title||src.url);a.title=src.url;wrap.appendChild(a);
+    });
+    if(wrap.childNodes.length)frag.appendChild(wrap);
+  }
+  return frag;
+}
 async function loadAIModelConfig(){
   if(!sb)return;
   const {data}=await sb.from('ai_model_config').select('model_id').eq('id',1).maybeSingle();
@@ -3364,6 +3433,7 @@ function switchView(v){
   $('profileView').classList.remove('show');
   $('settingsView').classList.remove('show');
   view=v;
+  if(typeof syncAIToolbar==='function')syncAIToolbar();
   if(changed)qhAct('view_switch',{to:v});
   $('privateView').classList.toggle('hidden',v==='lobby');
   $('lobbyView').classList.toggle('hidden',v==='private');
@@ -3636,8 +3706,7 @@ async function askAILobby(question){
         };
       });
     const res=await fetch(SUPABASE_URL+'/functions/v1/ai-chat',{
-      method:'POST',
-      headers:{'apikey':SUPABASE_ANON_KEY,'Authorization':'Bearer '+SUPABASE_ANON_KEY,'Content-Type':'application/json'},
+      method:'POST',headers:aiHeaders(),
       body:JSON.stringify({
         callerId:myId,scope:'lobby',messages:msgs,
         context:{askerName:currentLobbyName()}
@@ -4367,6 +4436,7 @@ async function openChat(peer){
   $('peerName').textContent=peer.name;refreshPeerLive();setTyping(false);
   if(isAI){setProfileAvatar($('peerAvatar'),AI_ACCOUNT,'DeepSeek');$('aiBalance').style.display='';loadAIBalance();}
   else{setAvatarSmart($('peerAvatar'),peer.id,peer.name);$('aiBalance').style.display='none';}
+  syncAIToolbar();
   $('peerOnlineDot').style.display=isUserOnline(peer.id)?'':'none';
   $('msgInput').disabled=false;$('sendBtn').disabled=false;
   $('attachBtn').disabled=!canSendPrivate;$('emojiBtn').disabled=false;$('voiceBtn').disabled=!canSendPrivate;
@@ -4498,10 +4568,15 @@ function renderMessage(m){
     bubble.appendChild(buildLiveInviteCard(m));
   }else if(isVoiceMsg(m)){
     bubble.appendChild(buildVoiceNode(m));
+  }else if(m.msg_type==='ai_file'){
+    const d=document.createElement('div');d.className='msg-text';d.textContent='📄 已提交文档：'+(m.file_name||m.content||'文件');bubble.appendChild(d);
   }else if(m.msg_type==='file'&&m.file_url){
     bubble.appendChild(buildFileNode(m));
   }else{
     const t=document.createElement('div');t.className='msg-text';fillTextWithLinks(t, m.content||'');bubble.appendChild(t);
+    if(m.sender_id===AI_ID){
+      const ex=buildAIExtras(m);if(ex)bubble.insertBefore(ex,t);
+    }
   }
   const time=document.createElement('div');time.className='msg-time';
   const ts=document.createElement('span');ts.textContent=fmtTime(m.created_at);time.appendChild(ts);
@@ -4573,16 +4648,62 @@ async function loadAIBalance(){
 }
 $('aiBalance').onclick=loadAIBalance; // 点击刷新余额
 
+/* ===== DeepSeek 官方风格选项：深度思考 / 联网搜索 / 阅读链接 / 文件输入 / 上下文 / 模型 ===== */
+$('aiThinkBtn').onclick=()=>{aiOpts.thinking=!aiOpts.thinking;saveAIOpts();syncAIToolbar();toast(aiOpts.thinking?'已开启深度思考':'已关闭深度思考');};
+$('aiSearchBtn').onclick=()=>{aiOpts.webSearch=!aiOpts.webSearch;saveAIOpts();syncAIToolbar();toast(aiOpts.webSearch?'已开启联网搜索':'已关闭联网搜索');};
+$('aiLinkBtn').onclick=()=>{aiOpts.readUrl=!aiOpts.readUrl;saveAIOpts();syncAIToolbar();toast(aiOpts.readUrl?'已开启阅读链接':'已关闭阅读链接');};
+$('aiCtxSel').onchange=function(){aiOpts.contextLimit=Number(this.value)||16;saveAIOpts();toast('上下文已设为 '+this.selectedOptions[0].textContent);};
+$('aiModelSel').onchange=function(){aiOpts.model=this.value;saveAIOpts();toast('已切换模型：'+(MODEL_LABELS[this.value]||this.value));};
+$('aiFileBtn').onclick=()=>{if(!isLoggedIn){openAuthPrompt();return;}$('aiFileInput').click();};
+$('aiFileInput').onchange=async function(){
+  const f=this.files&&this.files[0];this.value='';
+  if(f)await uploadAIFile(f);
+};
+async function uploadAIFile(file){
+  if(!isLoggedIn){openAuthPrompt();return;}
+  if(file.size>20*1024*1024){toast('文件不能超过 20 MB',true);return;}
+  const btn=$('aiFileBtn'),old=btn.textContent;btn.disabled=true;btn.textContent='📎 解析中…';
+  try{
+    const fd=new FormData();fd.append('file',file,file.name);
+    const res=await fetch(SUPABASE_URL+'/functions/v1/ai-file',{
+      method:'POST',headers:{'apikey':SUPABASE_ANON_KEY,'Authorization':'Bearer '+SUPABASE_ANON_KEY,
+        'x-crs-session':localStorage.getItem('wb_session_token')||''},body:fd
+    });
+    const out=await res.json();
+    if(!out.ok||!out.file_id){toast(out.error||'文件解析失败',true);return;}
+    const room=roomIdOf(myId,AI_ID);
+    const {data,error}=await sb.from('messages').insert({
+      room_id:room,sender_id:myId,sender_nickname:myNick,receiver_id:AI_ID,
+      msg_type:'ai_file',file_url:'deepseek-file:'+out.file_id,file_name:out.filename||file.name,
+      content:out.filename||file.name
+    }).select();
+    if(error){toast('保存文件消息失败：'+error.message,true);return;}
+    (data||[]).forEach(m=>{if(!seenIds.has(m.id)){seenIds.add(m.id);renderMessage(m);}});
+    toast('已解析「'+(out.filename||file.name)+'」，正在请 DeepSeek 分析…');
+    await askAI(room);
+  }catch(e){toast('文件上传失败：'+(e.message||'网络异常'),true);}
+  finally{btn.disabled=false;btn.textContent=old;}
+}
+syncAIToolbar();
+
 // 调用 AI 并把回复写回私聊会话
 async function askAI(room){
   const hint=document.createElement('div');hint.className='sys-msg-row';
-  hint.innerHTML='<div class="sys-msg-inner">DeepSeek 正在思考…</div>';
+  hint.innerHTML='<div class="sys-msg-inner">DeepSeek '+(aiOpts.thinking?'正在深度思考…':'正在思考…')+'</div>';
   $('messages').appendChild(hint);scrollBottom(true);
   try{
+    const lim=Math.max(1,Math.min(60,Number(aiOpts.contextLimit)||16));
     const {data:hist}=await sb.from('messages').select('sender_id, content, msg_type, file_url, file_name, file_mime')
-      .eq('room_id',room).order('created_at',{ascending:true}).limit(16);
-    const msgs=(hist||[]).filter(m=>m.msg_type!=='group_invite')
+      .eq('room_id',room).order('created_at',{ascending:false}).limit(lim);
+    const msgs=(hist||[]).reverse().filter(m=>m.msg_type!=='group_invite')
       .map(m=>{
+        // DeepSeek 文件输入：上传解析后以 file_id 引用，历史消息可继续引用
+        if(m.sender_id!==AI_ID&&m.msg_type==='ai_file'&&m.file_url&&m.file_url.startsWith('deepseek-file:')){
+          return {role:'user',content:[
+            {type:'file',file_id:m.file_url.slice(14)},
+            {type:'text',text:(m.content&&!/^[\w\-. ]+$/.test(m.content)?m.content:'请阅读并分析这份文件。')}
+          ]};
+        }
         // 私聊：图片消息转成 vision 格式（文字说明 + 图片URL），让 DeepSeek 真正理解
         if(m.sender_id!==AI_ID&&m.msg_type==='file'&&m.file_url&&isImageMsg(m)){
           return {role:'user',content:[
@@ -4590,23 +4711,38 @@ async function askAI(room){
             {type:'image_url',image_url:{url:m.file_url}}
           ]};
         }
-        return {role:m.sender_id===AI_ID?'assistant':'user',content:m.content};
+        const o={role:m.sender_id===AI_ID?'assistant':'user',content:m.content};
+        const ex=aiExtra[m.id];
+        if(m.sender_id===AI_ID&&ex&&ex.r)o.reasoning_content=ex.r;
+        return o;
       });
     const res=await fetch(SUPABASE_URL+'/functions/v1/ai-chat',{
-      method:'POST',
-      headers:{'apikey':SUPABASE_ANON_KEY,'Authorization':'Bearer '+SUPABASE_ANON_KEY,'Content-Type':'application/json'},
-      body:JSON.stringify({callerId:myId,scope:'private',messages:msgs,context:{askerName:myNick}})
+      method:'POST',headers:aiHeaders(),
+      body:JSON.stringify(Object.assign({callerId:myId,scope:'private',messages:msgs,context:{askerName:myNick},
+        thinking:!!aiOpts.thinking,reasoningEffort:aiOpts.reasoningEffort||'high',
+        webSearch:!!aiOpts.webSearch,readUrl:!!aiOpts.readUrl,contextLimit:lim},
+        aiOpts.model?{model:aiOpts.model}:{}))
     });
     const out=await res.json();
     hint.remove();
-    qhAct('ai_call',{scope:'private',ctx:msgs.length,ok:!!out.ok,status:res.status});
+    qhAct('ai_call',{scope:'private',ctx:msgs.length,ok:!!out.ok,status:res.status,think:!!aiOpts.thinking,search:!!aiOpts.webSearch});
     if(!out.ok){toast(out.error||'AI 回复失败');return;}
     const {data,error}=await sb.from('messages').insert({
       room_id:room,sender_id:AI_ID,sender_nickname:aiDisplayName(),
-      receiver_id:myId,content:String(out.content).slice(0,2000)
+      receiver_id:myId,content:String(out.content||'').slice(0,6000)
     }).select();
     if(error){toast('保存 AI 回复失败：'+error.message);return;}
-    (data||[]).forEach(m=>{if(!seenIds.has(m.id)){seenIds.add(m.id);renderMessage(m);}});
+    (data||[]).forEach(m=>{
+      if(!seenIds.has(m.id)){
+        seenIds.add(m.id);
+        const ann=Array.isArray(out.annotations)?out.annotations:[];
+        const cites=ann.length
+          ? ann.map(a=>{const u=a&&a.url_citation;const s=(out.sources||[]).find(x=>x.url===u&&x.url);return {url:u&&u.url,title:(s&&s.title)||(u&&u.title)||(u&&u.url)||''};}).filter(x=>x.url)
+          : (out.sources||[]).slice(0,8);
+        saveAIExtra(m.id,out.reasoning_content,cites);
+        renderMessage(m);
+      }
+    });
     scrollBottom(true);
   }catch(e){qhAct('ai_fail',{scope:'private',msg:(e&&e.message)||''});hint.remove();console.error('[askAI]',e);toast('AI 回复失败：'+(e.message||'网络异常'));}
 }
@@ -4636,8 +4772,7 @@ async function askAIGroup(question){
       return {name:nm,role};
     });
     const res=await fetch(SUPABASE_URL+'/functions/v1/ai-chat',{
-      method:'POST',
-      headers:{'apikey':SUPABASE_ANON_KEY,'Authorization':'Bearer '+SUPABASE_ANON_KEY,'Content-Type':'application/json'},
+      method:'POST',headers:aiHeaders(),
       body:JSON.stringify({
         callerId:myId,scope:'group',messages:msgs,
         context:{groupName:currentGroup.name,groupNo:currentGroup.group_no,members,askerName:myNick}
@@ -5831,8 +5966,8 @@ async function summarizeCurrentChat(seedMsg){
   modal.classList.add('show');
   try{
     const res=await fetch(SUPABASE_URL+'/functions/v1/ai-chat',{
-      method:'POST',headers:{'apikey':SUPABASE_ANON_KEY,'Authorization':'Bearer '+SUPABASE_ANON_KEY,'Content-Type':'application/json'},
-      body:JSON.stringify({callerId:myId,scope:groupView?'group':'private',messages:[{role:'user',content:promptText}],context:{askerName:myNick,groupName:label,groupNo:(currentGroup&&currentGroup.group_no)||''}})
+      method:'POST',headers:aiHeaders(),
+      body:JSON.stringify({callerId:myId,scope:groupView?'group':'private',messages:[{role:'user',content:promptText}],context:{askerName:myNick,groupName:label,groupNo:(currentGroup&&currentGroup.group_no)||''},model:aiOpts.model||undefined})
     });
     const out=await res.json();
     if(out&&out.ok){$('aiSummaryBody').textContent=out.content||'（无摘要内容）';qhAct('ai_summary_ok',{len:rows.length});}
