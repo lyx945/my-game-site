@@ -817,6 +817,7 @@
 .lb-claim{margin:8px 0;padding:10px 12px;border:1px solid rgba(216,180,108,.5);border-radius:10px;background:rgba(216,180,108,.12);color:#f0d48a;font-size:13px;display:none;text-align:center}
 .lb-claim button{margin-left:8px;padding:4px 12px;border-radius:8px;border:none;background:#d8b46c;color:#1b1612;font-weight:700;cursor:pointer}
 </style>
+<link rel="preconnect" href="https://znqiksqldqthcnlbrwzi.supabase.co" crossorigin><link rel="dns-prefetch" href="https://znqiksqldqthcnlbrwzi.supabase.co"><style>.skel-box{padding:12px;display:flex;flex-direction:column;gap:9px}.skel-line{display:block;height:12px;border-radius:6px;background:linear-gradient(90deg,rgba(168,133,61,.14) 25%,rgba(168,133,61,.28) 50%,rgba(168,133,61,.14) 75%);background-size:220% 100%;animation:skelsh 1.2s linear infinite}@keyframes skelsh{from{background-position:100% 0}to{background-position:-120% 0}}@media(prefers-reduced-motion:reduce){.skel-line{animation:none}}</style><script src="/assets/wb-preload.js" defer></script>
 </head>
 <body>
 <!-- 设备警示弹层（仅命中特定指纹时显示） -->
@@ -975,7 +976,7 @@
     </div>
 
 <!-- v1.2 背景音乐：同目录独立文件，相对路径，同源无 CORS；loop 循环，play() 时才加载 -->
-<audio id="bgm-audio" src="./bgm.mp3" loop preload="none"></audio>
+<audio id="bgm-audio" src="./bgm.mp3" loop preload="metadata"></audio>
 <div id="app">
   <div id="stage-wrap">
     <canvas id="game"></canvas>

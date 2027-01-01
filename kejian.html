@@ -1135,6 +1135,7 @@ html.kj-fport .f-rotate small{display:block;margin-top:6px;color:rgba(255,255,25
 html.kj-fport .fight{inset:auto;top:50%;left:50%;width:100vh;height:100vw;transform:translate(-50%,-50%) rotate(90deg)}
 html.kj-fport .fight .f-rotate{display:none !important}
 </style>
+<link rel="preconnect" href="https://znqiksqldqthcnlbrwzi.supabase.co" crossorigin><link rel="dns-prefetch" href="https://znqiksqldqthcnlbrwzi.supabase.co"><style>.skel-box{padding:12px;display:flex;flex-direction:column;gap:9px}.skel-line{display:block;height:12px;border-radius:6px;background:linear-gradient(90deg,rgba(168,133,61,.14) 25%,rgba(168,133,61,.28) 50%,rgba(168,133,61,.14) 75%);background-size:220% 100%;animation:skelsh 1.2s linear infinite}@keyframes skelsh{from{background-position:100% 0}to{background-position:-120% 0}}@media(prefers-reduced-motion:reduce){.skel-line{animation:none}}</style><script src="/assets/wb-preload.js" defer></script>
 </head>
 <body>
 <!-- 幻灯片源（隐藏，按需克隆） -->
@@ -1490,11 +1491,11 @@ html.kj-fport .fight .f-rotate{display:none !important}
 <div id="toasts" aria-live="polite"></div>
 
 <!-- 内置录音（src 由构建脚本注入为 data URL） -->
-<audio id="rec1" preload="none"></audio>
-<audio id="rec1h" preload="none"></audio>
-<audio id="rec2" preload="none"></audio>
-<audio id="rec3" preload="none"></audio>
-<audio id="rec4" preload="none"></audio>
+<audio id="rec1" preload="metadata"></audio>
+<audio id="rec1h" preload="metadata"></audio>
+<audio id="rec2" preload="metadata"></audio>
+<audio id="rec3" preload="metadata"></audio>
+<audio id="rec4" preload="metadata"></audio>
 <input type="file" id="recFile" accept="audio/*" hidden>
 
 <script>
@@ -4729,9 +4730,9 @@ html.kj-fport .fight .f-rotate{display:none !important}
   <div class="kj-nysec">
     <h2>🏮 在元旦晚会上，这款游戏受到了大家的追捧 🏮</h2>
     <div class="kj-nygrid">
-      <figure class="kj-nyfig"><img src="/assets/kejian-ny-261.jpg" alt="主持人介绍游戏中" loading="lazy"><figcaption>主持人介绍游戏中</figcaption></figure>
-      <figure class="kj-nyfig"><img src="/assets/kejian-ny-263.jpg" alt="元旦晚会现场" loading="lazy"></figure>
-      <figure class="kj-nyfig"><img src="/assets/kejian-ny-264.jpg" alt="四位同学进行激情玩耍" loading="lazy"><figcaption>四位同学进行激情玩耍</figcaption></figure>
+      <figure class="kj-nyfig"><img src="/assets/kejian-ny-261.jpg" alt="主持人介绍游戏中" decoding="async"><figcaption>主持人介绍游戏中</figcaption></figure>
+      <figure class="kj-nyfig"><img src="/assets/kejian-ny-263.jpg" alt="元旦晚会现场" decoding="async"></figure>
+      <figure class="kj-nyfig"><img src="/assets/kejian-ny-264.jpg" alt="四位同学进行激情玩耍" decoding="async"><figcaption>四位同学进行激情玩耍</figcaption></figure>
     </div>
   </div>
   <div class="kj-foot">主要开发者：苏泊睿 · 张梓焱　|　部署与账号体系：<a href="/" target="_blank" rel="noopener">303329.xyz</a> · 刘易轩<br>建议电脑端全屏体验 · 手机横屏游玩更爽</div>

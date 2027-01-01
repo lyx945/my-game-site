@@ -583,6 +583,7 @@ footer{border-top:1px solid var(--border);padding:2.5rem 0}
   border:1px dashed color-mix(in oklab,var(--gold) 22%,var(--border));border-radius:1rem}
 @media(max-width:640px){.notice-item{padding:1.1rem 1.05rem}.notice-item .ni-title{font-size:1rem}}
 </style>
+<link rel="preconnect" href="https://znqiksqldqthcnlbrwzi.supabase.co" crossorigin><link rel="dns-prefetch" href="https://znqiksqldqthcnlbrwzi.supabase.co"><style>.skel-box{padding:12px;display:flex;flex-direction:column;gap:9px}.skel-line{display:block;height:12px;border-radius:6px;background:linear-gradient(90deg,rgba(168,133,61,.14) 25%,rgba(168,133,61,.28) 50%,rgba(168,133,61,.14) 75%);background-size:220% 100%;animation:skelsh 1.2s linear infinite}@keyframes skelsh{from{background-position:100% 0}to{background-position:-120% 0}}@media(prefers-reduced-motion:reduce){.skel-line{animation:none}}</style><script src="/assets/wb-preload.js" defer></script> <link rel="preload" as="image" href="/assets/lyx-hero-orb.jpg" fetchpriority="high">
 </head>
 <body>
 <div id="aura" aria-hidden="true"><canvas></canvas><div class="ring"></div><div class="dot"></div></div>
@@ -673,7 +674,7 @@ footer{border-top:1px solid var(--border);padding:2.5rem 0}
         <p class="note">这里会同步发布站点的更新、活动与须知，按时间倒序排列。</p>
       </div>
       <div id="noticeList" class="notice-list">
-        <div class="notice-empty">加载中…</div>
+        <div class="skel-box" aria-label="加载中"><span class="skel-line" style="width:72%"></span><span class="skel-line" style="width:94%"></span><span class="skel-line" style="width:56%"></span></div>
       </div>
     </div>
   </section>
@@ -873,7 +874,7 @@ footer{border-top:1px solid var(--border);padding:2.5rem 0}
         <div class="dp-grid" id="dpGrid"></div>
       </div>
       <div class="d-video" id="dVideo" hidden>
-        <video id="dVideoEl" muted playsinline preload="none" controls controlslist="nodownload"></video>
+        <video id="dVideoEl" muted playsinline preload="metadata" controls controlslist="nodownload"></video>
         <p class="dv-cap" id="dVideoCap"></p>
       </div>
       <div class="d-cta"><a class="btn-gold" href="#about-site" id="dCta"><span id="dCtaText">洽谈类似项目</span>
@@ -935,9 +936,9 @@ document.documentElement.classList.add('js');
 var EMAIL = '2442311042@qq.com';
 var IMG = {
   aurora:'/assets/chat-tool.png',
-  orbit:'/assets/watermelon-game.png',
+  orbit:'/assets/watermelon-game.webp',
   muse:'/assets/lyx-cover-muse.jpg',
-  xingjie:'/assets/xingjie-cover.png'
+  xingjie:'/assets/xingjie-cover.webp'
 };
 /* 详情页轮播：两个自研项目的展示图 */
 var P_BASE = '/assets/';
@@ -960,7 +961,7 @@ var PROJECTS = [
      {src:GAME_IMG[2],label:'班级排行榜 · 课间竞技'}
    ]},
   {id:'badge',index:'03',title:'包九十五中校徽 · 3D 打印实践',client:'包头九十五中 · 社会实践',category:'3D 打印',year:'2026',creator:'黄锦铭 刘易轩',cover:P_BASE+'school-badge-preview.jpg',tags:['3D 建模','3D 打印','校徽设计'],desc:'数字建模勾勒校徽轮廓，3D 打印赋予它实体温度。与同伴一同抠图、建模型、调试打印，在社会实践课堂解锁三维设计技能，让属于包头九十五中的标志落地成型，这份亲手做出来的作品，就是最好的实践纪念。',role:'三维建模 / 3D 打印 / 实践记录',model:P_BASE+'school-badge.glb',modelPals:true,gallery:[{src:P_BASE+'school-badge-preview.jpg',label:'成品预览'},{src:P_BASE+'badge-sketchup.jpg',label:'SketchUp 建模过程'}]},
-  {id:'duofangge',index:'04',title:'躲方格 2024 · 我的第一个游戏',client:'个人项目 · 初二',category:'网页游戏',year:'2024',creator:'刘易轩',cover:P_BASE+'duofangge-cover.png',tags:['网页小游戏','编程猫','童年回忆'],desc:'2024 年读初二时，用编程猫搭出的第一个完整小游戏。当时的积木编程极大地吸引了我，后来把作品导出成 HTML，保留下基本玩法供大家游玩。功能简单，却承载着我满满的回忆。',role:'积木编程 / 游戏设计 / 童年记录',link:'https://303329.xyz/duofangge/dfg2024.html'},
+  {id:'duofangge',index:'04',title:'躲方格 2024 · 我的第一个游戏',client:'个人项目 · 初二',category:'网页游戏',year:'2024',creator:'刘易轩',cover:P_BASE+'duofangge-cover.webp',tags:['网页小游戏','编程猫','童年回忆'],desc:'2024 年读初二时，用编程猫搭出的第一个完整小游戏。当时的积木编程极大地吸引了我，后来把作品导出成 HTML，保留下基本玩法供大家游玩。功能简单，却承载着我满满的回忆。',role:'积木编程 / 游戏设计 / 童年记录',link:'https://303329.xyz/duofangge/dfg2024.html'},
   {id:'xingjie',index:'05',title:'星界审判：自由意志的曙光',client:'个人项目 · 编程猫',category:'网页游戏',year:'2024',creator:'一抹晨曦',cover:IMG.xingjie,tags:['剧情冒险','战斗系统','多结局'],desc:'一款用编程猫开发的剧情冒险游戏。在审判者与玩家的博弈中，探索神秘森林、穿越梦幻星空，每一次对话与选择都在推动剧情、改写属于自己的结局。',role:'剧情设计 / 游戏开发 / 美术整合',link:'https://303329.xyz/xingjie/index.html',
    gallery:[
      {src:XJ_IMG[0],label:'审判者 · 红色竞技场'},
@@ -983,9 +984,9 @@ var PROJECTS = [
      {src:LIVE_IMG[1],label:'弹幕流动 · 实时互动'},
      {src:LIVE_IMG[2],label:'全屏与画中画 · 自由切换'}
    ]},
-  {id:'snake',index:'08',title:'超级贪吃蛇 · 班级头像版',client:'12 班同学',category:'网页游戏',year:'2026',creator:'刘易轩',cover:P_BASE+'snake-cover.png',tags:['贪吃蛇','头像蛇身','课间竞技'],desc:'把贪吃蛇玩成一场班级点名：每一节蛇身都是一位同学的头像，吃到谁就带着谁一起跑。撞墙或咬到自己就结束，每吃五个还会提速——课间十分钟刚好来一局。',role:'游戏设计 / 前端开发',link:'https://303329.xyz/snake.html',
+  {id:'snake',index:'08',title:'超级贪吃蛇 · 班级头像版',client:'12 班同学',category:'网页游戏',year:'2026',creator:'刘易轩',cover:P_BASE+'snake-cover.webp',tags:['贪吃蛇','头像蛇身','课间竞技'],desc:'把贪吃蛇玩成一场班级点名：每一节蛇身都是一位同学的头像，吃到谁就带着谁一起跑。撞墙或咬到自己就结束，每吃五个还会提速——课间十分钟刚好来一局。',role:'游戏设计 / 前端开发',link:'https://303329.xyz/snake.html',
    gallery:[
-     {src:P_BASE+'snake-cover.png',label:'74 位同学 · 连成一条蛇'}
+     {src:P_BASE+'snake-cover.webp',label:'74 位同学 · 连成一条蛇'}
    ]}
 ];
 var FILTERS = ['全部','网站与工具','网页游戏','3D 打印'];
@@ -1235,7 +1236,7 @@ function renderWorks(instant){
     card.style.setProperty('--rd',(i%2)*120+'ms');
     card.setAttribute('data-cursor','view');
     card.innerHTML=
-      '<div class="work-cover"><img loading="lazy" src="'+p.cover+'" alt="'+esc(p.title)+'"/><div class="shade"></div>'+
+      '<div class="work-cover"><img decoding="async" src="'+p.cover+'" alt="'+esc(p.title)+'"/><div class="shade"></div>'+
       '<span class="badge year">'+p.year+'</span></div>'+
       '<div class="work-body"><div class="row"><h3>'+esc(p.title)+'</h3>'+
       '<svg class="arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 17L17 7M7 7h10v10"/></svg></div>'+
@@ -1327,7 +1328,7 @@ function openDialog(p){
     document.getElementById('dpTitle').textContent=p.process.title||'实践过程';
     document.getElementById('dpNote').textContent=p.process.note||'';
     document.getElementById('dpGrid').innerHTML=(p.process.items||[]).map(function(it){
-      return '<div class="dp-item"><img src="'+it.src+'" alt="'+esc(it.caption||'实践过程')+'" loading="lazy"/><div class="dp-cap">'+esc(it.caption||'')+'</div></div>';
+      return '<div class="dp-item"><img src="'+it.src+'" alt="'+esc(it.caption||'实践过程')+'" decoding="async"/><div class="dp-cap">'+esc(it.caption||'')+'</div></div>';
     }).join('');
     dp.hidden=false;
   }else{dp.hidden=true;}

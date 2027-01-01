@@ -369,6 +369,7 @@ input:disabled{opacity:.55}
 }
 
 </style>
+<link rel="preconnect" href="https://znqiksqldqthcnlbrwzi.supabase.co" crossorigin><link rel="dns-prefetch" href="https://znqiksqldqthcnlbrwzi.supabase.co"><style>.skel-box{padding:12px;display:flex;flex-direction:column;gap:9px}.skel-line{display:block;height:12px;border-radius:6px;background:linear-gradient(90deg,rgba(168,133,61,.14) 25%,rgba(168,133,61,.28) 50%,rgba(168,133,61,.14) 75%);background-size:220% 100%;animation:skelsh 1.2s linear infinite}@keyframes skelsh{from{background-position:100% 0}to{background-position:-120% 0}}@media(prefers-reduced-motion:reduce){.skel-line{animation:none}}</style><script src="/assets/wb-preload.js" defer></script>
 </head>
 <body>
 <header class="topbar">
@@ -958,7 +959,7 @@ input:disabled{opacity:.55}
   function paintFollowList(list){
     if(!list.length){$('listBody').innerHTML='<div class="empty-box" style="padding:28px">这里空空如也</div>';return;}
     $('listBody').innerHTML=list.map(function(u){
-      var av=u.avatar_url?'<img src="'+esc(u.avatar_url)+'" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover">' : esc((u.username||'U').slice(0,1).toUpperCase());
+      var av=u.avatar_url?'<img src="'+esc(u.avatar_url)+'" decoding="async" decoding="async" style="width:100%;height:100%;object-fit:cover">' : esc((u.username||'U').slice(0,1).toUpperCase());
       return '<a href="/'+esc(u.handle||'')+'" style="display:flex;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)">'+
         '<div style="width:40px;height:40px;border-radius:50%;overflow:hidden;background:var(--gold-soft);display:grid;place-items:center;color:var(--gold);font-weight:700;flex:0 0 auto">'+av+'</div>'+
         '<div style="min-width:0;flex:1"><div style="font-weight:600;font-size:14px">'+esc(u.username)+'</div><div class="hint" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(u.bio||('303号 '+u.handle))+'</div></div></a>';
@@ -1381,7 +1382,7 @@ input:disabled{opacity:.55}
 
   function renderBinds(body){
     var ov=state.overview;
-    if(!ov){body.innerHTML='<div class="empty-box">加载中…</div>';return;}
+    if(!ov){body.innerHTML='<div class="skel-box" aria-label="加载中"><span class="skel-line" style="width:72%"></span><span class="skel-line" style="width:94%"></span><span class="skel-line" style="width:56%"></span></div>';return;}
     var icons={phone:'📱',email:'📧',wechat:'💬'};
     var html='<div class="hint" style="margin-bottom:10px">绑定后，用手机号、邮箱、微信任意一种方式登录都会进入同一个账号。建议至少绑定两种，防止单一方式失效后无法找回账号。</div>';
     ov.binds.list.forEach(function(b){
@@ -1431,7 +1432,7 @@ input:disabled{opacity:.55}
 
   async function renderSecurity(body,seq){
     var ov=state.overview;
-    if(!ov){body.innerHTML='<div class="empty-box">加载中…</div>';return;}
+    if(!ov){body.innerHTML='<div class="skel-box" aria-label="加载中"><span class="skel-line" style="width:72%"></span><span class="skel-line" style="width:94%"></span><span class="skel-line" style="width:56%"></span></div>';return;}
     var html='<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">'+
       '<div class="hint" style="margin:0">当前账号的活跃登录会话，「当前设备」就是本机本次登录。</div>'+
       '<button class="btn sm danger" id="secLogoutBtn">退出本机登录</button></div>';
@@ -1502,7 +1503,7 @@ input:disabled{opacity:.55}
 
   /* ================= 全服成员与管理员申请/退回 ================= */
   function memberCardHtml(u){
-    var av = u.avatar_url ? '<img src="'+esc(u.avatar_url)+'" alt="" loading="lazy" decoding="async" width="38" height="38">' : esc((u.username||'U').slice(0,1).toUpperCase());
+    var av = u.avatar_url ? '<img src="'+esc(u.avatar_url)+'" alt="" decoding="async" decoding="async" width="38" height="38">' : esc((u.username||'U').slice(0,1).toUpperCase());
     var badge = window.wbAuth ? wbAuth.roleBadgeHtml(u.role, true) : '';
     return '<a class="mem-card" href="/'+esc(u.handle || '')+'">'+
       '<div class="mem-av">'+av+'</div>'+

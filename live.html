@@ -658,6 +658,7 @@
 }
 </style>
 <script>try{document.documentElement.dataset.qhTheme=localStorage.getItem("qh_theme_v1")==="dark"?"dark":"light";}catch(e){}</script>
+<link rel="preconnect" href="https://znqiksqldqthcnlbrwzi.supabase.co" crossorigin><link rel="dns-prefetch" href="https://znqiksqldqthcnlbrwzi.supabase.co"><style>.skel-box{padding:12px;display:flex;flex-direction:column;gap:9px}.skel-line{display:block;height:12px;border-radius:6px;background:linear-gradient(90deg,rgba(168,133,61,.14) 25%,rgba(168,133,61,.28) 50%,rgba(168,133,61,.14) 75%);background-size:220% 100%;animation:skelsh 1.2s linear infinite}@keyframes skelsh{from{background-position:100% 0}to{background-position:-120% 0}}@media(prefers-reduced-motion:reduce){.skel-line{animation:none}}</style><script src="/assets/wb-preload.js" defer></script>
 </head>
 <body>
 
@@ -1214,7 +1215,7 @@
         <span style="font-size:12px;color:var(--muted)">我发起的 + 我参与观看过的直播回放（仅主播与当场参与者可见）</span>
         <button class="btn btn-sm" id="replayRefreshBtn">刷新列表</button>
       </div>
-      <div id="replayGroups"><div class="empty-box">加载中…</div></div>
+      <div id="replayGroups"><div class="skel-box" aria-label="加载中"><span class="skel-line" style="width:72%"></span><span class="skel-line" style="width:94%"></span><span class="skel-line" style="width:56%"></span></div></div>
     </div>
     <div id="replayPlayerView" class="hidden">
       <button class="btn btn-sm" id="rpBackList">← 返回场次列表</button>

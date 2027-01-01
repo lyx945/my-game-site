@@ -887,6 +887,7 @@ html[data-qh-theme="dark"] .admin-head{background:#27221B;border-color:#332E26}
 </style>
 
 <style>.push-nudge{top:auto !important;bottom:84px !important}</style>
+<link rel="preconnect" href="https://znqiksqldqthcnlbrwzi.supabase.co" crossorigin><link rel="dns-prefetch" href="https://znqiksqldqthcnlbrwzi.supabase.co"><style>.skel-box{padding:12px;display:flex;flex-direction:column;gap:9px}.skel-line{display:block;height:12px;border-radius:6px;background:linear-gradient(90deg,rgba(168,133,61,.14) 25%,rgba(168,133,61,.28) 50%,rgba(168,133,61,.14) 75%);background-size:220% 100%;animation:skelsh 1.2s linear infinite}@keyframes skelsh{from{background-position:100% 0}to{background-position:-120% 0}}@media(prefers-reduced-motion:reduce){.skel-line{animation:none}}</style><script src="/assets/wb-preload.js" defer></script>
 </head>
 <body data-wb-reload-on-login="1">
 
@@ -1101,7 +1102,7 @@ html[data-qh-theme="dark"] .admin-head{background:#27221B;border-color:#332E26}
             <div style="font-size:11.5px;color:var(--muted);line-height:1.7;margin-bottom:10px">
               只有主播本人和参与过该场直播的账号能看到回放，其他人看不到这份列表。
             </div>
-            <div id="replayList"><div class="list-empty">加载中…</div></div>
+            <div id="replayList"><div class="skel-box" aria-label="加载中"><span class="skel-line" style="width:72%"></span><span class="skel-line" style="width:94%"></span><span class="skel-line" style="width:56%"></span></div></div>
           </div>
         </div>
       </div>
@@ -1330,7 +1331,7 @@ html[data-qh-theme="dark"] .admin-head{background:#27221B;border-color:#332E26}
     <div class="space-bar"><div class="fill" id="spaceFill" style="width:0%"></div><div class="label" id="spaceLabel">—</div></div>
     <div class="space-legend"><span>已用 <b id="spaceUsed">—</b></span><span>剩余 <b id="spaceLeft">—</b></span><span>共 1 GB</span></div>
     <div class="rank-title">📈 各对话文件占比（Top 5）</div>
-    <div id="spaceRank"><div class="list-empty">加载中…</div></div>
+    <div id="spaceRank"><div class="skel-box" aria-label="加载中"><span class="skel-line" style="width:72%"></span><span class="skel-line" style="width:94%"></span><span class="skel-line" style="width:56%"></span></div></div>
     <div class="modal-actions"><button id="spaceClose">关闭</button></div>
   </div>
 </div>
@@ -1518,9 +1519,9 @@ if (!CONFIGURED) { warnBox.hidden=false; warnBox.innerHTML='⚠️ 请替换 <co
 let createClient = null;
 // 首选本站同源 UMD（单文件、无额外 import、可被浏览器缓存）；只有失败才回退外部 CDN
 const SDK_SOURCES=[
-  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm',
+  '/assets/vendor/supabase-js@2.mjs',
   'https://esm.sh/@supabase/supabase-js@2',
-  'https://unpkg.com/@supabase/supabase-js@2/dist/module/index.js'
+  '/assets/vendor/supabase-js@2.mjs'
 ];
 function withTimeout(p,ms){
   let timer;
@@ -1848,7 +1849,7 @@ function buildDocCard(m){
 function buildFileNode(m){
   if(isImageMsg(m)){
     const img=document.createElement('img');img.className='img-thumb';img.src=m.file_url;img.alt=m.file_name||'图片';
-    img.loading='lazy';img.onerror=()=>{const s=document.createElement('span');s.textContent='🖼️ '+(m.file_name||'图片');img.replaceWith(s);};
+    img. decoding="async";img.onerror=()=>{const s=document.createElement('span');s.textContent='🖼️ '+(m.file_name||'图片');img.replaceWith(s);};
     img.onclick=()=>openImageViewer(m);
     return img;
   }
@@ -2751,7 +2752,7 @@ $('inviteSend').onclick=async()=>{
 };
 async function openJoinRequests(){
   if(!currentGroup)return;
-  const box=$('joinReqList');box.innerHTML='<div class="list-empty">加载中…</div>';
+  const box=$('joinReqList');box.innerHTML='<div class="skel-box" aria-label="加载中"><span class="skel-line" style="width:72%"></span><span class="skel-line" style="width:94%"></span><span class="skel-line" style="width:56%"></span></div>';
   $('joinReqModal').classList.add('show');
   const {data,error}=await sb.from('group_join_requests').select('*').eq('group_id',currentGroup.id).eq('status','pending');
   if(error){box.innerHTML='<div class="list-empty">加载失败</div>';return;}
@@ -3128,8 +3129,8 @@ function loadScript(url){
 async function ensurePdfLibs(){
   if(pdfLibs)return pdfLibs;
   const cdns=[
-    {h:'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',j:'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js'},
-    {h:'https://unpkg.com/html2canvas@1.4.1/dist/html2canvas.min.js',j:'https://unpkg.com/jspdf@2.5.2/dist/jspdf.umd.min.js'}
+    {h:'/assets/vendor/html2canvas@1.4.1.min.js',j:'/assets/vendor/jspdf@2.5.2.umd.min.js'},
+    {h:'/assets/vendor/html2canvas@1.4.1.min.js',j:'/assets/vendor/jspdf@2.5.2.umd.min.js'}
   ];
   for(const c of cdns){
     try{
@@ -4277,7 +4278,7 @@ async function loadMyReplays(){
   const box=$('replayList');
   if(!box)return;
   if(!isLoggedIn){box.innerHTML='<div class="list-empty">登录后可以查看自己的直播回放</div>';return;}
-  box.innerHTML='<div class="list-empty">加载中…</div>';
+  box.innerHTML='<div class="skel-box" aria-label="加载中"><span class="skel-line" style="width:72%"></span><span class="skel-line" style="width:94%"></span><span class="skel-line" style="width:56%"></span></div>';
   try{
     // 统一走服务端按场次聚合 + 批量签名（不受原先 24 个签名上限限制）
     const r=window.wbAuth?await wbAuth.api('live_replay_list',{}):{ok:false,error:'账号模块未就绪'};
@@ -5322,7 +5323,7 @@ function initMessageChanges(){
 $('spaceBtn').onclick=()=>{$('spaceModal').classList.add('show');loadSpace();};
 $('spaceClose').onclick=()=>$('spaceModal').classList.remove('show');
 async function loadSpace(){
-  $('spaceTotal').textContent='加载中…';$('spaceRank').innerHTML='<div class="list-empty">加载中…</div>';
+  $('spaceTotal').textContent='加载中…';$('spaceRank').innerHTML='<div class="skel-box" aria-label="加载中"><span class="skel-line" style="width:72%"></span><span class="skel-line" style="width:94%"></span><span class="skel-line" style="width:56%"></span></div>';
   const [privRes,lobbyRes,groupRes,groupsRes]=await Promise.all([
     sb.from('messages').select('room_id, file_size').eq('msg_type','file'),
     sb.from('public_messages').select('file_size').eq('msg_type','file'),

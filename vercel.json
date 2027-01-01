@@ -15,6 +15,22 @@
   ],
   "headers": [
     {
+      "source": "/assets/vendor/:path*",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+    },
+    {
+      "source": "/assets/npm/:path*",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+    },
+    {
+      "source": "/assets/:path*",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800, s-maxage=31536000, stale-while-revalidate=604800" }]
+    },
+    {
+      "source": "/:file(.*\\.(?:mp3|wav|ogg|m4a|aac|webp|png|jpg|jpeg|gif|svg|woff2|woff|mp4|webm))",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800, s-maxage=31536000, stale-while-revalidate=604800" }]
+    },
+    {
       "source": "/assets/avatars/:path*",
       "headers": [
         {

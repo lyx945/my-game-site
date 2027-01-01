@@ -498,6 +498,7 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
   #joystick{width:108px;height:108px;} #jsKnob{width:44px;height:44px;}
 }
 </style>
+<link rel="preconnect" href="https://znqiksqldqthcnlbrwzi.supabase.co" crossorigin><link rel="dns-prefetch" href="https://znqiksqldqthcnlbrwzi.supabase.co"><style>.skel-box{padding:12px;display:flex;flex-direction:column;gap:9px}.skel-line{display:block;height:12px;border-radius:6px;background:linear-gradient(90deg,rgba(168,133,61,.14) 25%,rgba(168,133,61,.28) 50%,rgba(168,133,61,.14) 75%);background-size:220% 100%;animation:skelsh 1.2s linear infinite}@keyframes skelsh{from{background-position:100% 0}to{background-position:-120% 0}}@media(prefers-reduced-motion:reduce){.skel-line{animation:none}}</style><script src="/assets/wb-preload.js" defer></script>
 </head>
 <body>
 <div id="splash" aria-hidden="true">
@@ -781,7 +782,7 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
       <div class="sub">公开的房间会显示在这里
         <button type="button" id="mpRefresh" class="mp-refresh">↻ 刷新</button>
       </div>
-      <div class="mp-room-list" id="mpRoomList"><div class="lb-empty">加载中…</div></div>
+      <div class="mp-room-list" id="mpRoomList"><div class="skel-box" aria-label="加载中"><span class="skel-line" style="width:72%"></span><span class="skel-line" style="width:94%"></span><span class="skel-line" style="width:56%"></span></div></div>
       <div class="mp-code-row">
         <input type="text" id="mpCode" maxlength="3" inputmode="numeric" placeholder="3 位数字房号" autocomplete="off"
                style="text-transform:uppercase;text-align:center;font-size:18px;letter-spacing:.2em;font-weight:900">
@@ -853,7 +854,7 @@ body{background:radial-gradient(1200px 820px at 50% -12%,var(--bg2) 0%,var(--bg1
       <button type="button" data-mode="classic" class="on">经典模式</button>
       <button type="button" data-mode="timed">限时模式</button>
     </div>
-    <div class="lb-list" id="lbList"><div class="lb-empty">加载中…</div></div>
+    <div class="lb-list" id="lbList"><div class="skel-box" aria-label="加载中"><span class="skel-line" style="width:72%"></span><span class="skel-line" style="width:94%"></span><span class="skel-line" style="width:56%"></span></div></div>
     <button class="btn btn-primary" id="btnLBClose">完成</button>
   </div>
 </div>
@@ -4540,7 +4541,7 @@ let mpRoomsTimer = null;
 async function mpRefreshRooms(quiet){
   const box = document.getElementById("mpRoomList");
   if(!box) return;
-  if(!quiet) box.innerHTML = '<div class="lb-empty">加载中…</div>';
+  if(!quiet) box.innerHTML = '<div class="skel-box" aria-label="加载中"><span class="skel-line" style="width:72%"></span><span class="skel-line" style="width:94%"></span><span class="skel-line" style="width:56%"></span></div>';
   // 停留在「加入」页时每 4 秒自动刷新，房主新建的房间能及时出现
   if(mpRoomsTimer) clearTimeout(mpRoomsTimer);
   if(mpStage === "join"){
@@ -4838,7 +4839,7 @@ function bgmFirstGesture(){
 /* ================== 联机：房间广播 + 远端轨迹重建 ================== */
 const MP_URL = "https://znqiksqldqthcnlbrwzi.supabase.co";
 const MP_KEY = "sb_publishable_6xDYfTT4kSIpa5uzxO3WVg_UdTHsCyg";
-const MP_SDK = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+const MP_SDK = "/assets/vendor/supabase-js@2.mjs";
 
 /* 3 位纯数字房号（000~999）；房间关闭/超时后号码自动释放，可再次分配 */
 function mpRandomCode(){
@@ -4891,9 +4892,9 @@ function mpRenderPlayers(){
   if(wait) wait.hidden = !mpReady || mpId === mpHost;
 }
 const MP_SDK_FALLBACK = [
-  "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm",
+  "/assets/vendor/supabase-js@2.mjs",
   "https://esm.sh/@supabase/supabase-js@2",
-  "https://unpkg.com/@supabase/supabase-js@2/dist/module/index.js"
+  "/assets/vendor/supabase-js@2.mjs"
 ];
 async function mpLoadSDK(){
   if(mpClient) return true;
@@ -5679,8 +5680,8 @@ async function lbLoad(){
   try{
     const c = JSON.parse(localStorage.getItem(LB_CACHE_KEY) || "null");
     if(c && c.mode === lbMode && Array.isArray(c.rows)) lbRenderRows(c.rows);
-    else box.innerHTML = '<div class="lb-empty">加载中…</div>';
-  }catch(e){ box.innerHTML = '<div class="lb-empty">加载中…</div>'; }
+    else box.innerHTML = '<div class="skel-box" aria-label="加载中"><span class="skel-line" style="width:72%"></span><span class="skel-line" style="width:94%"></span><span class="skel-line" style="width:56%"></span></div>';
+  }catch(e){ box.innerHTML = '<div class="skel-box" aria-label="加载中"><span class="skel-line" style="width:72%"></span><span class="skel-line" style="width:94%"></span><span class="skel-line" style="width:56%"></span></div>'; }
   try{
     const res = await fetch(
       LB_API + "?select=name,score,snake_len,mode&order=score.desc&limit=20",
