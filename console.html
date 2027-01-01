@@ -321,6 +321,11 @@
   .fm-th{display:grid;grid-template-columns:14px 20px 1fr 58px 66px 88px;gap:6px;padding:5px 8px;background:#f5f6fa;border-bottom:1px solid var(--line);font-size:10px;font-weight:700;color:var(--muted)}
   .fm-list{flex:1;min-height:0;overflow:auto;padding:0}
   .fm-row{display:grid;grid-template-columns:14px 20px 1fr 58px 66px 88px;gap:6px;align-items:center;padding:4px 8px;border-bottom:1px solid #f0f1f6;font-size:11px;min-height:28px}
+  .fm-exp-row{grid-template-columns:20px 20px 1fr 72px 46px 54px 74px}
+  .fm-nav-row{display:flex;align-items:center;gap:2px;padding:3px 4px;font-size:11px;min-height:24px;border-bottom:1px solid rgba(128,128,128,.07)}
+  .fm-nav-row.sel{background:rgba(168,133,61,.14)}
+  .fm-nav-tog{background:none;border:0;color:var(--muted);cursor:pointer;padding:0 2px;font-size:10px;line-height:1}
+  .fm-nav-go{background:none;border:0;color:var(--text);cursor:pointer;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;padding:0 2px}
   .fm-row:hover{background:#eef3ff}
   .fm-row.dir{background:#fafbff;cursor:pointer}
   .fm-ico{width:18px;height:18px;border-radius:3px;display:grid;place-items:center;font-size:7px;font-weight:800;color:#fff;flex:none}
@@ -1036,6 +1041,7 @@ body.embed-mode.chatadmin-mode .field input,body.embed-mode.chatadmin-mode input
                   <button class="btn btn-outline btn-sm" id="fmMkdir" title="在选中的文件夹（或 C:\）下新建文件夹">📁 新建</button>
                   <button class="btn btn-outline btn-sm" id="fmPushBtn" title="把本机文件下发到设备（默认保存到 C:\ClassRecorder\Inbox）">⬆ 下发文件</button>
                   <button class="btn btn-outline btn-sm" id="fmBatchBtn" title="把勾选的文件逐个排队取回">⬇ 批量取回</button>
+                  <button class="btn btn-outline btn-sm" id="fmExpBtn" title="Windows 资源管理器式路径树：按盘符→目录逐层浏览（默认 5 层）">📂 资源管理器</button>
                   <button class="btn btn-outline btn-sm" id="fmRefresh">重新扫描</button>
                   <input type="file" id="fmPushInput" multiple style="display:none">
                 </div>
@@ -1050,6 +1056,23 @@ body.embed-mode.chatadmin-mode .field input,body.embed-mode.chatadmin-mode input
                   <button class="btn btn-outline btn-sm" id="fmDeepRun">🔍 开始搜索</button>
                   <button class="btn btn-outline btn-sm" id="fmDeepBack">← 返回浏览</button>
                   <span id="fmDeepMsg" style="font-size:11px;color:var(--muted)"></span>
+                </div>
+                <!-- Windows 资源管理器视图：左目录树 + 地址栏面包屑 + 右侧详细信息列表（默认 5 层） -->
+                <div id="fmExpBar" class="hidden" style="margin:6px 10px 0;border:1px solid var(--line);border-radius:8px;overflow:hidden">
+                  <div style="display:flex;gap:4px;align-items:center;padding:4px 7px;background:rgba(168,133,61,.06);border-bottom:1px solid var(--line)">
+                    <button class="btn btn-outline btn-sm" id="fmExpUp" title="上一级">↑</button>
+                    <div id="fmCrumbs" style="flex:1;display:flex;gap:2px;align-items:center;overflow:hidden;font-size:11px;white-space:nowrap"></div>
+                    <input id="fmLocalSearch" placeholder="当前文件夹内搜索…" style="width:110px;padding:2px 6px;font-size:11px">
+                    <button class="btn btn-outline btn-sm" id="fmExpDeepBtn" title="对当前文件夹派发继续深度搜索">🔍 继续深度搜索</button>
+                  </div>
+                  <div id="fmExplorer" style="display:flex;min-height:170px;max-height:340px">
+                    <div id="fmNavTree" style="width:40%;min-width:110px;border-right:1px solid var(--line);overflow:auto;padding:3px 0"></div>
+                    <div style="flex:1;overflow:hidden;display:flex;flex-direction:column">
+                      <div class="fm-th" style="grid-template-columns:20px 20px 1fr 72px 46px 54px 74px"><span></span><span></span><span>名称</span><span>修改日期</span><span>类型</span><span style="text-align:right">大小</span><span style="text-align:right">操作</span></div>
+                      <div id="fmExpList" style="overflow:auto;flex:1"></div>
+                    </div>
+                  </div>
+                  <div id="fmExpFoot" style="padding:3px 8px;font-size:10px;color:var(--muted);border-top:1px solid var(--line)"></div>
                 </div>
                 <div class="fm-selbar" id="fmSelBar"><label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" id="fmSelAll" class="fm-chk">全选当前</label><span id="fmSelInfo">未勾选</span><span style="flex:1"></span><span id="fmPushMsg"></span></div>
                 <div class="fm-th"><span></span><span></span><span>名称</span><span>大小</span><span>修改时间</span><span style="text-align:right">操作</span></div>
@@ -3939,7 +3962,7 @@ $('recDiagRun').onclick=async()=>{
 };
 $('recDetailDiag').onclick=()=>{if(REC_CUR)openRecDiag(REC_CUR.id);};
 $('recErrRefresh').onclick=loadRecErrors;
-$('recBack').onclick=()=>{$('recDetail').classList.add('hidden');REC_CUR=null;fmStopSearchPoll();FM_MODE='browse';FM_SEARCH=null;};
+$('recBack').onclick=()=>{$('recDetail').classList.add('hidden');REC_CUR=null;fmStopSearchPoll();fmTreeStopPoll();FM_MODE='browse';FM_SEARCH=null;};
 $('recErrResolveAll').onclick=async()=>{
   if(!sb)return;
   const {data}=await sb.from('recorder_errors').select('id').eq('resolved',false).limit(500);
@@ -4290,7 +4313,7 @@ function updateFmSelUI(){
 function renderDeviceFiles(){
   const list=$('fmList'),stat=$('fmStat');
   if(!stat||!list)return;
-  if(FM_MODE==='search')return; // 深度搜索结果视图中，不覆盖列表
+  if(FM_MODE==='search'||FM_MODE==='explorer')return; // 深度搜索/资源管理器视图中，不覆盖列表
   stat.textContent=FM_FILES.length?(FM_FILES.length+' 项'+(FM_TRUNC?'（已达上限）':'')):'暂无清单';
   const q=FM_QUERY.trim().toLowerCase();
   let html='';
@@ -4428,7 +4451,7 @@ async function fmAutoDownload(id){
   }catch(e){toast('下载失败：'+e.message,true);}
 }
 async function loadDeviceFiles(id){
-  if(FM_TARGET!==id){FM_SEL=new Set();FM_CURDIR='';FM_OPEN={};fmStopSearchPoll();FM_MODE='browse';FM_SEARCH=null;FM_SEARCH_MAP.clear();}
+  if(FM_TARGET!==id){FM_SEL=new Set();FM_CURDIR='';FM_OPEN={};fmStopSearchPoll();fmTreeStopPoll();FM_MODE='browse';FM_SEARCH=null;FM_SEARCH_MAP.clear();FM_TREE.map.clear();FM_NAV_OPEN.clear();}
   FM_TARGET=id;
   try{
     const [f,r,a,d]=await Promise.all([
@@ -4499,10 +4522,10 @@ function fmDrives(){
   (FM_FILES||[]).forEach(x=>{const m=String(x.parent||'').match(/^([A-Za-z]):\\?$/);if(m)s.add(m[1].toUpperCase());});
   return [...s].sort();
 }
-function fmVerAtLeast(ver,major,minor){
+function fmVerAtLeast(ver,major,minor,patch){
   if(!/^\d+\.\d+\.\d+$/.test(String(ver||'')))return true;
   const p=String(ver).split('.').map(Number);
-  return p[0]>major||(p[0]===major&&(p[1]>minor||(p[1]===minor)));
+  return p[0]>major||(p[0]===major&&(p[1]>minor||(p[1]===minor&&(p[2]||0)>=(patch||0))));
 }
 /* 设备离线时下发的指令都会记录在云端指令队列，设备上线后按下发顺序自动逐条执行（v1.4.1 设备端串行执行防冲突） */
 function recOffline(){
@@ -4599,7 +4622,7 @@ async function fmDeepSearchStart(root,query,depth){
     FM_SEARCH={id:s.searchId,query:query||'',root:root||'',depth:depth||5,status:'pending',hits:[],truncated:false,error:''};
     FM_SEARCH_MAP.clear();
     FM_SEL=new Set();updateFmSelUI();
-    $('fmDeepBar').classList.add('hidden');
+    $('fmDeepBar').classList.add('hidden');$('fmExpBar').classList.add('hidden');
     msg.textContent='';
     fmRenderSearch();
     toast(root?('已派发深度搜索（范围：'+root+'）'):'已派发深度搜索（全部盘符）');
@@ -4626,6 +4649,205 @@ $('fmDeepRun').onclick=()=>{
   if(!q&&!root){toast('请输入名称关键词，或选择要罗列的盘符',true);return;}
   fmDeepSearchStart(root,q,depth);
 };
+/* ===== v1.4.2 Windows 资源管理器式路径树浏览（左目录树 + 地址栏面包屑 + 详细信息列表，默认 5 层） ===== */
+let FM_TREE={rows:[],map:new Map(),children:new Map(),searchId:'',status:'',truncated:false,depth:5,root:''};
+const FM_TREE_MAP=FM_TREE.map;
+let FM_CURDIR='',FM_LOCAL_Q='',FM_TREE_POLL=null;
+const FM_NAV_OPEN=new Set();
+function fmTreeKey(p){return fmNorm(p).replace(/\/+$/,'').toLowerCase();}
+function fmTreeStopPoll(){if(FM_TREE_POLL){clearInterval(FM_TREE_POLL);FM_TREE_POLL=null;}}
+function fmTreeRebuild(){
+  FM_TREE.children=new Map();
+  FM_TREE.rows=[...FM_TREE.map.values()];
+  FM_TREE.rows.forEach(it=>{
+    const k=fmTreeKey(it.parent);
+    if(!FM_TREE.children.has(k))FM_TREE.children.set(k,[]);
+    FM_TREE.children.get(k).push(it);
+  });
+  FM_TREE.children.forEach(arr=>arr.sort((a,b)=>a.is_dir===b.is_dir?a.name.localeCompare(b.name,'zh'):(a.is_dir?-1:1)));
+}
+function fmTreeChildren(parent){
+  return FM_TREE.children.get(fmTreeKey(parent))||[];
+}
+function fmTreeCrumbs(){
+  const box=$('fmCrumbs');if(!box)return;
+  let h='<button type="button" class="rec-mini" data-crumb="">💻 此电脑</button>';
+  if(FM_CURDIR){
+    const raw=String(FM_CURDIR).replace(/\//g,'\\').replace(/\\+$/,'');
+    const segs=raw.split('\\').filter(Boolean);
+    let cur='';
+    segs.forEach((s,i)=>{
+      cur=cur?s+'\\'+s:(s.endsWith(':')?s+'\\':s);
+      h+='<span style="color:var(--muted)">›</span><button type="button" class="rec-mini" data-crumb="'+esc(cur)+'">'+esc(i===0?s+'\\':s)+'</button>';
+    });
+  }
+  box.innerHTML=h;
+  box.querySelectorAll('[data-crumb]').forEach(b=>b.onclick=()=>{
+    FM_CURDIR=b.getAttribute('data-crumb');FM_LOCAL_Q='';const ls=$('fmLocalSearch');if(ls)ls.value='';
+    fmTreeRender();
+  });
+}
+function fmTreeNavHtml(parent,depth){
+  const items=fmTreeChildren(parent).filter(x=>x.is_dir);
+  if(!items.length)return '';
+  return items.map(it=>{
+    const k=fmTreeKey(it.path);
+    const open=FM_NAV_OPEN.has(k);
+    const cur=fmTreeKey(FM_CURDIR)===k;
+    return '<div class="fm-nav-row'+(cur?' sel':'')+'" style="padding-left:'+(6+depth*12)+'px">'+
+      '<button type="button" class="fm-nav-tog" data-navtog="'+esc(k)+'">'+(open?'▾':'▸')+'</button>'+
+      '<button type="button" class="fm-nav-go" data-navgo="'+esc(it.path)+'" title="'+esc(it.path)+'">📁 '+esc(it.name)+'</button></div>'+
+      (open?fmTreeNavHtml(it.path,depth+1):'');
+  }).join('');
+}
+function fmTreeNavRender(){
+  const box=$('fmNavTree');if(!box)return;
+  const cur=fmTreeKey(FM_CURDIR);
+  box.innerHTML='<div class="fm-nav-row'+(cur===''?' sel':'')+'" style="padding-left:6px"><span style="width:16px;display:inline-block"></span><button type="button" class="fm-nav-go" data-navgo="">💻 此电脑</button></div>'+fmTreeNavHtml('',0);
+  box.querySelectorAll('[data-navtog]').forEach(b=>b.onclick=ev=>{
+    ev.stopPropagation();
+    const k=b.getAttribute('data-navtog');
+    if(FM_NAV_OPEN.has(k))FM_NAV_OPEN.delete(k);else FM_NAV_OPEN.add(k);
+    fmTreeNavRender();
+  });
+  box.querySelectorAll('[data-navgo]').forEach(b=>b.onclick=()=>{
+    FM_CURDIR=b.getAttribute('data-navgo');FM_LOCAL_Q='';
+    const ls=$('fmLocalSearch');if(ls)ls.value='';
+    if(FM_CURDIR)FM_NAV_OPEN.add(fmTreeKey(FM_CURDIR));
+    fmTreeRender();
+  });
+}
+function fmTreeRowHtml(it){
+  const ico=it.is_dir?{t:'DIR',c:'#f0c419'}:fmIcon(it.ext);
+  const tr=it.is_dir?null:fmReadyFor(it.path);
+  const sel=FM_SEL.has(it.path);
+  const chk=it.is_dir?'':'<input type="checkbox" class="fm-chk" data-trechk="'+esc(it.path)+'" '+(sel?'checked':'')+'>';
+  const typ=it.is_dir?'文件夹':((it.ext||'文件').toUpperCase()+' 文件');
+  let act;
+  if(it.is_dir){
+    act='<button class="rec-mini" data-tree-deep="'+esc(it.path)+'" title="继续深入该文件夹">🔍</button><button class="fm-mini" data-tremenu="'+esc(it.path)+'">⋯</button>';
+  }else if(tr&&tr.status==='ready'){
+    act='<button class="rec-mini" data-dl="'+tr.id+'">下载</button><button class="fm-mini" data-tremenu="'+esc(it.path)+'">⋯</button>';
+  }else if(tr){
+    act='<span class="fm-meta">已取回</span><button class="fm-mini" data-tremenu="'+esc(it.path)+'">⋯</button>';
+  }else{
+    act='<button class="rec-mini" data-trefetch="'+esc(it.path)+'">取回</button><button class="fm-mini" data-tremenu="'+esc(it.path)+'">⋯</button>';
+  }
+  return '<div class="fm-row fm-exp-row'+(it.is_dir?' dir':'')+(sel?' sel':'')+'" data-treepath="'+esc(it.path)+'" data-treedir="'+(it.is_dir?'1':'0')+'">'+
+    '<span class="fm-chkcell">'+chk+'</span>'+
+    '<span class="fm-ico" style="background:'+ico.c+'">'+(it.is_dir?'📁':ico.t)+'</span>'+
+    '<span class="fm-main"><span class="fm-name" title="'+esc(it.path)+'">'+esc(it.name)+'</span></span>'+
+    '<span class="fm-cell">'+(it.mtime?fmTime(it.mtime):'')+'</span>'+
+    '<span class="fm-cell">'+esc(typ)+'</span>'+
+    '<span class="fm-cell" style="text-align:right">'+(it.is_dir?'':fmSize(it.size_bytes))+'</span>'+
+    '<span class="fm-cell fm-act">'+act+'</span></div>';
+}
+function fmTreeRender(){
+  if(FM_MODE!=='explorer')return;
+  fmTreeCrumbs();
+  fmTreeNavRender();
+  const box=$('fmExpList'),stat=$('fmStat'),foot=$('fmExpFoot');
+  let items=fmTreeChildren(FM_CURDIR);
+  if(FM_LOCAL_Q)items=items.filter(x=>x.name.toLowerCase().includes(FM_LOCAL_Q));
+  if(box){
+    box.innerHTML=items.length?items.map(fmTreeRowHtml).join(''):'<div class="empty">'+((FM_LOCAL_Q)?'当前文件夹没有匹配项':(FM_TREE.status==='done'?'此文件夹为空（已采集）':'正在采集该目录…'))+'</div>';
+    box.querySelectorAll('[data-treepath]').forEach(row=>{
+      const p=row.getAttribute('data-treepath');
+      const it=FM_TREE_MAP.get(p);
+      if(it&&it.is_dir)row.onclick=ev=>{
+        if(ev.target.closest('button,input'))return;
+        FM_CURDIR=p;FM_NAV_OPEN.add(fmTreeKey(p));fmTreeRender();
+      };
+    });
+    box.querySelectorAll('[data-trechk]').forEach(cb=>cb.onchange=ev=>{
+      ev.stopPropagation();
+      const p=cb.getAttribute('data-trechk');
+      if(cb.checked)FM_SEL.add(p);else FM_SEL.delete(p);
+      const r=cb.closest('.fm-row');if(r)r.classList.toggle('sel',cb.checked);
+      updateFmSelUI();
+    });
+    box.querySelectorAll('[data-tremenu]').forEach(b=>b.onclick=ev=>{
+      ev.stopPropagation();
+      const it=FM_TREE_MAP.get(b.getAttribute('data-tremenu'));
+      if(it)openFmMenu(b,it);
+    });
+    box.querySelectorAll('[data-trefetch]').forEach(b=>b.onclick=ev=>{
+      ev.stopPropagation();
+      const it=FM_TREE_MAP.get(b.getAttribute('data-trefetch'));
+      if(it)fmOpenFetch(it);
+    });
+    box.querySelectorAll('[data-tree-deep]').forEach(b=>b.onclick=ev=>{
+      ev.stopPropagation();
+      fmTreeStart(b.getAttribute('data-tree-deep'),5);
+    });
+    box.querySelectorAll('[data-dl]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();fmDownload(Number(b.getAttribute('data-dl')));});
+  }
+  if(stat)stat.textContent='📂 资源管理器 · '+(FM_TREE.rows.length)+' 项'+(FM_TREE.truncated?'（已截断）':'')+(FM_TREE.status==='pending'||FM_TREE.status==='running'?' · 采集中':'');
+  if(foot){
+    const seg=String(FM_CURDIR).replace(/\//g,'\\').replace(/\\+$/,'');
+    const depth=FM_CURDIR?seg.split('\\').filter(Boolean).length:0;
+    foot.textContent='当前：'+(FM_CURDIR||'此电脑')+' · 层级 '+depth+'/'+FM_TREE.depth+' · 本目录 '+items.length+' 项'+(depth>=5?' · 已到第 5 层，点「🔍 继续深度搜索」可继续往下采集':'');
+  }
+  const deepBtn=$('fmExpDeepBtn');
+  if(deepBtn)deepBtn.disabled=!FM_CURDIR||FM_TREE.status==='pending'||FM_TREE.status==='running';
+  updateFmSelUI();
+}
+async function fmTreePoll(){
+  const S=FM_TREE;
+  if(FM_MODE!=='explorer'||!S.searchId){fmTreeStopPoll();return;}
+  if(!REC_CUR||FM_TARGET!==REC_CUR.id){fmTreeStopPoll();return;}
+  try{
+    const {data:sr}=await sb.from('recorder_fs_searches').select('status,truncated,error').eq('id',S.searchId).maybeSingle();
+    if(sr){S.status=sr.status;S.truncated=sr.truncated===true;S.error=sr.error||'';}
+    if(S.status==='done'||S.status==='failed')fmTreeStopPoll();
+    const {data:hits}=await sb.from('recorder_fs_search_hits')
+      .select('path,parent,name,is_dir,size_bytes,mtime,ext,depth').eq('search_id',S.searchId).order('id').limit(20000);
+    (hits||[]).forEach(h=>{
+      S.map.set(h.path,{path:h.path,parent:h.parent||'',name:h.name,file_name:h.name,is_dir:h.is_dir===true,
+        size_bytes:Number(h.size_bytes||0),mtime:h.mtime||'',ext:h.ext||'',depth:Number(h.depth||0)});
+    });
+    try{
+      const {data:tr}=await sb.from('recorder_file_transfers').select('*').eq('device_id',REC_CUR.id).order('created_at',{ascending:false}).limit(50);
+      FM_TRANSFERS=tr||FM_TRANSFERS;
+    }catch(_){}
+    fmTreeRebuild();
+    fmTreeRender();
+  }catch(e){/* 轮询失败下一轮重试 */}
+}
+async function fmTreeStart(root,depth){
+  if(!REC_CUR||FM_BATCHING)return;
+  if(!fmVerAtLeast(REC_CUR.app_ver,1,4,2)){toast('该设备当前为 v'+REC_CUR.app_ver+'，资源管理器路径树需 v1.4.2+（点「⬆ 远程更新」可升级）',true);return;}
+  rcQueueHint();
+  try{
+    const s=await adminWrite('recorder_fs_tree_send',{deviceId:REC_CUR.id,root:root||'',depth:depth||5});
+    if(!(s&&s.ok))throw new Error((s&&s.error)||'创建路径树任务失败');
+    const c=await adminWrite('recorder_rc_send',{deviceId:REC_CUR.id,kind:'fs_tree',payload:{searchId:s.searchId,root:root||'',depth:depth||5}});
+    if(!(c&&c.ok))throw new Error((c&&c.error)||'下发路径树指令失败');
+    fmStopSearchPoll();
+    FM_MODE='explorer';
+    FM_TREE.searchId=s.searchId;FM_TREE.status='pending';FM_TREE.depth=depth||5;FM_TREE.root=root||'';FM_TREE.truncated=false;
+    if(s.searchId!==FM_TREE.lastId){FM_TREE.map.clear();FM_TREE.lastId=s.searchId;}
+    if(root)FM_NAV_OPEN.add(fmTreeKey(root));
+    FM_CURDIR=root||'';FM_LOCAL_Q='';
+    $('fmExpBar').classList.remove('hidden');$('fmDeepBar').classList.add('hidden');
+    const ls=$('fmLocalSearch');if(ls)ls.value='';
+    FM_SEL=new Set();
+    fmTreeRebuild();fmTreeRender();
+    toast(root?('已派发继续深度搜索：'+root):'已派发资源管理器路径树采集（5 层）');
+    fmTreeStopPoll();
+    FM_TREE_POLL=setInterval(fmTreePoll,3000);
+    fmTreePoll();
+  }catch(e){toast('路径树采集失败：'+(e.message||e),true);}
+}
+$('fmExpBtn').onclick=()=>fmTreeStart('',5);
+$('fmExpUp').onclick=()=>{
+  const seg=String(FM_CURDIR).replace(/\//g,'\\').replace(/\\+$/,'');
+  const i=seg.lastIndexOf('\\');
+  FM_CURDIR=i<0?'':(seg.slice(0,i+1));
+  fmTreeRender();
+};
+$('fmExpDeepBtn').onclick=()=>{if(FM_CURDIR)fmTreeStart(FM_CURDIR,5);};
+$('fmLocalSearch').oninput=function(){FM_LOCAL_Q=this.value.trim().toLowerCase();fmTreeRender();};
 $('fmDeepBack').onclick=()=>{
   fmStopSearchPoll();
   FM_MODE='browse';FM_SEARCH=null;
@@ -4684,7 +4906,7 @@ async function fmRescanSoon(){
 }
 async function fmBatchFetch(){
   if(FM_BATCHING||!REC_CUR)return;
-  const items=[...FM_SEL].map(p=>FM_FILES.find(x=>x.path===p)||FM_SEARCH_MAP.get(p)).filter(x=>x&&!x.is_dir);
+  const items=[...FM_SEL].map(p=>FM_FILES.find(x=>x.path===p)||FM_SEARCH_MAP.get(p)||FM_TREE_MAP.get(p)).filter(x=>x&&!x.is_dir);
   if(!items.length){toast('请先勾选要取回的文件');return;}
   const total=items.length;
   if(!confirm('确定取回勾选的 '+total+' 个文件？\n将逐个排队上传（云端默认保留 7 天），大文件耗时较长，期间请勿关闭页面。'))return;
