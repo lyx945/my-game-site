@@ -1235,6 +1235,7 @@ function renderWorks(instant){
     card.className='work-card reveal'+(instant?' visible':'');
     card.style.setProperty('--rd',(i%2)*120+'ms');
     card.setAttribute('data-cursor','view');
+    if(p.link||p.download)card.setAttribute('data-warm',p.link||p.download);
     card.innerHTML=
       '<div class="work-cover"><img decoding="async" src="'+p.cover+'" alt="'+esc(p.title)+'"/><div class="shade"></div>'+
       '<span class="badge year">'+p.year+'</span></div>'+
@@ -2091,6 +2092,6 @@ document.addEventListener('visibilitychange',function(){
 });
 window.addEventListener('online',function(){loadProjectCfg();loadNotices();});
 </script>
-<script defer src="/assets/wb-auth.js?v=39"></script>
+<script defer src="/assets/wb-auth.js?v=40"></script>
 </body>
 </html>

@@ -418,7 +418,16 @@
     if (_warmNavInit) return;
     _warmNavInit = true;
     function check(e) {
-      var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (!e.target || !e.target.closest) return;
+      var w = e.target.closest('[data-warm]');
+      if (w) {
+        var wh = w.getAttribute('data-warm') || '';
+        if (wh && wh.indexOf(location.origin) === 0 && wh !== _warmLast) {
+          _warmLast = wh;
+          warmPage(wh);
+        }
+      }
+      var a = e.target.closest('a[href]');
       if (!a) return;
       var href = a.getAttribute('href') || '';
       if (!href || href.charAt(0) === '#' || /^(?:mailto:|tel:|javascript:)/i.test(href)) return;

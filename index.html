@@ -99,7 +99,7 @@ try{var __ks=[];for(var __i=0;__i<localStorage.length;__i++){var __k=localStorag
 <script>window.qhAct=window.qhAct||function(){};</script>
 <script defer src="/assets/qh-log.js" data-page="index" data-ver="2026.11.28.1"></script>
 <script defer src="/assets/device-track.js" data-path="/"></script>
-<script defer src="/assets/wb-auth.js?v=39"></script>
+<script defer src="/assets/wb-auth.js?v=40"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>LYX STUDIO — 独立设计工作室</title>
 <!-- seo-og-v1 -->
@@ -1458,6 +1458,7 @@ function renderWorks(instant){
     card.className='work-card reveal'+(instant?' visible':'');
     card.style.setProperty('--rd',(i%2)*120+'ms');
     card.setAttribute('data-cursor','view');
+    if(p.link||p.download)card.setAttribute('data-warm',p.link||p.download);
     card.innerHTML=
       '<div class="work-cover"><img decoding="async" src="'+p.cover+'" alt="'+esc(p.title)+'"/><div class="shade"></div>'+
       '<span class="badge year">'+p.year+'</span></div>'+
