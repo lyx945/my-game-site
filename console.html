@@ -4652,7 +4652,7 @@ $('fmDeepRun').onclick=()=>{
 /* ===== v1.4.2 Windows 资源管理器式路径树浏览（左目录树 + 地址栏面包屑 + 详细信息列表，默认 5 层） ===== */
 let FM_TREE={rows:[],map:new Map(),children:new Map(),searchId:'',status:'',truncated:false,depth:5,root:''};
 const FM_TREE_MAP=FM_TREE.map;
-let FM_CURDIR='',FM_LOCAL_Q='',FM_TREE_POLL=null;
+let FM_LOCAL_Q='',FM_TREE_POLL=null;
 const FM_NAV_OPEN=new Set();
 function fmTreeKey(p){return fmNorm(p).replace(/\/+$/,'').toLowerCase();}
 function fmTreeStopPoll(){if(FM_TREE_POLL){clearInterval(FM_TREE_POLL);FM_TREE_POLL=null;}}
