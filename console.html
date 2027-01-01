@@ -2866,7 +2866,8 @@ $('recSusToggle').onclick=async()=>{
   const ok=await susSaveSettings();
   const msg=$('recSusMsg');msg.dataset.custom='';
   msg.className='msg '+(ok?'ok':'err');
-  msg.textContent=ok?(s.enabled?'✅ 已开启（设备端新记录检测保持不变；后台展示与存量扫描使用以下阈值）':'✅ 已关闭（后台不再显示疑似无用徽标与统计；设备端检测将在下次 CRS 更新后同步关闭）'):'❌ 保存失败，请重试';
+  msg.textContent=ok?(s.enabled?'✅ 已开启（设备端新记录即刻按以下阈值检测，v1.4.1+）':'✅ 已关闭（后台不再显示疑似无用徽标与统计；设备端 v1.4.1+ 同步跳过检测）'):'❌ 保存失败，请重试';
+  if(ok&&s.enabled&&confirm('阈值已保存并已下发设备：新记录即刻按新阈值检测。\n是否立即对本设备的云端存量记录做一次全盘扫描？'))susScanRun();
 };
 ['recSusLuma','recSusRatio','recSusDiff','recSusStd'].forEach(id=>{
   $(id).addEventListener('change',async()=>{
@@ -2881,7 +2882,8 @@ $('recSusToggle').onclick=async()=>{
     const ok=await susSaveSettings();
     const msg=$('recSusMsg');msg.dataset.custom='';
     msg.className='msg '+(ok?'ok':'err');
-    msg.textContent=ok?'✅ 阈值已保存（对下次存量扫描生效；设备端阈值将在下次 CRS 更新后同步）':'❌ 保存失败，请重试';
+    msg.textContent=ok?'✅ 阈值已保存并下发设备：新记录即刻按新阈值检测（v1.4.1+）；存量扫描也按此阈值执行':'❌ 保存失败，请重试';
+    if(ok&&confirm('阈值已保存并已下发设备：新记录即刻按新阈值检测。\n是否立即对本设备的云端存量记录做一次全盘扫描？'))susScanRun();
   });
 });
 
@@ -3649,6 +3651,7 @@ $('recCmdRecord').onclick=async()=>{
   const msg=$('recCmdMsg');
   const btn=$('recCmdRecord');
   btn.disabled=true;msg.textContent='指令已下发，等待设备执行…';
+  rcQueueHint();
   try{
     const res=await adminWrite('recorder_cmd',{deviceId:REC_CUR.id});
     if(res&&res.ok){msg.textContent='✅ 已下发，设备将在 5 秒内开始记录';toast('已下发立即记录指令');setTimeout(()=>{if(REC_CUR)loadRecFiles(REC_CUR.id);},8000);}
@@ -3778,7 +3781,8 @@ async function susScanOne(row,thr){
   }
   return {checked:true,suspect:[...kinds].join('+'),detail};
 }
-$('recSusScan').onclick=async()=>{
+$('recSusScan').onclick=()=>susScanRun();
+async function susScanRun(){
   if(!REC_CUR||SUS_SCAN.running)return;
   const thr=susThr();
   const msg=$('recSusMsg'),btn=$('recSusScan'),stopBtn=$('recSusStop');
@@ -3845,6 +3849,7 @@ $('recSuspectClean').onclick=async()=>{
   const susName={black:'黑屏',static:'长时间静止画面',blank:'纯色图片'};
   const kinds=[...new Set(sus.flatMap(r=>String(r.suspect).split('+')).filter(Boolean))].map(k=>susName[k]||k).join('、');
   if(!confirm('确定清理本设备所有「疑似无用内容」的云端文件吗？\n\n类型：'+kinds+'\n数量：'+sus.length+' 条（含合并场次）\n预计释放：'+recFmtGB(bytes)+'\n\n云端文件将被删除释放空间；记录行保留为「🗑 已删除」占位（预览可见占位信息），此操作不可恢复！'))return;
+  rcQueueHint();
   const btn=$('recSuspectClean'),msg=$('recCmdMsg');
   btn.disabled=true;const old=btn.textContent;btn.textContent='清理中…';
   try{
@@ -4498,6 +4503,13 @@ function fmVerAtLeast(ver,major,minor){
   const p=String(ver).split('.').map(Number);
   return p[0]>major||(p[0]===major&&(p[1]>minor||(p[1]===minor)));
 }
+/* 设备离线时下发的指令都会记录在云端指令队列，设备上线后按下发顺序自动逐条执行（v1.4.1 设备端串行执行防冲突） */
+function recOffline(){
+  try{return !!(REC_CUR&&REC_CUR.last_seen&&(Date.now()-new Date(REC_CUR.last_seen).getTime())>90*1000);}catch(e){return false;}
+}
+function rcQueueHint(){
+  if(recOffline())toast('设备当前不在线，指令已加入云端队列，上线后自动按序执行');
+}
 function fmRenderSearch(){
   const list=$('fmList'),stat=$('fmStat');if(!list||!stat)return;
   const S=FM_SEARCH;
@@ -4575,6 +4587,7 @@ async function fmSearchPoll(){
 async function fmDeepSearchStart(root,query,depth){
   if(!REC_CUR||FM_BATCHING)return;
   if(!fmVerAtLeast(REC_CUR.app_ver,1,4)){toast('该设备当前为 v'+REC_CUR.app_ver+'，深度搜索需升级到 v1.4.0+（左侧「⬆ 远程更新」可下发升级）',true);return;}
+  rcQueueHint();
   const msg=$('fmDeepMsg');
   try{
     const s=await adminWrite('recorder_fs_search_send',{deviceId:REC_CUR.id,query:query||'',root:root||'',depth:depth||5});
@@ -4653,6 +4666,7 @@ async function fmWaitCmd(id,timeoutMs){
 }
 async function fmSendFsOp(kind,payload,okText){
   if(!REC_CUR)return false;
+  rcQueueHint();
   const r=await adminWrite('recorder_rc_send',{deviceId:REC_CUR.id,kind,payload});
   if(!(r&&r.ok)){toast('下发失败：'+(r&&r.error||'未知'),true);return false;}
   toast('指令已下发，等待设备执行…');
@@ -4673,6 +4687,7 @@ async function fmBatchFetch(){
   if(!items.length){toast('请先勾选要取回的文件');return;}
   const total=items.length;
   if(!confirm('确定取回勾选的 '+total+' 个文件？\n将逐个排队上传（云端默认保留 7 天），大文件耗时较长，期间请勿关闭页面。'))return;
+  rcQueueHint();
   FM_BATCHING=true;let ok=0,fail=0;
   const bar=$('fmBatchBar');
   for(let i=0;i<items.length;i++){
@@ -4899,6 +4914,7 @@ async function rcFrameLoop(gen){
 }
 async function rcSend(kind,payload){
   if(!RC.dev)return null;
+  rcQueueHint();
   const r=await adminWrite('recorder_rc_send',{deviceId:RC.dev.id,kind,payload:payload||{}});
   if(!(r&&r.ok)){toast('指令下发失败：'+(r&&r.error||'未知'),true);return null;}
   setTimeout(()=>{if(RC.dev)rcLoadLog();},1200);
@@ -4980,7 +4996,9 @@ async function rcLoadLog(){
     const {data}=await sb.from('recorder_rc_commands').select('id,kind,payload,status,result,operator,created_at,done_at').eq('device_id',RC.dev.id).order('id',{ascending:false}).limit(24);
     const box=$('rcLog');if(!box)return;
     if(!data||!data.length){box.innerHTML='<div class="empty" style="padding:8px">暂无远控记录</div>';return;}
-    box.innerHTML=data.map(c=>{
+    const pend=data.filter(c=>c.status==='pending').length;
+    const pendNote=pend?'<div style="font-size:11px;color:#8a6d1a;background:#fdf6e3;border:1px dashed #e3d19b;border-radius:6px;padding:4px 8px;margin-bottom:6px">⏳ '+pend+' 条指令待执行（含更早排队指令）——设备'+(recOffline()?'当前不在线，':'')+'上线后按下发顺序自动逐条执行</div>':'';
+    box.innerHTML=pendNote+data.map(c=>{
       const label=RC_KIND_LABEL[c.kind]||c.kind;
       let extra='';
       if(c.kind==='mouse')extra=String((c.payload&&c.payload.act)||'');
