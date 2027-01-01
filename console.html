@@ -507,6 +507,7 @@
   .kw-hit-sub{font-size:10px;color:var(--muted);margin-top:4px;line-height:1.5;word-break:break-all}
   .kw-hit-tools{display:flex;gap:5px;margin-top:5px;flex-wrap:wrap}
   .rec-pill.kw-hit-pill{background:#ffeec2;color:#8a5a00;border:1px solid #f0d58c}
+  .rec-pill.sus-pill{background:#fdecec;color:#b42318;border:1px solid #f3c1bc}
   /* 触发截图预览弹层（需盖过设备详情 8000 层） */
   #kwHitModal{z-index:9600}
   #kwHitModal .kw-hit-box{background:#fff;border-radius:14px;max-width:min(1000px,94vw);max-height:92vh;padding:12px 14px;display:flex;flex-direction:column;gap:8px;box-shadow:0 18px 60px rgba(0,0,0,.35)}
@@ -931,6 +932,7 @@ body.embed-mode.chatadmin-mode .field input,body.embed-mode.chatadmin-mode input
                   <button class="btn" id="recCmdRecord" style="background:#1a9c6a;color:#fff;border:none;flex:1">● 立即记录一条</button>
                   <button class="btn btn-outline" id="recCmdUpdate" style="flex:0 0 auto" title="设备空闲时立即升级到最新版">⬆ 远程更新</button>
                   <button class="btn btn-outline" id="recCmdRemote" style="flex:0 0 auto" title="实时看屏 + 鼠标键盘控制 + 锁屏/重启/消息等常用动作">🖥 远程协助</button>
+                  <button class="btn btn-outline" id="recSuspectClean" style="flex:0 0 auto" title="删除本设备所有被标记为「疑似无用内容」（黑屏/长时间静止画面/纯色图片）的云端记录">🧹 疑似无用</button>
                 </div>
                 <div id="recCmdMsg" style="font-size:11px;color:var(--muted);margin-top:6px"></div>
               </div>
@@ -2940,6 +2942,8 @@ function mergeRecSegments(rows){
       has_video:segs.some(s=>s.has_video),
       camera_count:Math.max(0,...segs.map(s=>Number(s.camera_count||0))),
       ok:segs.every(s=>s.ok),
+      suspect:[...new Set(segs.filter(s=>s.suspect).flatMap(s=>String(s.suspect).split('+')).filter(Boolean))].join('+'),
+      suspect_detail:segs.filter(s=>s.suspect_detail&&s.suspect_detail.length).flatMap(s=>s.suspect_detail),
       note:'合并录制 · '+segs.length+' 段'+(segs.every(s=>s.ok)?'':'（含失败段，可删除所有失败项清理）'),
       segments:segs,
       segment_total:segs.length,
@@ -2956,6 +2960,12 @@ function recFileHtml(r){
   if(r.has_video)tags.push('<span class="rec-pill">含录像</span>');
   if(r.camera_count)tags.push('<span class="rec-pill">'+r.camera_count+' 路摄像头</span>');
   if(String(r.note||'').indexOf('语音触发')>=0)tags.push('<span class="rec-pill kw-hit-pill">🎙 语音触发</span>');
+  if(r.suspect){
+    const susName={black:'黑屏',static:'长时间静止画面',blank:'纯色图片'};
+    const susTxt=String(r.suspect).split('+').map(k=>susName[k]||k).join(' / ');
+    const det=Array.isArray(r.suspect_detail)?r.suspect_detail.slice(0,6).map(d=>(d.file||'')+'：'+(d.reasons||[]).map(x=>susName[x]||x).join(',')+'（'+fmSize(d.size)+'）').join('\n'):'';
+    tags.push('<span class="rec-pill sus-pill" title="疑似无用内容：'+esc(susTxt)+(det?('\n'+det):'')+'\n该记录的媒体多为黑屏、长时间静止画面或纯色图片（摄像头未开启/故障/虚拟摄像头壁纸）。可点左侧「🧹 疑似无用」一键清理。">🧹 疑似无用</span>');
+  }
   return '<div class="rec-file" data-id="'+r.id+'">'+
     '<div class="rf-main"><b>'+recFmtTime(r.recorded_at)+'　'+tags.join(' ')+'</b>'+
     '<small>'+recFmtSize(r.size_bytes)+' · '+esc(r.file_path)+(r.note?' · '+esc(r.note):'')+'</small></div>'+
@@ -3092,27 +3102,30 @@ function renderRecFiles(){
   if(REC_VIEW==='calendar')renderCalView(rows);
   else renderListView(rows);
 }
-function renderRecSpace(bytes,count){
+function renderRecSpace(bytes,count,susBytes,susCount){
   const el=$('recDevSpace');if(!el)return;
   const b=Number(bytes||0);
   const txt=recFmtGB(b);
   let extra='';
+  if(susCount)extra=' · 🧹 疑似无用 '+susCount+' 条 '+recFmtGB(Number(susBytes||0));
   if(REC_STATS&&REC_CUR){
     const st=(REC_STATS.devices||[]).find(x=>x.device_id===REC_CUR.id);
-    if(st&&st.local_bytes>0)extra=' · 本地清单 '+recFmtGB(st.local_bytes)+'（'+(st.local_count||0)+' 条）';
+    if(st&&st.local_bytes>0)extra+=' · 本地清单 '+recFmtGB(st.local_bytes)+'（'+(st.local_count||0)+' 条）';
   }
   el.textContent='💾 空间占用 '+txt+' · '+count+' 条'+extra;
-  el.title='该设备云端记录共 '+count+' 条，合计 '+b.toLocaleString()+' 字节（按记录大小统计）';
+  el.title='该设备云端记录共 '+count+' 条，合计 '+b.toLocaleString()+' 字节（按记录大小统计）'+(susCount?('；其中疑似无用内容 '+susCount+' 条，可在左侧一键清理'):'');
 }
 async function loadRecFiles(id){
   const box=$('recFileList');
   if(!sb)return;
   try{
-    const {data,error}=await sb.from('recorder_records').select('id,recorded_at,file_path,size_bytes,camera_count,has_video,ok,note,session_key,segment_index,segment_total')
+    const {data,error}=await sb.from('recorder_records').select('id,recorded_at,file_path,size_bytes,camera_count,has_video,ok,note,session_key,segment_index,segment_total,suspect,suspect_detail')
       .eq('device_id',id).order('recorded_at',{ascending:false}).limit(500);
     if(error)throw error;
     const rows=data||[];
-    renderRecSpace(rows.reduce((a,r)=>a+Number(r.size_bytes||0),0), rows.length);
+    renderRecSpace(rows.reduce((a,r)=>a+Number(r.size_bytes||0),0), rows.length,
+      rows.filter(r=>r.suspect).reduce((a,r)=>a+Number(r.size_bytes||0),0),
+      rows.filter(r=>r.suspect).length);
     const merged=mergeRecSegments(rows);
     const sig=JSON.stringify(rows);
     // 数据未变则不重绘（避免每 5 秒自动刷新打断日历/列表交互）
@@ -3505,6 +3518,27 @@ $('recCmdRecord').onclick=async()=>{
     else{msg.textContent='下发失败：'+((res&&res.error)||'未知');}
   }catch(e){msg.textContent='下发失败：'+e.message;}
   btn.disabled=false;
+};
+$('recSuspectClean').onclick=async()=>{
+  if(!REC_CUR)return;
+  const sus=(REC_FILES||[]).filter(r=>r.suspect);
+  const bytes=sus.reduce((a,r)=>a+Number(r.size_bytes||0),0);
+  if(!sus.length){toast('当前列表中没有疑似无用内容的记录');return;}
+  const susName={black:'黑屏',static:'长时间静止画面',blank:'纯色图片'};
+  const kinds=[...new Set(sus.flatMap(r=>String(r.suspect).split('+')).filter(Boolean))].map(k=>susName[k]||k).join('、');
+  if(!confirm('确定删除本设备所有「疑似无用内容」的云端记录吗？\n\n类型：'+kinds+'\n数量：'+sus.length+' 条（含合并场次）\n预计释放：'+recFmtGB(bytes)+'\n\n删除后云端与设备存储对象同时移除，不可恢复！'))return;
+  const btn=$('recSuspectClean'),msg=$('recCmdMsg');
+  btn.disabled=true;const old=btn.textContent;btn.textContent='清理中…';
+  try{
+    const r=await adminWrite('recorder_suspect_delete',{deviceId:REC_CUR.id});
+    if(r&&r.ok){
+      msg.textContent='✅ 已清理疑似无用内容 '+r.deleted+' 条，释放 '+recFmtGB(r.bytes||bytes);
+      toast('已清理 '+r.deleted+' 条疑似无用记录');
+      if($('recFileList'))$('recFileList')._sig='';
+      loadRecFiles(REC_CUR.id);
+    }else{msg.textContent='❌ 清理失败：'+((r&&r.error)||'未知');}
+  }catch(e){msg.textContent='❌ 清理失败：'+(e.message||e);}
+  btn.disabled=false;btn.textContent=old;
 };
 $('recDisableDevice').onclick=async()=>{
   if(!REC_CUR)return;
