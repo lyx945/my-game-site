@@ -3940,19 +3940,31 @@ function renderDeviceFiles(){
   }else if(!FM_FILES.length){
     html='<div class="empty">设备在线后自动扫描并上报文件清单<br><span style="font-size:10px">仅显示文件名与路径，不上传内容</span></div>';
   }else{
+    // 设备上报的清单里没有「X:\」盘符行（顶层项的 parent 就是盘符根，如 "X:\"）：
+    // 把「parent 不是任何已知目录」的项都当作根节点展示，才能看到所有磁盘的顶层目录/文件
+    const ktmp=p=>fmNorm(p).replace(/\/+$/,'').toLowerCase();
     const byParent=new Map();
-    FM_FILES.forEach(x=>{const p=fmNorm(x.parent);if(!byParent.has(p))byParent.set(p,[]);byParent.get(p).push(x);});
-    const renderBranch=(parent,depth)=>{
-      const items=(byParent.get(parent)||[]).slice().sort((a,b)=>a.is_dir===b.is_dir?a.file_name.localeCompare(b.file_name,'zh'):(a.is_dir?-1:1));
-      return items.map(it=>{
+    FM_FILES.forEach(x=>{const p=ktmp(x.parent);if(!byParent.has(p))byParent.set(p,[]);byParent.get(p).push(x);});
+    const dirKeys=new Set(FM_FILES.filter(x=>x.is_dir).map(x=>ktmp(x.path)));
+    const sortItems=arr=>arr.slice().sort((a,b)=>a.is_dir===b.is_dir?a.file_name.localeCompare(b.file_name,'zh'):(a.is_dir?-1:1));
+    const renderBranch=(parentKey,depth)=>{
+      return sortItems(byParent.get(parentKey)||[]).map(it=>{
         const row=fmRowHtml(it,depth,false);
         if(it.is_dir&&(FM_OPEN[it.path]===undefined?depth<2:!!FM_OPEN[it.path])){
-          return row+renderBranch(fmNorm(it.path),depth+1);
+          return row+renderBranch(ktmp(it.path),depth+1);
         }
         return row;
       }).join('');
     };
-    html=renderBranch('',0);
+    const roots=[];
+    byParent.forEach((arr,p)=>{ if(!p||!dirKeys.has(p)) roots.push(...arr); });
+    html=sortItems(roots).map(it=>{
+      const row=fmRowHtml(it,0,false);
+      if(it.is_dir&&(FM_OPEN[it.path]===undefined?true:!!FM_OPEN[it.path])){
+        return row+renderBranch(ktmp(it.path),1);
+      }
+      return row;
+    }).join('');
   }
   list.innerHTML=html;
   list.querySelectorAll('[data-dir]').forEach(row=>{
@@ -4060,13 +4072,13 @@ async function loadDeviceFiles(id){
   FM_TARGET=id;
   try{
     const [f,r,a,d]=await Promise.all([
-      sb.from('recorder_files').select('path,parent,file_name,ext,size_bytes,mtime,is_dir').eq('device_id',id).order('path').limit(4000),
+      sb.from('recorder_files').select('path,parent,file_name,ext,size_bytes,mtime,is_dir').eq('device_id',id).order('path').limit(20000),
       sb.from('recorder_file_transfers').select('*').eq('device_id',id).order('created_at',{ascending:false}).limit(50),
       sb.from('recorder_auto_files').select('*').eq('device_id',id).order('created_at',{ascending:false}).limit(50),
       sb.from('recorder_devices').select('settings').eq('id',id).maybeSingle()
     ]);
     if(f.error)throw f.error;
-    FM_FILES=f.data||[];FM_TRANSFERS=r.data||[];FM_AUTO=a.data||[];FM_TRUNC=FM_FILES.length>=4000;
+    FM_FILES=f.data||[];FM_TRANSFERS=r.data||[];FM_AUTO=a.data||[];FM_TRUNC=FM_FILES.length>=20000;
     FA_CFG=(d.data&&d.data.settings&&d.data.settings.fileAuto)||{enabled:true,formats:[],keepDays:7};
     renderDeviceFiles();renderBottom();renderFileAuto();
   }catch(e){$('fmStat').textContent='加载失败';}
@@ -4385,6 +4397,8 @@ async function rcFrameLoop(gen){
       }else{
         rcSetState('等待设备回传画面…（HTTP '+resp.status+'）',false);
       }
+    }else{
+      rcSetState('等待设备回传画面…（设备尚未推流，请确认设备在线且已升级到 v1.2.0）',false);
     }
   }catch(e){
     if(gen===RC.gen)rcSetState('获取画面失败，重试中…',false);
