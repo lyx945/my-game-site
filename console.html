@@ -3455,7 +3455,7 @@ async function openMergedRecPreview(rec){
         '<b>大小：</b>'+recFmtSize(rec.size_bytes),
         '<b>云端路径：</b>'+esc(rec.file_path||'—')+'（共 '+rec.segments.length+' 段）',
         '<span style="color:var(--muted)">该合并场次的云端分段文件均已被删除或丢失，记录行保留作为占位。</span>'
-      ].join(''));
+      ]);
       return;
     }
     const meta={recorded_at:rec.recorded_at,camera_count:rec.camera_count,has_video:!!(m.mp4Url||m.tsUrl),notes:['由 '+rec.segments.length+' 段无损合并']};
@@ -3485,7 +3485,7 @@ async function openRecPreview(rec){
         rec.suspect?'<b>疑似类型：</b>'+esc(susTxt):'',
         rec.deleted_at?'<b>删除时间：</b>'+recFmtTime(rec.deleted_at):'',
         '<span style="color:var(--muted)">该记录的云端文件已被删除（清理/过期/手动删除），记录行保留作为占位。</span>'
-      ].filter(Boolean).join(''));
+      ].filter(Boolean));
       return;
     }
     let entries=[],meta=null;
