@@ -5,6 +5,10 @@
       "destination": "https://ghproxy.net/https://github.com/lyx945/my-game-site/releases/download/crs-v1.0/CRS-Setup.exe"
     },
     {
+      "source": "/downloads/CRS-VERSION.txt",
+      "destination": "https://ghproxy.net/https://raw.githubusercontent.com/lyx945/my-game-site/main/downloads/CRS-VERSION.txt"
+    },
+    {
       "source": "/:handle([a-zA-Z0-9]{8})",
       "destination": "/u.html?handle=:handle"
     }
