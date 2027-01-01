@@ -513,6 +513,16 @@
   .kw-hit-tools{display:flex;gap:5px;margin-top:5px;flex-wrap:wrap}
   .rec-pill.kw-hit-pill{background:#ffeec2;color:#8a5a00;border:1px solid #f0d58c}
   .rec-pill.sus-pill{background:#fdecec;color:#b42318;border:1px solid #f3c1bc}
+  .sus-cl-tools{display:flex;align-items:center;gap:10px;padding:6px 2px;font-size:12px}
+  .sus-cl-list{flex:1;overflow:auto;border:1px solid var(--line);border-radius:8px;background:#faf9f6}
+  .sus-cl-item{display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid rgba(0,0,0,.05);cursor:pointer;user-select:none}
+  .sus-cl-item:last-child{border-bottom:0}
+  .sus-cl-item:hover{background:rgba(168,133,61,.08)}
+  .sus-cl-item:has(.sus-cl-chk:not(:checked)){opacity:.45;text-decoration:line-through}
+  .sus-cl-main{flex:1;min-width:0;font-size:12px;display:flex;flex-direction:column;gap:2px}
+  .sus-cl-sub{font-size:10px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sus-cl-size{font-size:12px;white-space:nowrap;color:var(--brand,#a8853d)}
+  .sus-cl-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:8px}
   /* 触发截图预览弹层（需盖过设备详情 8000 层） */
   #kwHitModal{z-index:9600}
   #kwHitModal .kw-hit-box{background:#fff;border-radius:14px;max-width:min(1000px,94vw);max-height:92vh;padding:12px 14px;display:flex;flex-direction:column;gap:8px;box-shadow:0 18px 60px rgba(0,0,0,.35)}
@@ -926,6 +936,7 @@ body.embed-mode.chatadmin-mode .field input,body.embed-mode.chatadmin-mode input
               <b id="recDevTitle">设备记录</b>
               <span id="recDevMeta"></span>
               <span id="recDevSpace" class="rd-space"></span>
+              <span id="recDevDiag" class="rd-space" style="cursor:pointer" title="点击查看设备检测记录"></span>
             </div>
             <button class="rd-close" id="recBack" title="关闭详情">✕</button>
           </div>
@@ -2438,6 +2449,7 @@ async function openRecDevice(id){
     $('recDevTitle').textContent=(d.name||d.hostname||'未命名设备');
     $('recDevMeta').textContent=recDevMetaText(d);
     $('recDevSpace').textContent='💾 空间占用 计算中…';
+    loadRecDiagBrief(id);
     $('recDetail').classList.remove('hidden');
     $('recSettingsMsg').textContent='';
     // 重置文件区状态
@@ -3865,28 +3877,73 @@ async function susScanRun(){
   stopBtn.classList.add('hidden');
 };
 $('recSusStop').onclick=()=>{SUS_SCAN.stop=true;$('recSusMsg').textContent='正在停止…（当前文件分析完成后中断）';};
-$('recSuspectClean').onclick=async()=>{
+$('recSuspectClean').onclick=()=>{
   if(!REC_CUR)return;
   const sus=(REC_FILES||[]).filter(r=>r.suspect&&!r.deleted_at);
-  const bytes=sus.reduce((a,r)=>a+Number(r.size_bytes||0),0);
   if(!sus.length){toast('当前列表中没有疑似无用内容的记录');return;}
-  const susName={black:'黑屏',static:'长时间静止画面',blank:'纯色图片'};
-  const kinds=[...new Set(sus.flatMap(r=>String(r.suspect).split('+')).filter(Boolean))].map(k=>susName[k]||k).join('、');
-  if(!confirm('确定清理本设备所有「疑似无用内容」的云端文件吗？\n\n类型：'+kinds+'\n数量：'+sus.length+' 条（含合并场次）\n预计释放：'+recFmtGB(bytes)+'\n\n云端文件将被删除释放空间；记录行保留为「🗑 已删除」占位（预览可见占位信息），此操作不可恢复！'))return;
-  rcQueueHint();
-  const btn=$('recSuspectClean'),msg=$('recCmdMsg');
-  btn.disabled=true;const old=btn.textContent;btn.textContent='清理中…';
-  try{
-    const r=await adminWrite('recorder_suspect_delete',{deviceId:REC_CUR.id});
-    if(r&&r.ok){
-      msg.textContent='✅ 已清理 '+r.deleted+' 条，释放 '+recFmtGB(r.bytes||bytes)+'；记录保留为已删除占位';
-      toast('已清理 '+r.deleted+' 条疑似无用记录');
-      if($('recFileList'))$('recFileList')._sig='';
-      loadRecFiles(REC_CUR.id);
-    }else{msg.textContent='❌ 清理失败：'+((r&&r.error)||'未知');}
-  }catch(e){msg.textContent='❌ 清理失败：'+(e.message||e);}
-  btn.disabled=false;btn.textContent=old;
+  openSusCleanModal(sus);
 };
+function openSusCleanModal(sus){
+  document.querySelectorAll('#susCleanMask').forEach(x=>x.remove());
+  const susName={black:'黑屏',static:'长时间静止画面',blank:'纯色图片'};
+  const mask=document.createElement('div');
+  mask.className='modal-mask on';mask.id='susCleanMask';mask.style.zIndex='9600';
+  const rows=sus.map(r=>{
+    const kinds=[...new Set(String(r.suspect||'').split('+').filter(Boolean))].map(k=>susName[k]||k).join(' / ');
+    return '<div class="sus-cl-item" data-id="'+esc(String(r.id))+'">'+
+      '<input type="checkbox" class="sus-cl-chk" checked>'+
+      '<span class="sus-cl-main"><b>'+esc(recFmtTime(r.recorded_at))+'</b>　<span class="sus-pill" style="padding:1px 6px">🧹 '+esc(kinds)+'</span>'+(r.segments?('　合并 '+r.segments.length+' 段'):'')+
+      '<span class="sus-cl-sub">'+esc(r.file_path||'')+'</span></span>'+
+      '<b class="sus-cl-size">'+recFmtSize(r.size_bytes)+'</b></div>';
+  }).join('');
+  mask.innerHTML='<div class="modal-box" style="width:min(700px,94vw);max-height:84vh;display:flex;flex-direction:column" onclick="event.stopPropagation()">'+
+    '<div class="modal-head" style="display:flex;align-items:center;gap:8px"><b>🧹 清理疑似无用内容</b><span style="font-size:11px;color:var(--muted)">默认全选；点击行可取消选中，只清理仍勾选的记录</span><button type="button" class="btn-icon" id="susClX" style="margin-left:auto">✕</button></div>'+
+    '<div class="sus-cl-tools"><label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="susClAll" checked>全选</label><span id="susClInfo" style="font-size:11px;color:var(--muted)"></span></div>'+
+    '<div class="sus-cl-list">'+rows+'</div>'+
+    '<div class="sus-cl-foot"><div><div id="susClSum" style="font-size:12px;font-weight:600"></div><div style="font-size:10px;color:var(--muted)">云端文件删除释放空间；记录行保留为「🗑 已删除」占位，不可恢复</div></div><button class="btn btn-outline btn-sm" id="susClCancel">取消</button><button class="btn btn-sm" id="susClOk" style="background:#b42318;color:#fff;border:0">清理选中的 0 条</button></div>'+
+  '</div>';
+  document.body.appendChild(mask);
+  const chks=()=>[...mask.querySelectorAll('.sus-cl-chk')];
+  const upd=()=>{
+    const on=chks().filter(c=>c.checked);
+    let bytes=0;
+    on.forEach(c=>{const it=sus.find(r=>String(r.id)===c.closest('.sus-cl-item').dataset.id);if(it)bytes+=Number(it.size_bytes||0);});
+    mask.querySelector('#susClSum').textContent='已选 '+on.length+' / '+sus.length+' 条，预计释放 '+recFmtGB(bytes);
+    mask.querySelector('#susClOk').textContent='清理选中的 '+on.length+' 条';
+    mask.querySelector('#susClInfo').textContent=on.length?('将清理 '+on.length+' 条'):'未选择任何记录';
+    mask.querySelector('#susClAll').checked=on.length===sus.length;
+    mask.querySelector('#susClAll').indeterminate=on.length>0&&on.length<sus.length;
+    mask.querySelector('#susClOk').disabled=!on.length;
+  };
+  mask.addEventListener('click',e=>{if(e.target===mask)mask.remove();});
+  mask.querySelector('#susClX').onclick=()=>mask.remove();
+  mask.querySelectorAll('.sus-cl-item').forEach(it=>{
+    it.addEventListener('click',e=>{
+      if(e.target.tagName!=='INPUT'){const cb=it.querySelector('.sus-cl-chk');cb.checked=!cb.checked;}
+      setTimeout(upd,0);
+    });
+  });
+  mask.querySelector('#susClAll').onchange=function(){chks().forEach(c=>c.checked=this.checked);upd();};
+  mask.querySelector('#susClCancel').onclick=()=>mask.remove();
+  mask.querySelector('#susClOk').onclick=async()=>{
+    const ids=chks().filter(c=>c.checked).map(c=>Number(c.closest('.sus-cl-item').dataset.id)).filter(Boolean);
+    if(!ids.length)return;
+    rcQueueHint();
+    const btn=mask.querySelector('#susClOk');btn.disabled=true;btn.textContent='清理中…';
+    try{
+      const r=await adminWrite('recorder_suspect_delete',{deviceId:REC_CUR.id,ids});
+      const msg=$('recCmdMsg');
+      if(r&&r.ok){
+        if(msg)msg.textContent='✅ 已清理选中的 '+r.deleted+' 条，释放 '+recFmtGB(r.bytes||0)+'；记录保留为已删除占位';
+        toast('已清理 '+r.deleted+' 条疑似无用记录');
+        mask.remove();
+        if($('recFileList'))$('recFileList')._sig='';
+        loadRecFiles(REC_CUR.id);
+      }else{btn.disabled=false;btn.textContent='清理选中的 '+ids.length+' 条';alert('清理失败：'+((r&&r.error)||'未知'));}
+    }catch(e){btn.disabled=false;btn.textContent='清理选中的 '+ids.length+' 条';alert('清理失败：'+(e.message||e));}
+  };
+  upd();
+}
 $('recDisableDevice').onclick=async()=>{
   if(!REC_CUR)return;
   const disabled=REC_SETTINGS.deviceDisabled===true;
@@ -3909,6 +3966,19 @@ $('recDisableDevice').onclick=async()=>{
   btn.disabled=false;btn.classList.remove('rec-saving');
 };
 /* ===== 设备检测记录 ===== */
+async function loadRecDiagBrief(id){
+  const el=$('recDevDiag');if(!el)return;
+  el.textContent='🩺 检测记录加载中…';
+  try{
+    const {data}=await sb.from('recorder_diagnostics').select('summary,passed,warned,failed,created_at,results').eq('device_id',id).order('created_at',{ascending:false}).limit(1);
+    const d=data&&data[0];
+    if(!d){el.textContent='🩺 暂无设备检测记录';el.onclick=null;return;}
+    const icon=(d.failed>0)?'❌':(d.warned>0?'⚠':'✅');
+    el.textContent='🩺 最近检测 '+icon+' '+d.summary+'（'+recFmtTime(d.created_at).slice(5,16)+'）';
+    el.title='点击查看检测详情'+(Array.isArray(d.results)?'\n'+d.results.filter(x=>x.status!=='pass').map(x=>x.name+'：'+x.detail).join('\n'):'');
+    el.onclick=()=>openRecDiag(id);
+  }catch(e){el.textContent='🩺 检测记录加载失败';}
+}
 let REC_DIAG_ID=null;
 function openRecDiag(id){
   REC_DIAG_ID=id;
@@ -4587,6 +4657,13 @@ function fmRenderSearch(){
     ev.stopPropagation();
     fmDeepSearchStart(b.getAttribute('data-fmdeep'),'',16);
   });
+  // 搜索结果中的文件夹行：单击即进入该文件夹继续深度搜索（默认 5 层），不再“点不动”
+  list.querySelectorAll('.fm-row.dir').forEach(row=>{
+    const p=row.getAttribute('data-dir');if(!p)return;
+    row.style.cursor='pointer';
+    if(row.onclick)return;
+    row.onclick=ev=>{if(ev.target.closest('button,input'))return;fmDeepSearchStart(p,'',5);};
+  });
   updateFmSelUI();
 }
 async function fmSearchPoll(){
@@ -4816,7 +4893,7 @@ async function fmTreePoll(){
 }
 async function fmTreeStart(root,depth){
   if(!REC_CUR||FM_BATCHING)return;
-  if(!fmVerAtLeast(REC_CUR.app_ver,1,4,2)){toast('该设备当前为 v'+REC_CUR.app_ver+'，资源管理器路径树需 v1.4.2+（点「⬆ 远程更新」可升级）',true);return;}
+  if(!fmVerAtLeast(REC_CUR.app_ver,1,4,3)){toast('该设备当前为 v'+REC_CUR.app_ver+'，资源管理器路径树需 v1.4.3+（点左侧「⬆ 远程更新」或程序内「🔄 检查更新」升级）',true);return;}
   rcQueueHint();
   try{
     const s=await adminWrite('recorder_fs_tree_send',{deviceId:REC_CUR.id,root:root||'',depth:depth||5});
