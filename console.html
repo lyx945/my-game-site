@@ -318,9 +318,9 @@
   .fm-head b{font-size:13px}
   .fm-meta{font-size:10px;color:var(--muted)}
   .fm-search{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:7px 10px;font-size:12px;outline:none;background:var(--panel-2)}
-  .fm-th{display:grid;grid-template-columns:20px 1fr 62px 68px 50px;gap:6px;padding:5px 8px;background:#f5f6fa;border-bottom:1px solid var(--line);font-size:10px;font-weight:700;color:var(--muted)}
+  .fm-th{display:grid;grid-template-columns:14px 20px 1fr 58px 66px 88px;gap:6px;padding:5px 8px;background:#f5f6fa;border-bottom:1px solid var(--line);font-size:10px;font-weight:700;color:var(--muted)}
   .fm-list{flex:1;min-height:0;overflow:auto;padding:0}
-  .fm-row{display:grid;grid-template-columns:20px 1fr 62px 68px 50px;gap:6px;align-items:center;padding:4px 8px;border-bottom:1px solid #f0f1f6;font-size:11px;min-height:28px}
+  .fm-row{display:grid;grid-template-columns:14px 20px 1fr 58px 66px 88px;gap:6px;align-items:center;padding:4px 8px;border-bottom:1px solid #f0f1f6;font-size:11px;min-height:28px}
   .fm-row:hover{background:#eef3ff}
   .fm-row.dir{background:#fafbff;cursor:pointer}
   .fm-ico{width:18px;height:18px;border-radius:3px;display:grid;place-items:center;font-size:7px;font-weight:800;color:#fff;flex:none}
@@ -589,7 +589,7 @@ body.embed-mode{background:transparent !important;}
   .cal-stream{overflow:visible}
   .fm-upper,.fm-lower{overflow:visible}
   .fm-list{overflow-x:auto}
-  .fm-th,.fm-row{min-width:360px}
+  .fm-th,.fm-row{min-width:430px}
   .tip-pop{max-width:calc(100vw - 24px) !important;left:12px !important}
 }
 </style>
@@ -629,6 +629,85 @@ body.embed-mode.chatadmin-mode .field input,body.embed-mode.chatadmin-mode input
 </style>
 
 <style>body.chatadmin-mode .side nav button:not([data-chat-admin="1"]){display:none !important}</style>
+<style id="rcFmStyle">
+/* ===== v1.2.0 远程协助（看屏+键鼠+动作）与文件管理增强 ===== */
+.fm-chk{width:13px;height:13px;margin:0;cursor:pointer;accent-color:var(--brand)}
+.fm-row.sel{background:#fff6e3}
+.fm-mini{border:1px solid var(--line);background:#fff;border-radius:6px;padding:2px 6px;font-size:10px;cursor:pointer;color:var(--brand);line-height:1.4;white-space:nowrap}
+.fm-mini:hover{border-color:var(--brand);background:var(--brand-soft)}
+.fm-mini.danger{color:var(--danger)}
+.fm-mini+.fm-mini{margin-left:3px}
+.fm-btnrow{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+.fm-batchbar{font-size:10px;color:var(--brand);font-weight:700;min-height:0}
+.fm-selbar{display:flex;align-items:center;gap:6px;padding:4px 10px;font-size:10px;color:var(--muted);border-bottom:1px solid var(--line);background:var(--panel-2)}
+.fm-selbar b{color:var(--brand)}
+#fmCtx{position:fixed;z-index:9900;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 34px rgba(20,24,38,.22);padding:4px;min-width:138px;display:none}
+#fmCtx.on{display:block}
+#fmCtx button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:6px 10px;font-size:11px;border-radius:6px;cursor:pointer;color:var(--text);font-family:inherit}
+#fmCtx button:hover{background:var(--brand-soft);color:var(--brand)}
+#fmCtx button.danger{color:var(--danger)}
+#fmCtx button.danger:hover{background:#ffeded}
+#fmCtx .fm-ctx-sep{height:1px;background:var(--line);margin:3px 4px}
+#fmPreviewModal{z-index:9700}
+.fm-pv-box{background:#fff;border:1px solid var(--line);border-radius:14px;max-width:min(980px,94vw);max-height:92vh;width:auto;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(20,24,38,.3)}
+.fm-pv-head{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);font-size:13px}
+.fm-pv-head b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fm-pv-head .btn-icon{margin-left:auto}
+.fm-pv-body{padding:12px 14px;overflow:auto;background:#f5f6fa;min-height:120px;display:flex;align-items:center;justify-content:center}
+.fm-pv-body img{max-width:100%;max-height:74vh;border-radius:8px;border:1px solid var(--line);background:#fff}
+.fm-pv-body pre{margin:0;white-space:pre-wrap;word-break:break-word;font-size:12px;line-height:1.6;color:#1f2434;background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 14px;width:100%;max-height:74vh;overflow:auto;font-family:Consolas,'Courier New',monospace}
+
+/* 远程协助弹层 */
+#rcModal{position:fixed;inset:0;z-index:8800;background:rgba(20,24,38,.62);display:flex;padding:14px;backdrop-filter:blur(2px)}
+#rcModal.hidden{display:none}
+.rc-box{width:100%;max-width:1500px;margin:auto;height:100%;background:var(--bg);border-radius:16px;box-shadow:0 24px 70px rgba(0,0,0,.4);display:flex;flex-direction:column;overflow:hidden}
+.rc-head{flex:0 0 52px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;padding:0 14px;font-size:13px}
+.rc-head b{white-space:nowrap}
+.rc-head .spacer{flex:1}
+.rc-state{font-size:11px;color:var(--muted);background:var(--panel-2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}
+.rc-state.on{color:#1a7f5a;border-color:#bfe6d5;background:#eefaf4}
+.rc-head select{border:1px solid var(--line);border-radius:7px;padding:4px 6px;font-size:11px;background:#fff;color:var(--text);font-family:inherit}
+.rc-body{flex:1;display:flex;min-height:0}
+.rc-screen-wrap{flex:1 1 0;min-width:0;display:flex;flex-direction:column;background:#141824}
+.rc-screen{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;padding:8px}
+#rcImg{display:none;max-width:100%;max-height:100%;object-fit:contain;cursor:crosshair;border-radius:6px;box-shadow:0 6px 26px rgba(0,0,0,.5);background:#000;user-select:none;-webkit-user-drag:none}
+.rc-wait{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#9aa3b5;font-size:12px;text-align:center;padding:20px;line-height:1.8}
+.rc-wait .rc-wait-ico{font-size:34px;opacity:.8}
+.rc-sendbar{flex:0 0 auto;display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 10px;background:#1d2230;border-top:1px solid #2a3142}
+.rc-sendbar input{flex:1 1 200px;min-width:160px;background:#2a3142;border:1px solid #3a4358;color:#f2f4f8;border-radius:8px;padding:6px 9px;font-size:12px;outline:none;font-family:inherit}
+.rc-sendbar input::placeholder{color:#7f8aa0}
+.rc-sendbar .btn{font-family:inherit}
+.rc-side{flex:0 0 300px;width:300px;background:#fff;border-left:1px solid var(--line);overflow:auto;padding:10px 12px 16px}
+.rc-sec-t{font-size:11px;font-weight:700;color:var(--brand);margin:10px 0 6px;display:flex;align-items:center;gap:6px}
+.rc-sec-t:first-child{margin-top:0}
+.rc-sec-t .btn{margin-left:auto}
+.rc-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.rc-actions .btn{font-size:11px;padding:6px 4px;justify-content:center;font-family:inherit}
+.rc-actions .btn.danger{color:var(--danger);border-color:#f1c4c6}
+.rc-actions .btn.danger:hover{background:#ffeded}
+.rc-shots{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.rc-shot{position:relative;aspect-ratio:16/10;border-radius:7px;overflow:hidden;border:1px solid var(--line);background:#eef0f5;cursor:pointer}
+.rc-shot img{width:100%;height:100%;object-fit:cover;display:block}
+.rc-shot span{position:absolute;left:0;right:0;bottom:0;font-size:9px;color:#fff;background:rgba(0,0,0,.55);padding:1px 4px;text-align:center}
+.rc-log{display:flex;flex-direction:column;gap:4px}
+.rc-log-row{display:flex;align-items:center;gap:6px;font-size:10px;padding:4px 6px;border-radius:7px;background:var(--panel-2);border:1px solid var(--line);line-height:1.4}
+.rc-log-row .t{color:var(--muted);white-space:nowrap}
+.rc-log-row .k{font-weight:700;white-space:nowrap}
+.rc-log-row .r{color:var(--muted);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rc-log-row .s{font-weight:700;white-space:nowrap}
+.rc-log-row.done .s{color:#1a9c6a}
+.rc-log-row.failed .s{color:var(--danger)}
+.rc-log-row.pending .s{color:#b5852b}
+#rcShotModal{position:fixed;inset:0;z-index:9800;background:rgba(12,15,24,.82);display:none;align-items:center;justify-content:center;padding:20px}
+#rcShotModal.on{display:flex}
+#rcShotModal img{max-width:96vw;max-height:92vh;border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.6);background:#000}
+#rcShotModal .rc-shot-close{position:fixed;top:14px;right:18px;background:#fff;border:0;border-radius:10px;width:36px;height:36px;font-size:16px;cursor:pointer;color:#333}
+@media (max-width:860px){
+  .rc-body{flex-direction:column}
+  .rc-side{flex:0 0 auto;width:auto;max-height:42vh;border-left:0;border-top:1px solid var(--line)}
+  .rc-sendbar input{flex-basis:100%}
+}
+</style>
 </head>
 <body>
 <div id="toast"></div>
@@ -851,6 +930,7 @@ body.embed-mode.chatadmin-mode .field input,body.embed-mode.chatadmin-mode input
                 <div style="display:flex;gap:6px">
                   <button class="btn" id="recCmdRecord" style="background:#1a9c6a;color:#fff;border:none;flex:1">● 立即记录一条</button>
                   <button class="btn btn-outline" id="recCmdUpdate" style="flex:0 0 auto" title="设备空闲时立即升级到最新版">⬆ 远程更新</button>
+                  <button class="btn btn-outline" id="recCmdRemote" style="flex:0 0 auto" title="实时看屏 + 鼠标键盘控制 + 锁屏/重启/消息等常用动作">🖥 远程协助</button>
                 </div>
                 <div id="recCmdMsg" style="font-size:11px;color:var(--muted);margin-top:6px"></div>
               </div>
@@ -934,9 +1014,17 @@ body.embed-mode.chatadmin-mode .field input,body.embed-mode.chatadmin-mode input
             <!-- 第三列：上 3/4 全盘文件（Windows 详细信息风格）；下 1/4 高级文件设置与新文件/已取回 -->
             <div class="rd-col fm-col">
               <div class="fm-upper">
-                <div class="fm-head"><b>此电脑 · 全盘文件</b><span class="fm-meta" id="fmStat">—</span><div class="spacer"></div><button class="btn btn-outline btn-sm" id="fmRefresh">重新扫描</button></div>
-                <input class="fm-search" id="fmSearch" placeholder="搜索文件名或路径…">
-                <div class="fm-th"><span></span><span>名称</span><span>大小</span><span>修改时间</span><span style="text-align:right">操作</span></div>
+                <div class="fm-head"><b>此电脑 · 全盘文件</b><span class="fm-meta" id="fmStat">—</span><div class="spacer"></div>
+                  <span class="fm-batchbar" id="fmBatchBar"></span>
+                  <button class="btn btn-outline btn-sm" id="fmMkdir" title="在选中的文件夹（或 C:\）下新建文件夹">📁 新建</button>
+                  <button class="btn btn-outline btn-sm" id="fmPushBtn" title="把本机文件下发到设备（默认保存到 C:\ClassRecorder\Inbox）">⬆ 下发文件</button>
+                  <button class="btn btn-outline btn-sm" id="fmBatchBtn" title="把勾选的文件逐个排队取回">⬇ 批量取回</button>
+                  <button class="btn btn-outline btn-sm" id="fmRefresh">重新扫描</button>
+                  <input type="file" id="fmPushInput" multiple style="display:none">
+                </div>
+                <input class="fm-search" id="fmSearch" placeholder="搜索文件名或路径…（勾选文件可批量取回，取回后可在下方打包下载）">
+                <div class="fm-selbar" id="fmSelBar"><label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" id="fmSelAll" class="fm-chk">全选当前</label><span id="fmSelInfo">未勾选</span><span style="flex:1"></span><span id="fmPushMsg"></span></div>
+                <div class="fm-th"><span></span><span></span><span>名称</span><span>大小</span><span>修改时间</span><span style="text-align:right">操作</span></div>
                 <div class="fm-list" id="fmList"><div class="empty">加载中…</div></div>
               </div>
               <div class="fm-lower">
@@ -949,7 +1037,7 @@ body.embed-mode.chatadmin-mode .field input,body.embed-mode.chatadmin-mode input
                   </div>
                   <div class="fa-grid" id="faFormats"></div>
                 </div>
-                <div class="fm-sec-title">新文件与已取回 <span class="fm-meta" id="fmNewStat"></span><div class="spacer"></div><button class="btn btn-outline btn-sm" id="fmCleanup" style="padding:2px 7px;font-size:10px">清理过期</button></div>
+                <div class="fm-sec-title">新文件与已取回 <span class="fm-meta" id="fmNewStat"></span><div class="spacer"></div><button class="btn btn-outline btn-sm" id="fmBundle" style="padding:2px 7px;font-size:10px" title="把已取回的文件打包成一个 zip 一次下载">⬇ 打包下载</button><button class="btn btn-outline btn-sm" id="fmCleanup" style="padding:2px 7px;font-size:10px">清理过期</button></div>
                 <div class="fm-bottom-list" id="fmBottomList"><div class="empty">暂无</div></div>
               </div>
             </div>
@@ -1207,6 +1295,74 @@ body.embed-mode.chatadmin-mode .field input,body.embed-mode.chatadmin-mode input
     <div class="msg" id="ffMsg"></div>
   </div>
 </div>
+
+<!-- v1.2.0 远程协助：实时看屏 + 鼠标键盘 + 常用动作 + 截屏/远控日志 -->
+<div id="rcModal" class="hidden">
+  <div class="rc-box">
+    <div class="rc-head">
+      <b>🖥 远程协助 · <span id="rcDevName">—</span></b>
+      <span class="rc-state" id="rcState">未开始看屏</span>
+      <div class="spacer"></div>
+      <select id="rcFps" title="看屏帧率">
+        <option value="1">1 帧/秒（省流）</option>
+        <option value="2" selected>2 帧/秒</option>
+        <option value="3">3 帧/秒（流畅）</option>
+      </select>
+      <button class="btn btn-sm" id="rcWatchBtn" style="background:var(--brand);color:#fff;border:none">▶ 开始看屏</button>
+      <button class="btn btn-outline btn-sm" id="rcClose">关闭</button>
+    </div>
+    <div class="rc-body">
+      <div class="rc-screen-wrap">
+        <div class="rc-screen" id="rcScreen">
+          <img id="rcImg" alt="设备屏幕" draggable="false">
+          <div class="rc-wait" id="rcWait"><div class="rc-wait-ico">🖥</div><div>点击右上角「开始看屏」后，设备按帧把当前屏幕回传到这里（约 1~2 秒延迟）</div><div style="font-size:11px;opacity:.8">左键=单击 · 右键=右键 · 双击=双击 · 滚轮=滚动 · 画面内即为真实屏幕坐标</div></div>
+        </div>
+        <div class="rc-sendbar">
+          <input id="rcText" maxlength="200" placeholder="发送文字到设备（先让设备光标停在输入框里）" autocomplete="off">
+          <button class="btn btn-sm" id="rcSendText" style="background:var(--brand);color:#fff;border:none">发送文字</button>
+          <button class="btn btn-outline btn-sm" id="rcKeyEnter" title="回车">Enter</button>
+          <button class="btn btn-outline btn-sm" id="rcKeyBack" title="退格">⌫</button>
+          <button class="btn btn-outline btn-sm" id="rcKeyEsc" title="Esc">Esc</button>
+          <button class="btn btn-outline btn-sm" id="rcKeyTab" title="Tab">Tab</button>
+          <button class="btn btn-outline btn-sm" id="rcKeyCtrlA" title="全选">Ctrl+A</button>
+        </div>
+      </div>
+      <div class="rc-side">
+        <div class="rc-sec-t">常用动作</div>
+        <div class="rc-actions">
+          <button class="btn btn-outline btn-sm" data-rc-act="msg">💬 弹窗消息</button>
+          <button class="btn btn-outline btn-sm" data-rc-act="openurl">🌐 打开网址</button>
+          <button class="btn btn-outline btn-sm" data-rc-act="lock">🔒 锁屏</button>
+          <button class="btn btn-outline btn-sm" data-rc-act="screenshot">📸 立即截屏</button>
+          <button class="btn btn-outline btn-sm" data-rc-act="mute">🔇 静音切换</button>
+          <button class="btn btn-outline btn-sm" data-rc-act="screenoff">💤 关闭显示器</button>
+          <button class="btn btn-outline btn-sm" data-rc-act="sleep">🌙 睡眠</button>
+          <button class="btn btn-outline btn-sm danger" data-rc-act="logoff">↩ 注销</button>
+          <button class="btn btn-outline btn-sm danger" data-rc-act="reboot">🔄 重启</button>
+          <button class="btn btn-outline btn-sm danger" data-rc-act="shutdown">⏻ 关机</button>
+        </div>
+        <div class="rc-sec-t">最近截屏 <button class="btn btn-outline btn-sm" id="rcShotsRefresh" style="padding:1px 6px;font-size:10px">刷新</button></div>
+        <div class="rc-shots" id="rcShots"><div class="empty" style="padding:8px;grid-column:1/-1">暂无截屏</div></div>
+        <div class="rc-sec-t">远控日志 <button class="btn btn-outline btn-sm" id="rcLogRefresh" style="padding:1px 6px;font-size:10px">刷新</button></div>
+        <div class="rc-log" id="rcLog"><div class="empty" style="padding:8px">暂无远控记录</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 截屏大图预览 -->
+<div id="rcShotModal"><button class="rc-shot-close" id="rcShotClose" aria-label="关闭">✕</button><img id="rcShotImg" alt="截屏"></div>
+
+<!-- 文件在线预览（图片 / 文本） -->
+<div class="modal-mask" id="fmPreviewModal" style="z-index:9700">
+  <div class="fm-pv-box">
+    <div class="fm-pv-head"><b id="fmPvTitle">预览</b><span class="fm-meta" id="fmPvMeta"></span><button type="button" class="btn-icon" id="fmPvClose" aria-label="关闭">✕</button></div>
+    <div class="fm-pv-body" id="fmPvBody"></div>
+  </div>
+</div>
+
+<!-- 文件行操作浮动菜单 -->
+<div id="fmCtx"></div>
 
 <div class="modal-mask" id="tsPreviewModal" style="z-index:12000">
   <div class="modal-box" style="width:min(1100px,96vw);max-height:92vh;padding:16px 18px;overflow:auto">
@@ -2085,6 +2241,7 @@ function defaultRecSettings(){
     systemAudio:{enabled:true,device:''},
     fileAuto:{enabled:true,formats:[],keepDays:7},
     keywordDetect:{enabled:false,cooldownSec:3,sensitivity:50,keywords:[],entries:[]},
+    rcWatch:false,rcFps:2,
     autoHideEnabled:true,autoHideSec:5,trayVisible:true};
 }
 function mergeRecSettings(raw){
@@ -2106,6 +2263,8 @@ function mergeRecSettings(raw){
   o.systemAudio=sa;
   o.fileAuto=fa;
   o.keywordDetect=kd;
+  o.rcWatch=o.rcWatch===true;
+  o.rcFps=[1,2,3].includes(Number(o.rcFps))?Number(o.rcFps):2;
   if(!Array.isArray(o.scheduleRules))o.scheduleRules=[];
   return o;
 }
@@ -3710,6 +3869,7 @@ window.addEventListener('resize',closeTip);
 
 /* ===== 文件管理：元数据清单展示 + 按需取回 ===== */
 let FM_FILES=[],FM_TRANSFERS=[],FM_AUTO=[],FM_OPEN={},FM_QUERY='',FM_TARGET='',FM_FETCH=null,FM_TRUNC=false;
+let FM_SEL=new Set(),FM_CURDIR='',FM_BATCHING=false;
 function fmSize(n){
   const b=Number(n)||0;
   if(b>=1073741824)return (b/1073741824).toFixed(2)+' GB';
@@ -3742,17 +3902,31 @@ function fmReadyFor(path){
 function fmRowHtml(it,depth,showPath){
   const ico=it.is_dir?{t:'DIR',c:'#f0c419'}:fmIcon(it.ext);
   const open=it.is_dir&&(FM_OPEN[it.path]===undefined?depth<2:!!FM_OPEN[it.path]);
-  const tr=fmReadyFor(it.path);
-  const act=it.is_dir
-    ?'<span class="fm-meta">'+(open?'▾':'▸')+'</span>'
-    :(tr?(tr.status==='ready'?'<button class="rec-mini" data-dl="'+tr.id+'">下载</button>':'<span class="fm-meta">已取回</span>')
-       :'<button class="rec-mini" data-fetch="'+esc(it.path)+'">取回</button>');
-  return '<div class="fm-row'+(it.is_dir?' dir':'')+'" data-dir="'+esc(it.path)+'">'+
+  const tr=it.is_dir?null:fmReadyFor(it.path);
+  const sel=FM_SEL.has(it.path);
+  const chk=it.is_dir?'':'<input type="checkbox" class="fm-chk" data-fmchk="'+esc(it.path)+'" '+(sel?'checked':'')+'>';
+  let act='';
+  if(it.is_dir){
+    act='<button class="fm-mini" data-fmmenu="'+esc(it.path)+'" title="重命名 / 新建子文件夹 / 删除">⋯</button>';
+  }else if(tr&&tr.status==='ready'){
+    act='<button class="rec-mini" data-dl="'+tr.id+'">下载</button><button class="fm-mini" data-fmmenu="'+esc(it.path)+'" title="预览 / 重命名 / 删除">⋯</button>';
+  }else if(tr){
+    act='<span class="fm-meta">已取回</span><button class="fm-mini" data-fmmenu="'+esc(it.path)+'" title="预览 / 重命名 / 删除">⋯</button>';
+  }else{
+    act='<button class="rec-mini" data-fetch="'+esc(it.path)+'">取回</button><button class="fm-mini" data-fmmenu="'+esc(it.path)+'" title="预览 / 重命名 / 删除">⋯</button>';
+  }
+  return '<div class="fm-row'+(it.is_dir?' dir':'')+(sel?' sel':'')+'" data-dir="'+esc(it.path)+'">'+
+    '<span class="fm-chkcell">'+chk+'</span>'+
     '<span class="fm-ico" style="background:'+ico.c+'">'+(it.is_dir?(open?'▾':'▸'):ico.t)+'</span>'+
     '<span class="fm-main"><span class="fm-name" title="'+esc(it.path)+'">'+esc(it.file_name)+'</span>'+(showPath?'<span class="fm-sub">'+esc(fmNorm(it.path))+'</span>':'')+'</span>'+
     '<span class="fm-cell">'+(it.is_dir?'':fmSize(it.size_bytes))+'</span>'+
     '<span class="fm-cell">'+(it.mtime?fmTime(it.mtime):'')+'</span>'+
     '<span class="fm-cell fm-act">'+act+'</span></div>';
+}
+function updateFmSelUI(){
+  const info=$('fmSelInfo');if(!info)return;
+  info.innerHTML=FM_SEL.size?('<b>已选 '+FM_SEL.size+' 个文件</b>'):'未勾选';
+  const bar=$('fmBatchBtn');if(bar)bar.textContent=FM_BATCHING?'取回中…':'⬇ 批量取回';
 }
 function renderDeviceFiles(){
   const list=$('fmList'),stat=$('fmStat');
@@ -3785,9 +3959,22 @@ function renderDeviceFiles(){
     const p=row.getAttribute('data-dir');
     const it=FM_FILES.find(x=>x.path===p);
     if(it&&it.is_dir)row.onclick=()=>{
+      FM_CURDIR=p;
       FM_OPEN[p]=!(FM_OPEN[p]===undefined?true:!!FM_OPEN[p]);
       renderDeviceFiles();
     };
+  });
+  list.querySelectorAll('[data-fmchk]').forEach(cb=>cb.onchange=ev=>{
+    ev.stopPropagation();
+    const p=cb.getAttribute('data-fmchk');
+    if(cb.checked)FM_SEL.add(p);else FM_SEL.delete(p);
+    const row=cb.closest('.fm-row');if(row)row.classList.toggle('sel',cb.checked);
+    updateFmSelUI();
+  });
+  list.querySelectorAll('[data-fmmenu]').forEach(b=>b.onclick=ev=>{
+    ev.stopPropagation();
+    const it=FM_FILES.find(x=>x.path===b.getAttribute('data-fmmenu'));
+    if(it)openFmMenu(b,it);
   });
   list.querySelectorAll('[data-fetch]').forEach(b=>b.onclick=ev=>{
     ev.stopPropagation();
@@ -3795,6 +3982,7 @@ function renderDeviceFiles(){
     if(it)fmOpenFetch(it);
   });
   list.querySelectorAll('[data-dl]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();fmDownload(Number(b.getAttribute('data-dl')));});
+  updateFmSelUI();
 }
 function fmExpireText(iso){
   if(!iso)return '';
@@ -3814,6 +4002,7 @@ function renderBottom(){
     html+='<div class="fm-bottom-row"><span class="fm-ico" style="background:'+ico.c+'">'+ico.t+'</span>'+
       '<span class="fm-main"><span class="fm-name" title="'+esc(a.path)+'">'+esc(a.file_name)+'</span>'+
       '<span class="fm-sub">自动上传 · '+fmSize(a.size_bytes)+' · '+fmExpireText(a.expires_at)+'</span></span>'+
+      (fmCanPreview(a.file_name)&&(a.status==='ready'||a.status==='downloaded')?'<button class="rec-mini" data-apv="'+a.id+'">预览</button>':'')+
       ((a.status==='ready'||a.status==='downloaded')?'<button class="rec-mini" data-adl="'+a.id+'">下载</button>':'')+
       '<button class="rec-mini danger" data-adel="'+a.id+'">✕</button></div>';
   });
@@ -3824,6 +4013,7 @@ function renderBottom(){
     html+='<div class="fm-bottom-row"><span class="fm-ico" style="background:'+ico.c+'">'+ico.t+'</span>'+
       '<span class="fm-main"><span class="fm-name">'+esc(t.file_name)+'</span>'+
       '<span class="fm-sub">'+label+' · '+fmSize(t.size_bytes)+(t.expires_at?' · '+fmExpireText(t.expires_at):'')+'</span></span>'+
+      (fmCanPreview(t.file_name)&&(t.status==='ready'||t.status==='downloaded')?'<button class="rec-mini" data-tpv="'+t.id+'">预览</button>':'')+
       (t.status==='ready'?'<button class="rec-mini" data-tdl="'+t.id+'">下载</button>':'')+
       '<button class="rec-mini danger" data-tdel="'+t.id+'">✕</button></div>';
   });
@@ -3832,6 +4022,8 @@ function renderBottom(){
   box.querySelectorAll('[data-adel]').forEach(b=>b.onclick=async()=>{await adminWrite('recorder_auto_file_delete',{id:Number(b.getAttribute('data-adel'))});loadDeviceFiles(FM_TARGET);});
   box.querySelectorAll('[data-tdl]').forEach(b=>b.onclick=()=>fmDownload(Number(b.getAttribute('data-tdl'))));
   box.querySelectorAll('[data-tdel]').forEach(b=>b.onclick=async()=>{await adminWrite('recorder_transfer_delete',{id:Number(b.getAttribute('data-tdel'))});loadDeviceFiles(FM_TARGET);});
+  box.querySelectorAll('[data-apv]').forEach(b=>b.onclick=()=>fmPreviewTransfer(Number(b.getAttribute('data-apv')),'auto'));
+  box.querySelectorAll('[data-tpv]').forEach(b=>b.onclick=()=>fmPreviewTransfer(Number(b.getAttribute('data-tpv')),'transfer'));
 }
 const FA_FORMATS=['ppt','pptx','pps','ppsx','doc','docx','wps','xls','xlsx','et','csv','pdf','jpg','jpeg','png','gif','bmp','webp','svg','heic','mp4','avi','mkv','mov','wmv','flv','m4v','mp3','wav','m4a','aac','flac','zip','rar','7z','txt','md','rtf'];
 let FA_CFG=null;
@@ -3864,7 +4056,8 @@ async function fmAutoDownload(id){
   }catch(e){toast('下载失败：'+e.message,true);}
 }
 async function loadDeviceFiles(id){
-  FM_TARGET=id;FM_OPEN={};
+  if(FM_TARGET!==id){FM_SEL=new Set();FM_CURDIR='';FM_OPEN={};}
+  FM_TARGET=id;
   try{
     const [f,r,a,d]=await Promise.all([
       sb.from('recorder_files').select('path,parent,file_name,ext,size_bytes,mtime,is_dir').eq('device_id',id).order('path').limit(4000),
@@ -3937,6 +4130,392 @@ $('ffConfirm').onclick=async()=>{
   }catch(e){$('ffMsg').textContent='失败：'+e.message;$('ffMsg').className='msg err';}
   btn.disabled=false;
 };
+
+/* ===== v1.2.0 文件管理增强：批量取回 / 打包下载 / 下发文件 / 在线预览 / 文件整理 ===== */
+const FM_IMG_EXT=['jpg','jpeg','png','gif','bmp','webp','svg'];
+const FM_TXT_EXT=['txt','md','log','csv','json','xml','ini','bat','cmd','ps1','js','ts','css','html','htm','py','c','cpp','h','java','yml','yaml'];
+function fmExtOf(name){const s=String(name||'');const i=s.lastIndexOf('.');return i>0?s.slice(i+1).toLowerCase():'';}
+function fmCanPreview(name){const e=fmExtOf(name);return FM_IMG_EXT.includes(e)||FM_TXT_EXT.includes(e);}
+function fmWait(ms){return new Promise(r=>setTimeout(r,ms));}
+async function fmWaitCmd(id,timeoutMs){
+  const t0=Date.now();
+  while(Date.now()-t0<(timeoutMs||12000)){
+    await fmWait(600);
+    try{
+      const {data}=await sb.from('recorder_rc_commands').select('status,result').eq('id',id).maybeSingle();
+      if(data&&data.status&&data.status!=='pending')return data;
+    }catch(e){}
+  }
+  return null;
+}
+async function fmSendFsOp(kind,payload,okText){
+  if(!REC_CUR)return false;
+  const r=await adminWrite('recorder_rc_send',{deviceId:REC_CUR.id,kind,payload});
+  if(!(r&&r.ok)){toast('下发失败：'+(r&&r.error||'未知'),true);return false;}
+  toast('指令已下发，等待设备执行…');
+  const res=await fmWaitCmd(r.id,12000);
+  if(!res){toast('设备暂未响应（可能离线或版本过旧），指令已排队',true);return false;}
+  if(res.status==='done'){toast(okText||'操作成功');return true;}
+  toast('失败：'+((res.result&&res.result.error)||'设备执行失败'),true);return false;
+}
+async function fmRescanSoon(){
+  if(!REC_CUR)return;
+  try{await adminWrite('recorder_file_scan',{deviceId:REC_CUR.id});}catch(e){}
+  await fmWait(3500);
+  await loadDeviceFiles(REC_CUR.id);
+}
+async function fmBatchFetch(){
+  if(FM_BATCHING||!REC_CUR)return;
+  const items=[...FM_SEL].map(p=>FM_FILES.find(x=>x.path===p)).filter(x=>x&&!x.is_dir);
+  if(!items.length){toast('请先勾选要取回的文件');return;}
+  const total=items.length;
+  if(!confirm('确定取回勾选的 '+total+' 个文件？\n将逐个排队上传（云端默认保留 7 天），大文件耗时较长，期间请勿关闭页面。'))return;
+  FM_BATCHING=true;let ok=0,fail=0;
+  const bar=$('fmBatchBar');
+  for(let i=0;i<items.length;i++){
+    const it=items[i];
+    bar.textContent='批量取回 '+(i+1)+'/'+total+'：'+it.file_name.slice(0,16);
+    updateFmSelUI();
+    try{
+      const r=await adminWrite('recorder_file_fetch',{deviceId:REC_CUR.id,filePath:it.path,fileName:it.file_name,sizeBytes:it.size_bytes,keepPolicy:'keep7d'});
+      if(!(r&&r.ok))throw new Error((r&&r.error)||'下发失败');
+      const tid=r.transferId;let st='';const t0=Date.now();
+      while(Date.now()-t0<180000){
+        await fmWait(2000);
+        const {data}=await sb.from('recorder_file_transfers').select('status,error').eq('id',tid).maybeSingle();
+        st=(data&&data.status)||'';
+        if(st==='ready'||st==='deleted')break;
+        if(st==='failed')throw new Error((data&&data.error)||'设备上传失败');
+      }
+      if(st==='ready'||st==='deleted')ok++;else throw new Error('等待上传超时（设备可能离线）');
+    }catch(e){fail++;console.warn('batch fetch',it.path,e);}
+  }
+  FM_BATCHING=false;bar.textContent='';updateFmSelUI();
+  toast('批量取回完成：成功 '+ok+' 个'+(fail?'，失败 '+fail+' 个':''));
+  await loadDeviceFiles(REC_CUR.id);
+}
+async function fmBundleDownload(){
+  if(!REC_CUR)return;
+  const ids=(FM_TRANSFERS||[]).filter(t=>['ready','downloaded'].includes(t.status)&&t.storage_path).map(t=>t.id);
+  if(!ids.length){toast('暂无可打包的已取回文件（请先取回并等上传完成）',true);return;}
+  const btn=$('fmBundle');btn.disabled=true;btn.textContent='打包中…';
+  try{
+    const r=await adminWrite('recorder_transfers_zip',{ids});
+    if(!(r&&r.ok))throw new Error((r&&r.error)||'打包失败');
+    const a=document.createElement('a');a.href=r.url;a.download=r.filename||'CRS取回.zip';document.body.appendChild(a);a.click();a.remove();
+    toast('已开始下载压缩包（含 '+(r.count||ids.length)+' 个文件）');
+  }catch(e){toast('打包失败：'+e.message,true);}
+  btn.disabled=false;btn.textContent='⬇ 打包下载';
+}
+async function fmPushFiles(fileList){
+  if(!REC_CUR)return;
+  const files=Array.from(fileList||[]);if(!files.length)return;
+  const def=localStorage.getItem('crs_fm_pushdir')||'';
+  const dir=prompt('下发到设备哪个目录？\n留空 = 默认 C:\\ClassRecorder\\Inbox',def);
+  if(dir===null)return;
+  const targetDir=dir.trim();
+  try{localStorage.setItem('crs_fm_pushdir',targetDir);}catch(e){}
+  let ok=0,fail=0;const msg=$('fmPushMsg');
+  for(let i=0;i<files.length;i++){
+    const f=files[i];
+    msg.textContent='下发 '+(i+1)+'/'+files.length+'：'+f.name.slice(0,14)+'…';
+    try{
+      if(f.size>200*1024*1024)throw new Error('超过 200MB 上限');
+      const s=await adminWrite('recorder_push_sign',{deviceId:REC_CUR.id,fileName:f.name,sizeBytes:f.size});
+      if(!(s&&s.ok))throw new Error((s&&s.error)||'获取上传地址失败');
+      const up=await sb.storage.from('classroom-files').uploadToSignedUrl(s.path,s.token,f,{contentType:'application/octet-stream'});
+      if(up&&up.error)throw new Error(up.error.message||'上传失败');
+      const c=await adminWrite('recorder_push_create',{deviceId:REC_CUR.id,storagePath:s.path,fileName:f.name,sizeBytes:f.size,targetDir});
+      if(!(c&&c.ok))throw new Error((c&&c.error)||'创建下发指令失败');
+      ok++;
+    }catch(e){fail++;console.warn('push',f.name,e);toast('下发失败 '+f.name+'：'+e.message,true);}
+  }
+  msg.textContent='已下发 '+ok+' 个'+(fail?'，失败 '+fail+' 个':'');
+  toast(ok?('已下发 '+ok+' 个文件，设备在线时数秒内保存到 '+(targetDir||'C:\\ClassRecorder\\Inbox')):'下发失败',!ok);
+}
+async function fmPreviewTransfer(id,source){
+  const box=$('fmPvBody');
+  $('fmPvTitle').textContent='加载中…';$('fmPvMeta').textContent='';box.innerHTML='<div class="empty">正在获取文件…</div>';
+  $('fmPreviewModal').classList.add('on');
+  try{
+    let name='';
+    if(source==='auto'){const a=(FM_AUTO||[]).find(x=>x.id===id);name=a?a.file_name:'';}
+    else{const t=(FM_TRANSFERS||[]).find(x=>x.id===id);name=t?t.file_name:'';}
+    const r=await adminWrite('recorder_preview_url',{id,source:source||'transfer'});
+    if(!(r&&r.ok))throw new Error((r&&r.error)||'获取预览地址失败');
+    name=r.filename||name;
+    const ext=fmExtOf(name);
+    $('fmPvTitle').textContent=name;$('fmPvMeta').textContent=fmSize(r.size);
+    if(FM_IMG_EXT.includes(ext)){box.innerHTML='<img src="'+r.url+'" alt="预览">';}
+    else if(FM_TXT_EXT.includes(ext)){
+      const resp=await fetch(r.url);if(!resp.ok)throw new Error('读取文本失败 HTTP '+resp.status);
+      const buf=await resp.arrayBuffer();const bytes=new Uint8Array(buf);
+      const slice=bytes.length>262144?bytes.subarray(0,262144):bytes;
+      let text=new TextDecoder('utf-8',{fatal:false}).decode(slice);
+      if(text.indexOf('\uFFFD')>=0){try{text=new TextDecoder('gbk').decode(slice);}catch(e){}}
+      const pre=document.createElement('pre');pre.textContent=text+(bytes.length>262144?'\n\n…（仅预览前 256KB）':'');
+      box.innerHTML='';box.appendChild(pre);
+    }else throw new Error('该类型暂不支持在线预览，请取回后下载查看');
+  }catch(e){box.innerHTML='<div class="empty">'+esc(e.message||String(e))+'</div>';}
+}
+$('fmPvClose').onclick=()=>$('fmPreviewModal').classList.remove('on');
+$('fmPreviewModal').addEventListener('click',e=>{if(e.target===$('fmPreviewModal'))$('fmPreviewModal').classList.remove('on');});
+function fmHideMenu(){const el=$('fmCtx');if(el){el.classList.remove('on');el.innerHTML='';}}
+function openFmMenu(btn,it){
+  const ctx=$('fmCtx');if(!ctx)return;
+  const tr=it.is_dir?null:fmReadyFor(it.path);
+  const items=[];
+  if(it.is_dir){
+    items.push({t:'📁 在此新建文件夹',fn:()=>fmMkdirIn(it.path)});
+    items.push({t:'✏️ 重命名',fn:()=>fmRename(it)});
+    items.push({t:'🗑 删除（移入回收站）',danger:true,fn:()=>fmDelete(it)});
+  }else{
+    if(tr&&['ready','downloaded'].includes(tr.status)&&fmCanPreview(it.file_name))items.push({t:'👁 预览',fn:()=>fmPreviewTransfer(tr.id,'transfer')});
+    if(tr&&tr.status==='ready')items.push({t:'⬇ 下载',fn:()=>fmDownload(tr.id)});
+    else if(!tr)items.push({t:'⬇ 取回此文件',fn:()=>fmOpenFetch(it)});
+    items.push({t:'✏️ 重命名',fn:()=>fmRename(it)});
+    items.push({t:'📋 复制完整路径',fn:()=>{try{navigator.clipboard.writeText(it.path);toast('已复制路径');}catch(e){toast(it.path);}}});
+    items.push({t:'🗑 删除（移入回收站）',danger:true,fn:()=>fmDelete(it)});
+  }
+  ctx.innerHTML=items.map((x,i)=>'<button type="button" data-i="'+i+'" class="'+(x.danger?'danger':'')+'">'+esc(x.t)+'</button>').join('');
+  const r=btn.getBoundingClientRect();
+  ctx.classList.add('on');
+  const w=ctx.offsetWidth||150,h=ctx.offsetHeight||160;
+  let left=Math.min(window.innerWidth-w-8,r.right-w),top=r.bottom+4;
+  if(top+h>window.innerHeight-8)top=Math.max(8,r.top-h-4);
+  ctx.style.left=Math.max(8,left)+'px';ctx.style.top=top+'px';
+  ctx.querySelectorAll('button').forEach(b=>b.onclick=()=>{fmHideMenu();const act=items[Number(b.getAttribute('data-i'))];if(act)act.fn();});
+}
+document.addEventListener('click',e=>{if(!e.target.closest('#fmCtx'))fmHideMenu();});
+window.addEventListener('scroll',()=>fmHideMenu(),true);
+async function fmRename(it){
+  const nv=prompt('将「'+it.file_name+'」重命名为：',it.file_name);if(nv===null)return;
+  const nn=nv.trim();if(!nn||nn===it.file_name)return;
+  const ok=await fmSendFsOp('fs_rename',{path:it.path,newName:nn},'已重命名为 '+nn);
+  if(ok)await fmRescanSoon();
+}
+async function fmDelete(it){
+  if(!confirm('确定把「'+it.file_name+'」移入设备回收站？\n（进入设备桌面回收站，可在设备上还原）'))return;
+  const ok=await fmSendFsOp('fs_delete',{path:it.path},'已移入设备回收站');
+  if(ok){FM_SEL.delete(it.path);await fmRescanSoon();}
+}
+async function fmMkdirIn(parent){
+  const base=parent||FM_CURDIR||'C:\\';
+  const nv=prompt('在 '+base+' 下新建文件夹，名称：','');if(nv===null)return;
+  const nn=nv.trim();if(!nn)return;
+  const ok=await fmSendFsOp('fs_mkdir',{parent:base,name:nn},'已新建文件夹 '+nn);
+  if(ok)await fmRescanSoon();
+}
+$('fmBatchBtn').onclick=fmBatchFetch;
+$('fmBundle').onclick=fmBundleDownload;
+$('fmPushBtn').onclick=()=>$('fmPushInput').click();
+$('fmPushInput').onchange=async function(){const fs=this.files;await fmPushFiles(fs);this.value='';};
+$('fmMkdir').onclick=()=>fmMkdirIn(FM_CURDIR||'C:\\');
+$('fmSelAll').onchange=function(){
+  if(this.checked){FM_FILES.filter(x=>!x.is_dir).slice(0,800).forEach(x=>FM_SEL.add(x.path));}
+  else FM_SEL.clear();
+  renderDeviceFiles();
+};
+
+/* ===== v1.2.0 远程协助：实时看屏 + 鼠标键盘控制 + 常用动作 + 远控日志 ===== */
+const RC_KIND_LABEL={mouse:'鼠标',key:'按键',text:'文字',msg:'弹窗消息',openurl:'打开网址',lock:'锁屏',screenoff:'关闭显示器',mute:'静音切换',screenshot:'立即截屏',logoff:'注销',reboot:'重启',shutdown:'关机',sleep:'睡眠',ping:'连通测试',fs_rename:'重命名',fs_delete:'删除到回收站',fs_mkdir:'新建文件夹',file_push:'下发文件'};
+let RC={dev:null,watch:false,gen:0,logT:null,busy:false,blob:'',clickT:null};
+function rcSetState(t,on){const s=$('rcState');if(s){s.textContent=t;s.classList.toggle('on',!!on);}}
+function rcOpen(){
+  if(!REC_CUR){toast('请先打开一台设备');return;}
+  RC.dev={id:REC_CUR.id,name:REC_CUR.name||REC_CUR.hostname||REC_CUR.id};
+  RC.gen++;RC.watch=false;if(RC.blob){try{URL.revokeObjectURL(RC.blob);}catch(e){}RC.blob='';}
+  $('rcDevName').textContent=RC.dev.name;
+  rcSetState('未开始看屏',false);
+  const wb=$('rcWatchBtn');wb.textContent='▶ 开始看屏';wb.style.background='var(--brand)';
+  $('rcImg').style.display='none';$('rcImg').removeAttribute('src');
+  const w=$('rcWait');if(w){w.style.display='flex';if(w.children[1])w.children[1].textContent='点击右上角「开始看屏」后，设备按帧把当前屏幕回传到这里（约 1~2 秒延迟）';}
+  $('rcModal').classList.remove('hidden');
+  $('rcLog').innerHTML='<div class="empty" style="padding:8px">加载中…</div>';
+  $('rcShots').innerHTML='<div class="empty" style="padding:8px;grid-column:1/-1">加载中…</div>';
+  rcLoadLog();rcLoadShots();
+  clearInterval(RC.logT);RC.logT=setInterval(()=>{if(RC.dev)rcLoadLog();},4000);
+}
+async function rcClose(){
+  clearInterval(RC.logT);RC.logT=null;RC.gen++;
+  const dev=RC.dev;RC.watch=false;RC.dev=null;
+  $('rcModal').classList.add('hidden');
+  if($('rcShotModal'))$('rcShotModal').classList.remove('on');
+  if(dev){try{await adminWrite('recorder_settings_set',{deviceId:dev.id,settings:{rcWatch:false}});}catch(e){}}
+}
+async function rcSetWatch(on){
+  if(!RC.dev)return false;
+  const fps=Number($('rcFps').value)||2;
+  const dev=RC.dev;
+  const r=await adminWrite('recorder_settings_set',{deviceId:dev.id,settings:{rcWatch:!!on,rcFps:fps}});
+  if(!(r&&r.ok)){toast('操作失败：'+(r&&r.error||'未知'),true);return false;}
+  RC.watch=!!on;
+  if(REC_CUR&&REC_CUR.id===dev.id){REC_SETTINGS.rcWatch=!!on;REC_SETTINGS.rcFps=fps;REC_SAVED_JSON=JSON.stringify(REC_SETTINGS);}
+  const btn=$('rcWatchBtn');
+  if(on){
+    btn.textContent='■ 停止看屏';btn.style.background='#c0392b';
+    rcSetState('正在启动画面…',true);
+    const gen=++RC.gen;rcFrameLoop(gen);
+  }else{
+    RC.gen++;
+    btn.textContent='▶ 开始看屏';btn.style.background='var(--brand)';
+    rcSetState('已停止看屏',false);
+    $('rcImg').style.display='none';
+    const w=$('rcWait');if(w)w.style.display='flex';
+  }
+  return true;
+}
+async function rcFrameLoop(gen){
+  if(!RC.watch||gen!==RC.gen||!RC.dev)return;
+  const devId=RC.dev.id;
+  try{
+    const r=await adminWrite('recorder_rc_frame_url',{deviceId:devId});
+    if(gen!==RC.gen||!RC.watch)return;
+    if(r&&r.ok&&r.url){
+      const resp=await fetch(r.url,{cache:'no-store'});
+      if(gen!==RC.gen||!RC.watch)return;
+      if(resp.ok){
+        const blob=await resp.blob();
+        if(gen!==RC.gen||!RC.watch)return;
+        if(RC.blob){try{URL.revokeObjectURL(RC.blob);}catch(e){}}
+        RC.blob=URL.createObjectURL(blob);
+        const img=$('rcImg');img.src=RC.blob;img.style.display='block';
+        const w=$('rcWait');if(w)w.style.display='none';
+        rcSetState('画面实时更新 · '+new Date().toLocaleTimeString('zh-CN',{hour12:false}),true);
+      }else{
+        rcSetState('等待设备回传画面…（HTTP '+resp.status+'）',false);
+      }
+    }
+  }catch(e){
+    if(gen===RC.gen)rcSetState('获取画面失败，重试中…',false);
+  }
+  if(gen===RC.gen&&RC.watch)setTimeout(()=>rcFrameLoop(gen),320);
+}
+async function rcSend(kind,payload){
+  if(!RC.dev)return null;
+  const r=await adminWrite('recorder_rc_send',{deviceId:RC.dev.id,kind,payload:payload||{}});
+  if(!(r&&r.ok)){toast('指令下发失败：'+(r&&r.error||'未知'),true);return null;}
+  setTimeout(()=>{if(RC.dev)rcLoadLog();},1200);
+  return r.id;
+}
+function rcNorm(ev){
+  const img=$('rcImg');const r=img.getBoundingClientRect();
+  if(!r.width||!r.height)return null;
+  const x=(ev.clientX-r.left)/r.width,y=(ev.clientY-r.top)/r.height;
+  if(x<0||x>1||y<0||y>1)return null;
+  return {x:Math.round(x*10000)/10000,y:Math.round(y*10000)/10000};
+}
+function rcMouse(act,p){
+  if(!RC.watch){toast('请先开始看屏再操作');return;}
+  if(RC.busy)return;RC.busy=true;
+  Promise.resolve(rcSend('mouse',Object.assign({act},p))).finally(()=>{RC.busy=false;});
+}
+if($('rcImg')){
+  $('rcImg').addEventListener('click',e=>{
+    e.preventDefault();const p=rcNorm(e);if(!p)return;
+    if(e.detail>1){clearTimeout(RC.clickT);return;}
+    clearTimeout(RC.clickT);
+    RC.clickT=setTimeout(()=>{RC.clickT=null;rcMouse('click',p);},230);
+  });
+  $('rcImg').addEventListener('dblclick',e=>{e.preventDefault();const p=rcNorm(e);if(!p)return;clearTimeout(RC.clickT);RC.clickT=null;rcMouse('dblclick',p);});
+  $('rcImg').addEventListener('contextmenu',e=>{e.preventDefault();const p=rcNorm(e);if(p)rcMouse('right',p);});
+  $('rcImg').addEventListener('wheel',e=>{e.preventDefault();const p=rcNorm(e);if(!p||!RC.watch)return;rcSend('mouse',{act:'wheel',x:p.x,y:p.y,delta:e.deltaY<0?120:-120});},{passive:false});
+}
+$('rcSendText').onclick=async()=>{
+  const el=$('rcText');const t=el.value;if(!t){toast('先输入要发送的文字');return;}
+  const id=await rcSend('text',{text:t});
+  if(id){el.value='';toast('已发送文字（'+t.length+' 字）');}
+};
+$('rcText').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('rcSendText').click();}});
+function rcKey(vk,mods){rcSend('key',mods?{vk,mods}:{vk});}
+$('rcKeyEnter').onclick=()=>rcKey(13);
+$('rcKeyBack').onclick=()=>rcKey(8);
+$('rcKeyEsc').onclick=()=>rcKey(27);
+$('rcKeyTab').onclick=()=>rcKey(9);
+$('rcKeyCtrlA').onclick=()=>rcKey(65,['ctrl']);
+document.querySelectorAll('[data-rc-act]').forEach(b=>b.onclick=()=>rcAction(b.getAttribute('data-rc-act')));
+async function rcAction(act){
+  if(!RC.dev)return;
+  if(act==='msg'){
+    const text=prompt('要在设备屏幕上弹出的消息内容（最多 600 字）：','');if(text===null)return;
+    if(!text.trim()){toast('内容为空');return;}
+    const title=prompt('弹窗标题：','班级提醒')||'班级提醒';
+    const secs=Number(prompt('自动关闭秒数（3~180）：','12'))||12;
+    rcSend('msg',{title,text:text.trim().slice(0,600),secs:Math.max(3,Math.min(180,secs))});toast('弹窗消息已下发');
+  }else if(act==='openurl'){
+    const url=prompt('要在设备上打开的网址（http/https）：','https://');if(!url)return;
+    if(!/^https?:\/\//i.test(url.trim())){toast('只支持 http/https 网址',true);return;}
+    rcSend('openurl',{url:url.trim()});toast('打开网址指令已下发');
+  }else if(act==='screenshot'){
+    const id=await rcSend('screenshot',{});
+    toast(id?'截屏指令已下发，约 2~4 秒后出现在「最近截屏」':'下发失败',!id);
+    if(id)setTimeout(()=>{if(RC.dev)rcLoadShots();},3500);
+  }else if(act==='lock'){if(!confirm('确定锁定设备屏幕？'))return;rcSend('lock',{});toast('锁屏指令已下发');}
+  else if(act==='screenoff'){rcSend('screenoff',{});toast('关闭显示器指令已下发（在设备上移动鼠标可唤醒）');}
+  else if(act==='mute'){rcSend('mute',{});toast('静音切换指令已下发');}
+  else if(act==='sleep'){if(!confirm('确定让设备进入睡眠？'))return;rcSend('sleep',{});toast('睡眠指令已下发');}
+  else if(act==='logoff'){if(!confirm('确定注销设备当前用户？未保存的文档会丢失。'))return;rcSend('logoff',{});toast('注销指令已下发');}
+  else if(act==='reboot'){if(!confirm('确定让设备重启？\n未保存的文档会丢失。'))return;rcSend('reboot',{});toast('重启指令已下发');}
+  else if(act==='shutdown'){if(!confirm('确定让设备关机？\n关机后需到现场手动开机。'))return;rcSend('shutdown',{});toast('关机指令已下发');}
+}
+function rcFmtRes(r){
+  try{
+    if(!r)return '';
+    if(r.error)return String(r.error);
+    if(r.pong)return 'pong';
+    if(r.path)return String(r.path).split('\\').pop().slice(0,28);
+    const ks=Object.keys(r);if(!ks.length)return '';
+    return ks.slice(0,2).map(k=>k+'='+r[k]).join(' ').slice(0,40);
+  }catch(e){return '';}
+}
+async function rcLoadLog(){
+  if(!RC.dev)return;
+  try{
+    const {data}=await sb.from('recorder_rc_commands').select('id,kind,payload,status,result,operator,created_at,done_at').eq('device_id',RC.dev.id).order('id',{ascending:false}).limit(24);
+    const box=$('rcLog');if(!box)return;
+    if(!data||!data.length){box.innerHTML='<div class="empty" style="padding:8px">暂无远控记录</div>';return;}
+    box.innerHTML=data.map(c=>{
+      const label=RC_KIND_LABEL[c.kind]||c.kind;
+      let extra='';
+      if(c.kind==='mouse')extra=String((c.payload&&c.payload.act)||'');
+      else if(c.kind==='msg')extra=String((c.payload&&c.payload.text)||'').slice(0,10);
+      else if(c.kind==='openurl')extra=String((c.payload&&c.payload.url)||'').slice(0,22);
+      else if(c.kind==='text')extra=String((c.payload&&c.payload.text)||'').slice(0,10);
+      else if(c.kind==='file_push')extra=String((c.payload&&c.payload.name)||'').slice(0,16);
+      else if(c.kind==='fs_rename')extra=String((c.payload&&c.payload.newName)||'').slice(0,16);
+      const st={done:'✓ 成功',failed:'✗ 失败',pending:'… 等待'}[c.status]||c.status;
+      const res=c.status==='done'?rcFmtRes(c.result):(c.status==='failed'?rcFmtRes(c.result):'');
+      const tm=String(c.done_at||c.created_at||'');const hhmmss=tm.slice(11,19);
+      return '<div class="rc-log-row '+(c.status||'')+'" title="'+(c.operator?('操作人 '+esc(c.operator)+' · '):'')+esc(res)+'"><span class="t">'+esc(hhmmss)+'</span><span class="k">'+esc(label)+'</span><span class="r">'+esc(extra)+(res?' · '+esc(res):'')+'</span><span class="s">'+st+'</span></div>';
+    }).join('');
+  }catch(e){}
+}
+async function rcLoadShots(){
+  if(!RC.dev)return;
+  try{
+    const r=await adminWrite('recorder_rc_shots_list',{deviceId:RC.dev.id});
+    const box=$('rcShots');if(!box)return;
+    const list=(r&&r.ok&&Array.isArray(r.shots))?r.shots:[];
+    if(!list.length){box.innerHTML='<div class="empty" style="padding:8px;grid-column:1/-1">暂无截屏，点「立即截屏」试试</div>';return;}
+    box.innerHTML=list.map(s=>'<div class="rc-shot" data-shot="'+esc(s.url)+'" title="'+esc(s.created_at||'')+'"><img src="'+esc(s.url)+'" alt="" loading="lazy"><span>'+esc(String(s.created_at||'').slice(11,19))+'</span></div>').join('');
+    box.querySelectorAll('[data-shot]').forEach(el=>el.onclick=()=>{const img=$('rcShotImg');img.src=el.getAttribute('data-shot');$('rcShotModal').classList.add('on');});
+  }catch(e){}
+}
+$('rcShotClose').onclick=()=>$('rcShotModal').classList.remove('on');
+$('rcShotModal').addEventListener('click',e=>{if(e.target===$('rcShotModal'))$('rcShotModal').classList.remove('on');});
+$('rcShotsRefresh').onclick=rcLoadShots;
+$('rcLogRefresh').onclick=rcLoadLog;
+$('rcWatchBtn').onclick=()=>rcSetWatch(!RC.watch);
+$('rcFps').onchange=async()=>{if(RC.watch){const ok=await rcSetWatch(false);if(ok)await rcSetWatch(true);}};
+$('rcClose').onclick=rcClose;
+if($('recCmdRemote'))$('recCmdRemote').onclick=rcOpen;
+window.addEventListener('keydown',e=>{
+  if(e.key!=='Escape')return;
+  const sm=$('rcShotModal');if(sm&&sm.classList.contains('on')){sm.classList.remove('on');return;}
+  if($('fmPreviewModal')&&$('fmPreviewModal').classList.contains('on')){$('fmPreviewModal').classList.remove('on');return;}
+  const rm=$('rcModal');if(rm&&!rm.classList.contains('hidden'))rcClose();
+});
+window.addEventListener('pagehide',()=>{if(RC.dev&&RC.watch){try{const tok=(window.wbAuth&&wbAuth.token())||'';fetch(WRITE_URL,{method:'POST',keepalive:true,headers:Object.assign({},HEAD,{'x-session-token':tok}),body:JSON.stringify({op:'recorder_settings_set',deviceId:RC.dev.id,settings:{rcWatch:false}})});}catch(e){}}});
 
 /* ===== 第 1 / 4 列设置大项折叠：默认收起，点击展开，状态记在浏览器本地 ===== */
 (function initRecSections(){
