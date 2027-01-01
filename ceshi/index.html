@@ -656,13 +656,21 @@ body.embed-mode.chatadmin-mode .field input,body.embed-mode.chatadmin-mode input
    3. 记录设置里「章节名 + 同名开关行」合并为
       「标题即开关」：状态胶囊与切换按钮上移到折叠头行；
    4. 只增强、不删除任何原有元素与 id。 */
+/* 侧栏信息架构（参考 rsuite「2~4 组、每组 3~6 项」与 MS 门户导航规范「名称唯一、按角色渐进披露」）：
+   总览 / 站点运营 / 班级记录 / 社群与智能。
+   站点域分组标签仅在完整后台显示；chatadmin 受限模式下对应入口隐藏，标签同步隐藏。 */
 .side nav{padding-bottom:10px}
-.nav-grp{font-size:10.5px;font-weight:700;letter-spacing:.14em;color:#6d7690;padding:14px 13px 6px;user-select:none}
+.nav-grp{font-size:10.5px;font-weight:700;letter-spacing:.14em;color:#6d7690;padding:14px 13px 6px;user-select:none;display:flex;align-items:center;gap:8px}
+.nav-grp::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.06)}
 .nav-grp:first-child{padding-top:2px}
-.nav-grp.nav-grp-ca{display:none}
-body.embed-mode.chatadmin-mode .side nav .nav-grp-ca{display:block}
+body.chatadmin-mode .side nav .nav-grp-site{display:none}
 body.embed-mode.chatadmin-mode .side nav .nav-grp{color:#a08b62}
 @media(max-width:860px){.nav-grp{display:none}}
+/* 活动项：左侧品牌导视条 + 轻着色，扫视定位更快 */
+.side nav button{position:relative}
+.side nav button.on::before{content:"";position:absolute;left:0;top:20%;bottom:20%;width:3px;border-radius:0 3px 3px 0;background:linear-gradient(180deg,var(--brand),var(--brand-2))}
+.side nav button:not(.on):hover .ico{transform:translateY(-1px)}
+.side nav .ico{transition:transform .15s ease}
 
 .main-head h1{letter-spacing:.02em}
 .card{border-radius:16px}
@@ -797,21 +805,20 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
   <aside class="side">
     <div class="brand"><div class="logo">管</div><div><b>LYX STUDIO</b><small>Admin Console</small></div></div>
     <nav>
-      <div class="nav-grp">站点</div>
+      <div class="nav-grp nav-grp-site">总览</div>
       <button data-tab="overview" data-title="站点总览" class="on"><span class="ico">📊</span>站点总览</button>
-      <button data-tab="projects" data-title="项目管理"><span class="ico">🧩</span>项目管理</button>
-      <button data-tab="devices" data-title="设备画像"><span class="ico">💻</span>设备画像</button>
-      <button data-tab="contact" data-title="联系"><span class="ico">✉️</span>联系<span class="nav-badge" id="contactBadge" hidden></span></button>
-      <div class="nav-grp">运营</div>
+      <div class="nav-grp nav-grp-site">站点运营</div>
+      <button data-tab="projects" data-title="项目与下载"><span class="ico">📦</span>项目与下载</button>
+      <button data-tab="devices" data-title="访客画像"><span class="ico">💻</span>访客画像</button>
       <button data-tab="announce" data-title="全站公告"><span class="ico">📢</span>全站公告</button>
-      <div class="nav-grp">班级记录</div>
-      <button data-tab="recorder" data-title="记录管理"><span class="ico">📹</span>记录管理</button>
-      <div class="nav-grp nav-grp-ca">聊天管理</div>
-      <button data-tab="groupMgmt" data-title="建群记录与设置" data-chat-admin="1"><span class="ico">🛡️</span>建群记录与设置</button>
-      <button data-tab="allGroups" data-title="全服群聊管理" data-chat-admin="1"><span class="ico">👥</span>全服群聊管理</button>
-      <div class="nav-grp nav-grp-ca">智能与直播</div>
-      <button data-tab="aiAdmin" data-title="AI 模型与用量" data-chat-admin="1"><span class="ico">🤖</span>AI 模型与用量</button>
-      <button data-tab="liveAdmin" data-title="全平台直播监督" data-chat-admin="1"><span class="ico">🎥</span>全平台直播监督</button>
+      <button data-tab="contact" data-title="留言反馈"><span class="ico">✉️</span>留言反馈<span class="nav-badge" id="contactBadge" hidden></span></button>
+      <div class="nav-grp nav-grp-site">班级记录</div>
+      <button data-tab="recorder" data-title="录制管理"><span class="ico">📹</span>录制管理</button>
+      <div class="nav-grp">社群与智能</div>
+      <button data-tab="groupMgmt" data-title="建群审批" data-chat-admin="1"><span class="ico">📋</span>建群审批</button>
+      <button data-tab="allGroups" data-title="群聊监督" data-chat-admin="1"><span class="ico">👥</span>群聊监督</button>
+      <button data-tab="aiAdmin" data-title="AI 模型与额度" data-chat-admin="1"><span class="ico">🤖</span>AI 模型与额度</button>
+      <button data-tab="liveAdmin" data-title="直播监督" data-chat-admin="1"><span class="ico">🎥</span>直播监督</button>
     </nav>
     <div class="foot">LYX STUDIO · 2026<br>仅授权设备可访问</div>
   </aside>
@@ -906,7 +913,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
     <!-- 设备画像 -->
     <section class="panel" id="p-devices">
       <div class="card">
-        <h2>设备画像</h2>
+        <h2>访客画像</h2>
         <div class="desc">摘要显示设备数量；点击设备标签弹出详细画像。</div>
         <div class="stat-grid" id="visitStatGrid">
           <div class="stat-box"><div class="st-num" id="vsDevices">—</div><div class="st-label">设备总数</div></div>
@@ -1307,7 +1314,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 
     <section class="panel" id="p-allGroups">
       <div class="card">
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">全服群聊管理</h2><span id="gaCount" style="font-size:12px;color:var(--muted)"></span><div class="spacer" style="flex:1"></div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">群聊监督</h2><span id="gaCount" style="font-size:12px;color:var(--muted)"></span><div class="spacer" style="flex:1"></div>
           <input id="gaSearch" placeholder="搜索群名 / 群号 / 群主" style="border:1px solid var(--line);border-radius:9px;padding:7px 10px;font-size:12px;width:200px">
           <button class="btn btn-outline btn-sm" id="gaRefreshBtn">刷新</button>
         </div>
@@ -1339,7 +1346,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 
     <section class="panel" id="p-liveAdmin">
       <div class="card">
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">全平台直播监督</h2><span id="lvCount" style="font-size:12px;color:var(--muted)"></span><div class="spacer" style="flex:1"></div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">直播监督</h2><span id="lvCount" style="font-size:12px;color:var(--muted)"></span><div class="spacer" style="flex:1"></div>
           <select id="lvFilter" style="border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12px;background:#fff">
             <option value="active">直播中 / 已封禁</option>
             <option value="all">最近 80 场（含已结束）</option>
