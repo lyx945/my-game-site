@@ -384,6 +384,54 @@
     } catch (e) {}
   }
 
+  /* 交互预热（v39）：鼠标悬停/按下/触摸/聚焦同源链接即预取目标页 + 关键资源清单，
+     点下去时 HTML 与图片/音频/模块已在浏览器缓存中，做到点击进入秒开。 */
+  var _warmManifest = null, _warmNavInit = false, _warmLast = '';
+  function loadWarmManifest() {
+    if (_warmManifest) return _warmManifest;
+    _warmManifest = fetch('/assets/page-manifest.json', { credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; });
+    return _warmManifest;
+  }
+  function warmPage(path) {
+    if (!path) return;
+    try {
+      if (path.indexOf(location.origin) === 0) path = new URL(path).pathname;
+    } catch (e) {}
+    path = String(path).split('?')[0].split('#')[0];
+    prefetchHtmlPath(path);
+    var name = path.replace(/^\//, '').replace(/\.html$/, '').replace(/\/$/, '') || 'index';
+    loadWarmManifest().then(function (m) {
+      var list = m[name] || [];
+      if (!list.length) return;
+      if (window.wbPreload && window.wbPreload.warm) window.wbPreload.warm(list);
+      else list.forEach(function (u) {
+        if (!_prefetchedLinks[u] && document.head) {
+          _prefetchedLinks[u] = 1;
+          var l = document.createElement('link');
+          l.rel = 'prefetch'; l.href = u; document.head.appendChild(l);
+        }
+      });
+    });
+  }
+  function initWarmNav() {
+    if (_warmNavInit) return;
+    _warmNavInit = true;
+    function check(e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (!a) return;
+      var href = a.getAttribute('href') || '';
+      if (!href || href.charAt(0) === '#' || /^(?:mailto:|tel:|javascript:)/i.test(href)) return;
+      if (href.indexOf(location.origin) !== 0 && href.charAt(0) !== '/') return;
+      if (href === _warmLast) return;
+      _warmLast = href;
+      warmPage(href);
+    }
+    ['pointerover', 'pointerdown', 'touchstart', 'focusin'].forEach(function (ev) {
+      document.addEventListener(ev, check, { passive: true });
+    });
+  }
+
   /* 拉取个人主页全量数据包（本人含全部私有栏目；handle 指定他人时含公开资料/动态/成员） */
   function fetchProfileBundle(handle, opts) {
     opts = opts || {};
@@ -1025,7 +1073,7 @@
     requireLogin: requireLogin, clearSession: clearSession, timeoutSignal: timeoutSignal,
     prewarmMyProfile: prewarmMyProfile, fetchProfileBundle: fetchProfileBundle,
     getCachedProfileBundle: getCachedProfileBundle, markProfileCacheDirty: markProfileCacheDirty,
-    prefetchHtmlPath: prefetchHtmlPath, openAccountMenu: openAccountMenu, closeAccountMenu: closeAccountMenu,
+    prefetchHtmlPath: prefetchHtmlPath, warmPage: warmPage, openAccountMenu: openAccountMenu, closeAccountMenu: closeAccountMenu,
     mountAccountWidget: mountAccountWidget, roleBadgeHtml: roleBadgeHtml,
     openBell: function () { if (openBellFn) return openBellFn(); if (isLoggedIn()) goLogin(); },
     refreshBell: function () { return loadBell(true); }
@@ -1056,6 +1104,7 @@
 
   function maybeAutoMount() {
     startActiveHeartbeat();
+    initWarmNav();
     schedulePrewarm(500);
     try {
       if (document.documentElement.getAttribute('data-wb-no-widget') !== null || document.body.getAttribute('data-wb-no-widget') !== null) return;

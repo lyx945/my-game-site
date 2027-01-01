@@ -7,7 +7,7 @@
   if (window.wbPreload) return;
   var MAX_CONC = 3, MAX_BYTES = 24 * 1024 * 1024, used = 0;
   var done = Object.create(null), queue = [], active = 0, stopped = false;
-  var ASSET_RE = /\.(?:png|jpe?g|webp|gif|svg|avif|mp3|wav|ogg|m4a|woff2?|mp4|webm)(?:\?|$)/i;
+  var ASSET_RE = /\.(?:png|jpe?g|webp|gif|svg|avif|mp3|wav|ogg|m4a|woff2?|mp4|webm|json|mjs|js|css)(?:\?|$)/i;
 
   function isWarmable(url) {
     if (!url || typeof url !== 'string') return false;

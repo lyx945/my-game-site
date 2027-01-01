@@ -1,0 +1,16 @@
+{
+  "index": ["/assets/lyx-hero-orb.jpg", "/assets/snake-cover.webp", "/assets/watermelon-game.webp", "/assets/duofangge-cover.webp", "/assets/xingjie-cover.webp", "/assets/wb-preload.js"],
+  "index-newyear": ["/assets/lyx-hero-orb.jpg", "/assets/snake-cover.webp", "/assets/watermelon-game.webp", "/assets/duofangge-cover.webp", "/assets/xingjie-cover.webp", "/assets/wb-preload.js"],
+  "newindex": ["/assets/lyx-hero-orb.jpg", "/assets/snake-cover.webp", "/assets/watermelon-game.webp", "/assets/duofangge-cover.webp", "/assets/xingjie-cover.webp", "/assets/wb-preload.js"],
+  "u": ["/assets/wb-preload.js"],
+  "bsjlq": ["assets/bsjlq-source.json", "assets/coco/zhanKuHuangYouTi.woff2", "assets/coco/zhanKuWenYiTi.woff2", "assets/gen/bsjlq-cover.webp"],
+  "chat": ["/assets/vendor/supabase-js@2.mjs", "/assets/vendor/html2canvas@1.4.1.min.js", "/assets/vendor/jspdf@2.5.2.umd.min.js"],
+  "live": ["/assets/vendor/supabase-js@2.mjs", "/assets/wb-preload.js"],
+  "console": ["/assets/vendor/supabase-js@2.mjs", "/assets/vendor/mux@6.3.0.min.js", "/assets/duofangge-cover.webp", "/assets/watermelon-game.webp", "/assets/xingjie-cover.webp"],
+  "12wz6": ["bgm6.mp3", "bgm7.mp3", "class-bgm4.mp3"],
+  "snake": ["/assets/vendor/supabase-js@2.mjs", "bgm6.mp3", "bgm7.mp3", "class-bgm4.mp3", "/assets/snake-cover.webp"],
+  "kejian": ["kejian-assets/d233687d3e43.mp3", "/assets/kejian-ny-261.jpg", "/assets/kejian-ny-263.jpg", "/assets/kejian-ny-264.jpg"],
+  "coins": ["/assets/vendor/three@0.160.0.module.js", "/assets/vendor/three@0.160.0/OrbitControls.js", "/assets/vendor/cannon-es@0.20.0.js"],
+  "duofangge": ["bgm4.mp3", "/assets/duofangge-cover.webp"],
+  "xingjie": ["/assets/xingjie-cover.webp"]
+}
