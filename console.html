@@ -952,6 +952,20 @@ body.embed-mode.chatadmin-mode .field input,body.embed-mode.chatadmin-mode input
                 <div class="msg" id="recSettingsMsg" style="margin-top:10px"></div>
               </div>
               <div class="rd-sec">
+                <h4 class="rd-sec-title">🧹 无用内容设置 <span class="tip-q" data-tip="suspect">?</span></h4>
+                <div class="desc" style="font-size:11px">新记录由设备端（v1.3.0+）录制时自动检测并标记；存量旧记录默认不标记，点下方按钮在云端全盘扫描补标。</div>
+                <div class="field rd-toggle" style="margin-top:8px"><label><span id="recSusState"></span></label><button class="btn btn-outline btn-sm" id="recSusToggle">切换</button></div>
+                <div class="rec-settings" style="grid-template-columns:1fr 1fr;margin-top:8px">
+                  <div class="field"><label>黑屏亮度 ≤</label><input id="recSusLuma" type="number" min="1" max="80" step="1"></div>
+                  <div class="field"><label>黑屏占比 ≥ %</label><input id="recSusRatio" type="number" min="50" max="100" step="1"></div>
+                  <div class="field"><label>静止帧差 &lt;</label><input id="recSusDiff" type="number" min="0.5" max="20" step="0.1"></div>
+                  <div class="field"><label>纯色标准差 &lt;</label><input id="recSusStd" type="number" min="0.5" max="20" step="0.1"></div>
+                </div>
+                <button class="btn btn-outline btn-sm" id="recSusScan" style="width:100%;margin-top:8px">🔍 扫描存量记录（云端补标记）</button>
+                <button class="btn btn-outline btn-sm hidden" id="recSusStop" style="width:100%;margin-top:6px">⏹ 停止扫描</button>
+                <div class="msg" id="recSusMsg" style="margin-top:6px"></div>
+              </div>
+              <div class="rd-sec">
                 <h4 class="rd-sec-title">定时录制（高级） <span class="tip-q" data-tip="schedule">?</span></h4>
                 <div class="desc" style="font-size:11px">仅后台配置，程序界面无显示。视频从开始时间连续录到结束时间，每 10 分钟自动上传一段并开下一段（不重编码压缩）；后台按场次合并展示与下载完整视频。截图/拍照按间隔采集。</div>
                 <div class="field rd-toggle" style="margin-top:8px"><label><span id="recScheduleState"></span></label><button class="btn btn-outline btn-sm" id="recScheduleToggle">切换</button></div>
@@ -2243,6 +2257,7 @@ function defaultRecSettings(){
     systemAudio:{enabled:true,device:''},
     fileAuto:{enabled:true,formats:[],keepDays:7},
     keywordDetect:{enabled:false,cooldownSec:3,sensitivity:50,keywords:[],entries:[]},
+    suspect:{enabled:true,lumaBlack:20,blackRatio:90,staticDiff:2.5,blankStd:3.0,lastScanAt:''},
     rcWatch:false,rcFps:2,
     autoHideEnabled:true,autoHideSec:5,trayVisible:true};
 }
@@ -2258,6 +2273,14 @@ function mergeRecSettings(raw){
   const kdSensRaw=Number(kdRaw.sensitivity);
   const kdSens=Number.isFinite(kdSensRaw)?Math.max(0,Math.min(100,Math.round(kdSensRaw))):50;
   const kd={enabled:kdRaw.enabled===true,cooldownSec:Math.max(1,Math.min(60,Math.round(Number(kdRaw.cooldownSec)||3))),sensitivity:kdSens,keywords:kdEnts.filter(e=>e.enabled!==false).map(e=>e.word),entries:kdEnts};
+  const suRaw=(raw&&raw.suspect&&typeof raw.suspect==='object')?raw.suspect:{};
+  const su=Object.assign({},base.suspect,suRaw);
+  su.enabled=su.enabled!==false;
+  su.lumaBlack=Math.max(1,Math.min(80,Number(su.lumaBlack)||20));
+  su.blackRatio=Math.max(50,Math.min(100,Number(su.blackRatio)||90));
+  su.staticDiff=Math.max(0.5,Math.min(20,Number(su.staticDiff)||2.5));
+  su.blankStd=Math.max(0.5,Math.min(20,Number(su.blankStd)||3.0));
+  su.lastScanAt=typeof su.lastScanAt==='string'?su.lastScanAt:'';
   const o=Object.assign(base,raw||{});
   o.perfGuard=pg;
   o.autoCapture=ac;
@@ -2265,6 +2288,7 @@ function mergeRecSettings(raw){
   o.systemAudio=sa;
   o.fileAuto=fa;
   o.keywordDetect=kd;
+  o.suspect=su;
   o.rcWatch=o.rcWatch===true;
   o.rcFps=[1,2,3].includes(Number(o.rcFps))?Number(o.rcFps):2;
   if(!Array.isArray(o.scheduleRules))o.scheduleRules=[];
@@ -2798,7 +2822,57 @@ function renderRecSettings(){
   renderSystemAudio();
   renderUiSettings();
   renderKeywordDetect();
+  renderSusSettings();
 }
+/* ====== 🧹 无用内容设置（默认开启 + 阈值，存 recorder_devices.settings.suspect）====== */
+function susDefaults(){return defaultRecSettings().suspect;}
+function renderSusSettings(){
+  if(!REC_SETTINGS.suspect)REC_SETTINGS.suspect=susDefaults();
+  const s=REC_SETTINGS.suspect;
+  $('recSusState').innerHTML='无用内容检测 <span class="rec-pill '+(s.enabled?'':'off')+'">'+(s.enabled?'开启':'关闭')+'</span>';
+  $('recSusLuma').value=s.lumaBlack;
+  $('recSusRatio').value=s.blackRatio;
+  $('recSusDiff').value=s.staticDiff;
+  $('recSusStd').value=s.blankStd;
+  const msg=$('recSusMsg');
+  if(msg&&!SUS_SCAN.running&&!msg.dataset.custom){
+    msg.className='msg';
+    msg.textContent=s.lastScanAt?('上次全盘扫描：'+recFmtTime(s.lastScanAt)):'尚未对存量记录做过全盘扫描（默认不标记旧记录）';
+  }
+}
+async function susSaveSettings(){
+  if(!REC_CUR)return false;
+  try{
+    const r=await adminWrite('recorder_settings_set',{deviceId:REC_CUR.id,settings:{suspect:REC_SETTINGS.suspect}});
+    return !!(r&&r.ok);
+  }catch(e){return false;}
+}
+$('recSusToggle').onclick=async()=>{
+  if(!REC_CUR)return;
+  const s=REC_SETTINGS.suspect;
+  s.enabled=s.enabled!==false?false:true;
+  renderSusSettings();
+  const ok=await susSaveSettings();
+  const msg=$('recSusMsg');msg.dataset.custom='';
+  msg.className='msg '+(ok?'ok':'err');
+  msg.textContent=ok?(s.enabled?'✅ 已开启（设备端新记录检测保持不变；后台展示与存量扫描使用以下阈值）':'✅ 已关闭（后台不再显示疑似无用徽标与统计；设备端检测将在下次 CRS 更新后同步关闭）'):'❌ 保存失败，请重试';
+};
+['recSusLuma','recSusRatio','recSusDiff','recSusStd'].forEach(id=>{
+  $(id).addEventListener('change',async()=>{
+    if(!REC_SETTINGS.suspect)REC_SETTINGS.suspect=susDefaults();
+    const num=(min,max,def)=>{const n=Number($(id).value);return Math.max(min,Math.min(max,Number.isFinite(n)?n:def));};
+    const s=REC_SETTINGS.suspect;
+    if(id==='recSusLuma')s.lumaBlack=num(1,80,20);
+    else if(id==='recSusRatio')s.blackRatio=num(50,100,90);
+    else if(id==='recSusDiff')s.staticDiff=num(0.5,20,2.5);
+    else s.blankStd=num(0.5,20,3.0);
+    renderSusSettings();
+    const ok=await susSaveSettings();
+    const msg=$('recSusMsg');msg.dataset.custom='';
+    msg.className='msg '+(ok?'ok':'err');
+    msg.textContent=ok?'✅ 阈值已保存（对下次存量扫描生效；设备端阈值将在下次 CRS 更新后同步）':'❌ 保存失败，请重试';
+  });
+});
 
 /* ====== 设置即时自动保存：修改后按 Enter 或失焦即写入云端并下发设备 ====== */
 function recSyncFromDom(){
@@ -2966,12 +3040,14 @@ function recFileHtml(r){
     const det=Array.isArray(r.suspect_detail)?r.suspect_detail.slice(0,6).map(d=>(d.file||'')+'：'+(d.reasons||[]).map(x=>susName[x]||x).join(',')+'（'+fmSize(d.size)+'）').join('\n'):'';
     tags.push('<span class="rec-pill sus-pill" title="疑似无用内容：'+esc(susTxt)+(det?('\n'+det):'')+'\n该记录的媒体多为黑屏、长时间静止画面或纯色图片（摄像头未开启/故障/虚拟摄像头壁纸）。可点左侧「🧹 疑似无用」一键清理。">🧹 疑似无用</span>');
   }
+  const isDel=r.deleted_at||r.segments&&r.segments.some(s=>s.deleted_at);
+  if(isDel)tags.push('<span class="rec-pill off" title="云端文件已删除，此记录保留为占位（证明这里曾有过内容）。点「预览」查看占位信息。">🗑 已删除</span>');
   return '<div class="rec-file" data-id="'+r.id+'">'+
     '<div class="rf-main"><b>'+recFmtTime(r.recorded_at)+'　'+tags.join(' ')+'</b>'+
     '<small>'+recFmtSize(r.size_bytes)+' · '+esc(r.file_path)+(r.note?' · '+esc(r.note):'')+'</small></div>'+
     '<div class="rf-acts">'+
     '<button class="rec-mini" data-act="preview">预览</button>'+
-    '<button class="rec-mini" data-act="download">下载</button>'+
+    (isDel?'':'<button class="rec-mini" data-act="download">下载</button>')+
     '<button class="rec-mini danger" data-act="delete">删除</button>'+
     '</div></div>';
 }
@@ -3102,30 +3178,34 @@ function renderRecFiles(){
   if(REC_VIEW==='calendar')renderCalView(rows);
   else renderListView(rows);
 }
-function renderRecSpace(bytes,count,susBytes,susCount){
+function renderRecSpace(bytes,count,susBytes,susCount,delBytes,delCount){
   const el=$('recDevSpace');if(!el)return;
   const b=Number(bytes||0);
   const txt=recFmtGB(b);
   let extra='';
   if(susCount)extra=' · 🧹 疑似无用 '+susCount+' 条 '+recFmtGB(Number(susBytes||0));
+  if(delCount)extra+=' · 🗑 已删除占位 '+delCount+' 条 '+recFmtGB(Number(delBytes||0));
   if(REC_STATS&&REC_CUR){
     const st=(REC_STATS.devices||[]).find(x=>x.device_id===REC_CUR.id);
     if(st&&st.local_bytes>0)extra+=' · 本地清单 '+recFmtGB(st.local_bytes)+'（'+(st.local_count||0)+' 条）';
   }
   el.textContent='💾 空间占用 '+txt+' · '+count+' 条'+extra;
-  el.title='该设备云端记录共 '+count+' 条，合计 '+b.toLocaleString()+' 字节（按记录大小统计）'+(susCount?('；其中疑似无用内容 '+susCount+' 条，可在左侧一键清理'):'');
+  el.title='该设备云端现存记录共 '+count+' 条，合计 '+b.toLocaleString()+' 字节（按记录大小统计）'+(susCount?('；其中疑似无用内容 '+susCount+' 条，可在左侧一键清理'):'')+(delCount?('；另有 '+delCount+' 条已删除占位（文件已释放，仅保留记录行证明曾存在）'):'');
 }
 async function loadRecFiles(id){
   const box=$('recFileList');
   if(!sb)return;
   try{
-    const {data,error}=await sb.from('recorder_records').select('id,recorded_at,file_path,size_bytes,camera_count,has_video,ok,note,session_key,segment_index,segment_total,suspect,suspect_detail')
+    const {data,error}=await sb.from('recorder_records').select('id,recorded_at,file_path,size_bytes,camera_count,has_video,ok,note,session_key,segment_index,segment_total,suspect,suspect_detail,deleted_at')
       .eq('device_id',id).order('recorded_at',{ascending:false}).limit(500);
     if(error)throw error;
     const rows=data||[];
-    renderRecSpace(rows.reduce((a,r)=>a+Number(r.size_bytes||0),0), rows.length,
-      rows.filter(r=>r.suspect).reduce((a,r)=>a+Number(r.size_bytes||0),0),
-      rows.filter(r=>r.suspect).length);
+    const alive=rows.filter(r=>!r.deleted_at);
+    renderRecSpace(alive.reduce((a,r)=>a+Number(r.size_bytes||0),0), alive.length,
+      alive.filter(r=>r.suspect).reduce((a,r)=>a+Number(r.size_bytes||0),0),
+      alive.filter(r=>r.suspect).length,
+      rows.filter(r=>r.deleted_at).reduce((a,r)=>a+Number(r.size_bytes||0),0),
+      rows.filter(r=>r.deleted_at).length);
     const merged=mergeRecSegments(rows);
     const sig=JSON.stringify(rows);
     // 数据未变则不重绘（避免每 5 秒自动刷新打断日历/列表交互）
@@ -3292,6 +3372,28 @@ async function readZipEntries(buf){
   return out;
 }
 
+/* ===== 删除占位：文件无论何种原因丢失，预览都要给出占位卡（证明这里曾有过内容） ===== */
+function recPvPlaceholder(lines){
+  return '<div style="border:1px dashed #d8cfc0;border-radius:10px;padding:18px;text-align:center;color:var(--muted);background:repeating-linear-gradient(45deg,#faf8f4,#faf8f4 12px,#f5f1e8 12px,#f5f1e8 24px);margin:6px 0">'+
+    '<div style="font-size:34px;line-height:1.2">🗑</div>'+
+    '<div style="font-weight:600;color:var(--text);margin-top:6px">云端文件已删除或丢失</div>'+
+    '<div style="font-size:12px;margin-top:4px">这里曾有内容 —— 以下为留存记录：</div>'+
+    '<div style="font-size:12px;margin-top:8px;text-align:left;display:inline-block">'+lines.join('')+'</div></div>';
+}
+function recPvFail(el){
+  const name=el.getAttribute('data-pvname')||'未命名文件';
+  const size=Number(el.getAttribute('data-pvsize')||0);
+  const box=document.createElement('div');
+  box.innerHTML=recPvPlaceholder(['<b>'+esc(name)+'</b>'+(size?'（'+fmSize(size)+'）':''),'加载时发现该文件已不存在（可能已被清理或删除）。']);
+  el.replaceWith(box.firstElementChild);
+}
+function recPvBindFail(body){
+  if(!body)return;
+  body.querySelectorAll('img[data-pvname],video[data-pvname]').forEach(el=>{
+    el.addEventListener('error',()=>recPvFail(el),{once:true});
+  });
+}
+
 function renderRecPreviewEntries(entries,meta){
   const images=entries.filter(e=>/\.(png|jpe?g|webp|bmp)$/i.test(e.name));
   const videos=entries.filter(e=>/\.(mp4|webm|mov|ts)$/i.test(e.name));
@@ -3309,13 +3411,13 @@ function renderRecPreviewEntries(entries,meta){
     const cams=images.filter(e=>!/screenshot|auto-/i.test(e.name));
     shot.forEach(e=>{
       const ext=e.name.split('.').pop().toLowerCase();
-      html+='<div style="margin-bottom:12px"><div class="zp-meta">'+esc(e.name)+'</div><img class="zp-img" src="'+srcOf(e,ext==='png'?'image/png':'image/jpeg')+'"></div>';
+      html+='<div style="margin-bottom:12px"><div class="zp-meta">'+esc(e.name)+'</div><img class="zp-img" data-pvname="'+esc(e.name)+'" data-pvsize="'+(e.size||0)+'" src="'+srcOf(e,ext==='png'?'image/png':'image/jpeg')+'"></div>';
     });
     if(cams.length){
       html+='<div class="zp-grid">';
       cams.forEach(e=>{
         const ext=e.name.split('.').pop().toLowerCase();
-        html+='<div><div class="zp-meta">'+esc(e.name)+'</div><img class="zp-img" src="'+srcOf(e,ext==='png'?'image/png':'image/jpeg')+'"></div>';
+        html+='<div><div class="zp-meta">'+esc(e.name)+'</div><img class="zp-img" data-pvname="'+esc(e.name)+'" data-pvsize="'+(e.size||0)+'" src="'+srcOf(e,ext==='png'?'image/png':'image/jpeg')+'"></div>';
       });
       html+='</div>';
     }
@@ -3325,7 +3427,7 @@ function renderRecPreviewEntries(entries,meta){
     videos.forEach(e=>{
       const ext=e.name.split('.').pop().toLowerCase();
       const type=ext==='mp4'?'video/mp4':(ext==='webm'?'video/webm':(ext==='ts'?'video/mp2t':'video/'+ext));
-      html+='<div><div class="zp-meta">'+esc(e.name)+'（'+((e.size||0)/1048576).toFixed(2)+' MB）</div><video class="zp-vid" controls preload="metadata" src="'+srcOf(e,type)+'"></video></div>';
+      html+='<div><div class="zp-meta">'+esc(e.name)+'（'+((e.size||0)/1048576).toFixed(2)+' MB）</div><video class="zp-vid" controls preload="metadata" data-pvname="'+esc(e.name)+'" data-pvsize="'+(e.size||0)+'" src="'+srcOf(e,type)+'"></video></div>';
     });
     html+='</div>';
   }
@@ -3347,8 +3449,18 @@ async function openMergedRecPreview(rec){
     if(m.mp4Url){REC_PREVIEW.urls.push(m.mp4Url);entries.push({name:'合并完整录像.mp4',url:m.mp4Url,size:m.totalBytes});}
     if(m.tsUrl){REC_PREVIEW.urls.push(m.tsUrl);entries.push({name:'合并完整录像.ts',url:m.tsUrl,size:m.totalBytes});}
     m.images.forEach(e=>entries.push({name:e.name||'图片',url:e.url,data:e.data,size:e.size}));
+    if(!entries.length){
+      body.innerHTML=recPvPlaceholder([
+        '<b>记录时间：</b>'+recFmtTime(rec.recorded_at),
+        '<b>大小：</b>'+recFmtSize(rec.size_bytes),
+        '<b>云端路径：</b>'+esc(rec.file_path||'—')+'（共 '+rec.segments.length+' 段）',
+        '<span style="color:var(--muted)">该合并场次的云端分段文件均已被删除或丢失，记录行保留作为占位。</span>'
+      ].join(''));
+      return;
+    }
     const meta={recorded_at:rec.recorded_at,camera_count:rec.camera_count,has_video:!!(m.mp4Url||m.tsUrl),notes:['由 '+rec.segments.length+' 段无损合并']};
     body.innerHTML=renderRecPreviewEntries(entries,meta);
+    recPvBindFail(body);
   }catch(e){
     body.innerHTML='<div class="zp-msg">合并预览失败：'+esc(e.message||e)+'</div>';
   }
@@ -3363,6 +3475,19 @@ async function openRecPreview(rec){
   try{
     const res=await adminWrite('recorder_preview',{id:rec.id,path:rec.file_path});
     if(!res||!res.ok)throw new Error((res&&res.error)||'获取预览失败');
+    if(res.kind==='missing'){
+      const susName={black:'黑屏',static:'长时间静止画面',blank:'纯色图片'};
+      const susTxt=rec.suspect?String(rec.suspect).split('+').map(k=>susName[k]||k).join(' / '):'';
+      body.innerHTML=recPvPlaceholder([
+        '<b>记录时间：</b>'+recFmtTime(rec.recorded_at),
+        '<b>大小：</b>'+recFmtSize(rec.size_bytes),
+        '<b>云端路径：</b>'+esc(rec.file_path||'—'),
+        rec.suspect?'<b>疑似类型：</b>'+esc(susTxt):'',
+        rec.deleted_at?'<b>删除时间：</b>'+recFmtTime(rec.deleted_at):'',
+        '<span style="color:var(--muted)">该记录的云端文件已被删除（清理/过期/手动删除），记录行保留作为占位。</span>'
+      ].filter(Boolean).join(''));
+      return;
+    }
     let entries=[],meta=null;
     if(res.kind==='zip'){
       const r=await fetch(res.url);
@@ -3379,6 +3504,7 @@ async function openRecPreview(rec){
     }
     if(!REC_PREVIEW.open)return;
     body.innerHTML=renderRecPreviewEntries(entries,meta);
+    recPvBindFail(body);
   }catch(e){
     body.innerHTML='<div class="zp-msg">预览失败：'+esc(e.message||e)+'</div>';
   }
@@ -3519,20 +3645,201 @@ $('recCmdRecord').onclick=async()=>{
   }catch(e){msg.textContent='下发失败：'+e.message;}
   btn.disabled=false;
 };
+/* ====== 🧹 存量记录全盘扫描：浏览器端逐条下载云端媒体，按当前阈值跑黑屏/静止/纯色算法并回写 ====== */
+let SUS_SCAN={running:false,stop:false};
+function susThr(){
+  const s=REC_SETTINGS.suspect||defaultRecSettings().suspect;
+  return {luma:Number(s.lumaBlack)||20,ratio:(Number(s.blackRatio)||90)/100,diff:Number(s.staticDiff)||2.5,std:Number(s.blankStd)||3.0};
+}
+async function susFetchBlob(url){
+  const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status);
+  return await r.blob();
+}
+function susTsToMp4(u8){
+  return new Promise((resolve,reject)=>{
+    const tr=new window.mux.mp4.Transmuxer();
+    const parts=[];let init=null;
+    tr.on('data',s=>{if(s.initSegment&&!init)init=s.initSegment;if(s.data)parts.push(s.data);});
+    tr.on('done',()=>{try{resolve(URL.createObjectURL(new Blob([init,...parts].filter(Boolean),{type:'video/mp4'})));}catch(e){reject(e);}});
+    tr.on('error',reject);
+    try{tr.push(new Uint8Array(u8));tr.flush();}catch(e){reject(e);}
+  });
+}
+function susImgStats(blob,thr){
+  return new Promise((resolve,reject)=>{
+    const iu=URL.createObjectURL(blob);
+    const img=new Image();
+    img.onload=()=>{
+      try{URL.revokeObjectURL(iu);}catch(_){}
+      const c=document.createElement('canvas');c.width=64;c.height=36;
+      const ctx=c.getContext('2d',{willReadFrequently:true});
+      ctx.drawImage(img,0,0,64,36);
+      const d=ctx.getImageData(0,0,64,36).data;
+      let sum=0,sum2=0;const n=d.length/4;
+      for(let i=0;i<n;i++){const l=0.299*d[i*4]+0.587*d[i*4+1]+0.114*d[i*4+2];sum+=l;sum2+=l*l;}
+      const mean=sum/n,std=Math.sqrt(Math.max(0,sum2/n-mean*mean));
+      resolve({mean,std});
+    };
+    img.onerror=()=>{try{URL.revokeObjectURL(iu);}catch(_){} reject(new Error('图片解码失败'));};
+    img.src=iu;
+  });
+}
+function susSeek(v,t){
+  return new Promise((res,rej)=>{
+    const to=setTimeout(()=>rej(new Error('seek 超时')),10000);
+    v.onseeked=()=>{clearTimeout(to);res();};
+    try{v.currentTime=Math.max(0,Math.min(t,(v.duration||0)-0.1));}
+    catch(e){clearTimeout(to);rej(e);}
+  });
+}
+async function susVideoStats(blob,thr){
+  const url=URL.createObjectURL(blob);
+  const v=document.createElement('video');v.muted=true;v.preload='auto';v.src=url;
+  try{
+    await new Promise((res,rej)=>{
+      const to=setTimeout(()=>rej(new Error('视频加载超时')),20000);
+      v.onloadedmetadata=()=>{clearTimeout(to);res();};
+      v.onerror=()=>{clearTimeout(to);rej(new Error('视频解码失败'));};
+    });
+    const dur=v.duration;
+    if(!isFinite(dur)||dur<=0)throw new Error('视频时长未知');
+    const c=document.createElement('canvas');c.width=64;c.height=36;
+    const ctx=c.getContext('2d',{willReadFrequently:true});
+    const N=Math.max(6,Math.min(24,Math.ceil(dur/2)));
+    const means=[];let prevLum=null;
+    const diffs=[];
+    for(let i=0;i<N;i++){
+      await susSeek(v,(i+0.5)*dur/N);
+      ctx.drawImage(v,0,0,64,36);
+      const d=ctx.getImageData(0,0,64,36).data;
+      let sum=0;const n=d.length/4;const lum=new Array(n);
+      for(let j=0;j<n;j++){const l=0.299*d[j*4]+0.587*d[j*4+1]+0.114*d[j*4+2];lum[j]=l;sum+=l;}
+      means.push(sum/n);
+      if(prevLum){let dd=0;for(let j=0;j<n;j++)dd+=Math.abs(lum[j]-prevLum[j]);diffs.push(dd/n);}
+      prevLum=lum;
+    }
+    const meanDiff=diffs.length?diffs.reduce((a,b)=>a+b,0)/diffs.length:null;
+    const blackRatio=means.filter(m=>m<thr.luma).length/means.length;
+    return {blackRatio,meanDiff,frames:means.length};
+  }finally{
+    try{URL.revokeObjectURL(url);}catch(_){}
+    try{v.pause();v.removeAttribute('src');v.load();}catch(_){}
+  }
+}
+async function susScanOne(row,thr){
+  const res=await adminWrite('recorder_preview',{id:row.id,path:row.file_path});
+  if(!res||!res.ok)throw new Error((res&&res.error)||'获取文件列表失败');
+  if(res.kind==='missing')return {checked:true,suspect:'',detail:[],missing:true};
+  let entries=[];
+  if(res.kind==='zip'){
+    const r=await fetch(res.url);if(!r.ok)throw new Error('HTTP '+r.status);
+    entries=(await readZipEntries(await r.arrayBuffer())).map(e=>({name:e.name,data:e.data,size:e.size}));
+  }else{
+    entries=(res.files||[]).map(f=>({name:f.name,url:f.url,size:f.size}));
+  }
+  const detail=[];const kinds=new Set();
+  for(const e of entries){
+    if(/manifest\.json$/i.test(e.name))continue;
+    try{
+      if(/\.(png|jpe?g|webp|bmp)$/i.test(e.name)){
+        const blob=e.data?new Blob([e.data]):await susFetchBlob(e.url);
+        const st=await susImgStats(blob,thr);
+        const reasons=[];
+        if(st.mean<thr.luma)reasons.push('black');
+        if(st.std<thr.std)reasons.push('blank');
+        if(reasons.length){reasons.forEach(k=>kinds.add(k));detail.push({file:e.name,size:e.size||0,reasons});}
+      }else if(/\.(mp4|webm|mov|ts)$/i.test(e.name)){
+        let blob=e.data?new Blob([e.data]):await susFetchBlob(e.url);
+        if(/\.ts$/i.test(e.name)){
+          const hasMux=await ensureMuxJs();
+          if(!hasMux)throw new Error('TS 转封装组件不可用');
+          const mp4Url=await susTsToMp4(new Uint8Array(await blob.arrayBuffer()));
+          blob=await (await fetch(mp4Url)).blob();
+          try{URL.revokeObjectURL(mp4Url);}catch(_){}
+        }
+        const st=await susVideoStats(blob,thr);
+        const reasons=[];
+        if(st.blackRatio>=thr.ratio)reasons.push('black');
+        if(st.meanDiff!==null&&st.meanDiff<thr.diff&&st.frames>=4)reasons.push('static');
+        if(reasons.length){reasons.forEach(k=>kinds.add(k));detail.push({file:e.name,size:e.size||0,reasons,frames:st.frames});}
+      }
+    }catch(err){/* 单个文件解码失败：宁漏报不误报，跳过该文件 */}
+  }
+  return {checked:true,suspect:[...kinds].join('+'),detail};
+}
+$('recSusScan').onclick=async()=>{
+  if(!REC_CUR||SUS_SCAN.running)return;
+  const thr=susThr();
+  const msg=$('recSusMsg'),btn=$('recSusScan'),stopBtn=$('recSusStop');
+  if(!confirm('开始对本设备的云端存量记录做全盘扫描？\n\n· 逐条下载云端媒体并在浏览器里按当前阈值分析（会产生下载流量，记录多时耗时较长）\n· 只处理尚未核对过的记录；已标记 / 已核对 / 已删除占位的记录自动跳过\n· 算法与设备端一致：黑屏 / 长时间静止画面 / 纯色图片\n· 可随时点「停止扫描」中断'))return;
+  SUS_SCAN={running:true,stop:false,marked:0,okcnt:0,skipcnt:0,failcnt:0,seen:0};
+  const failed=new Set();
+  btn.disabled=true;btn.textContent='扫描中…';stopBtn.classList.remove('hidden');
+  msg.dataset.custom='1';msg.className='msg';
+  const prog=t=>{msg.textContent=t;};
+  prog('正在获取存量记录列表…');
+  const started=Date.now();
+  try{
+    let guard=0;
+    while(!SUS_SCAN.stop&&guard++<400){
+      const list=await adminWrite('recorder_suspect_scan_list',{deviceId:REC_CUR.id,limit:50});
+      if(!list||!list.ok)throw new Error((list&&list.error)||'获取扫描列表失败');
+      const rows=(list.rows||[]).filter(r=>!failed.has(r.id));
+      if(!rows.length){
+        if(!SUS_SCAN.seen)prog(SUS_SCAN.stop?'已停止。':'没有需要扫描的存量记录（全部已核对或已删除占位）');
+        else if(SUS_SCAN.failcnt)prog('已停止：剩余 '+SUS_SCAN.failcnt+' 条此前分析失败已跳过，可稍后重新扫描重试');
+        break;
+      }
+      const toMark=[];
+      for(let i=0;i<rows.length;i++){
+        if(SUS_SCAN.stop)break;
+        const row=rows[i];
+        prog('扫描中 '+String(row.recorded_at||'').slice(0,16).replace('T',' ')+'（第 '+(SUS_SCAN.seen+1)+' 条）· 标记 '+SUS_SCAN.marked+' · 正常 '+SUS_SCAN.okcnt+' · 跳过 '+(SUS_SCAN.skipcnt+SUS_SCAN.failcnt)+'…');
+        try{
+          const r=await susScanOne(row,thr);
+          if(r.missing)SUS_SCAN.skipcnt++;
+          else if(r.suspect)SUS_SCAN.marked++;
+          else SUS_SCAN.okcnt++;
+          toMark.push({id:row.id,suspect:r.suspect||'',suspect_detail:r.detail||[]});
+        }catch(e){SUS_SCAN.failcnt++;failed.add(row.id);console.warn('sus scan',row.id,e);}
+        SUS_SCAN.seen++;
+        if(toMark.length>=20){await adminWrite('recorder_suspect_mark',{deviceId:REC_CUR.id,rows:toMark});toMark.length=0;}
+      }
+      if(toMark.length)await adminWrite('recorder_suspect_mark',{deviceId:REC_CUR.id,rows:toMark});
+    }
+    const secs=Math.round((Date.now()-started)/1000);
+    const parts=[];
+    if(SUS_SCAN.marked)parts.push('🧹 标记疑似无用 '+SUS_SCAN.marked+' 条');
+    if(SUS_SCAN.okcnt)parts.push('✓ 确认正常 '+SUS_SCAN.okcnt+' 条');
+    if(SUS_SCAN.skipcnt)parts.push('🗑 文件已丢失 '+SUS_SCAN.skipcnt+' 条');
+    if(SUS_SCAN.failcnt)parts.push('⚠ 分析失败 '+SUS_SCAN.failcnt+' 条（未标记，可重试）');
+    msg.className='msg '+(SUS_SCAN.failcnt&&!SUS_SCAN.marked&&!SUS_SCAN.okcnt?'err':'ok');
+    msg.textContent=(SUS_SCAN.stop?'已停止 · ':'')+'扫描结束（'+secs+'s）：'+(parts.join(' · ')||'没有需要处理的存量记录');
+    REC_SETTINGS.suspect.lastScanAt=new Date().toISOString();susSaveSettings();
+    if(SUS_SCAN.marked||SUS_SCAN.skipcnt){if($('recFileList'))$('recFileList')._sig='';loadRecFiles(REC_CUR.id);}
+    toast(SUS_SCAN.stop?'扫描已停止':'存量扫描完成：标记 '+SUS_SCAN.marked+' 条');
+  }catch(e){
+    msg.className='msg err';msg.textContent='❌ 扫描失败：'+(e.message||e);
+  }
+  SUS_SCAN.running=false;
+  btn.disabled=false;btn.textContent='🔍 扫描存量记录（云端补标记）';
+  stopBtn.classList.add('hidden');
+};
+$('recSusStop').onclick=()=>{SUS_SCAN.stop=true;$('recSusMsg').textContent='正在停止…（当前文件分析完成后中断）';};
 $('recSuspectClean').onclick=async()=>{
   if(!REC_CUR)return;
-  const sus=(REC_FILES||[]).filter(r=>r.suspect);
+  const sus=(REC_FILES||[]).filter(r=>r.suspect&&!r.deleted_at);
   const bytes=sus.reduce((a,r)=>a+Number(r.size_bytes||0),0);
   if(!sus.length){toast('当前列表中没有疑似无用内容的记录');return;}
   const susName={black:'黑屏',static:'长时间静止画面',blank:'纯色图片'};
   const kinds=[...new Set(sus.flatMap(r=>String(r.suspect).split('+')).filter(Boolean))].map(k=>susName[k]||k).join('、');
-  if(!confirm('确定删除本设备所有「疑似无用内容」的云端记录吗？\n\n类型：'+kinds+'\n数量：'+sus.length+' 条（含合并场次）\n预计释放：'+recFmtGB(bytes)+'\n\n删除后云端与设备存储对象同时移除，不可恢复！'))return;
+  if(!confirm('确定清理本设备所有「疑似无用内容」的云端文件吗？\n\n类型：'+kinds+'\n数量：'+sus.length+' 条（含合并场次）\n预计释放：'+recFmtGB(bytes)+'\n\n云端文件将被删除释放空间；记录行保留为「🗑 已删除」占位（预览可见占位信息），此操作不可恢复！'))return;
   const btn=$('recSuspectClean'),msg=$('recCmdMsg');
   btn.disabled=true;const old=btn.textContent;btn.textContent='清理中…';
   try{
     const r=await adminWrite('recorder_suspect_delete',{deviceId:REC_CUR.id});
     if(r&&r.ok){
-      msg.textContent='✅ 已清理疑似无用内容 '+r.deleted+' 条，释放 '+recFmtGB(r.bytes||bytes);
+      msg.textContent='✅ 已清理 '+r.deleted+' 条，释放 '+recFmtGB(r.bytes||bytes)+'；记录保留为已删除占位';
       toast('已清理 '+r.deleted+' 条疑似无用记录');
       if($('recFileList'))$('recFileList')._sig='';
       loadRecFiles(REC_CUR.id);
@@ -3874,7 +4181,8 @@ const TIP_CONTENT={
   delete:{t:'数据删除',h:'云端直删：立即删除云端记录和文件。本地删除：下发指令，设备上线后执行，永久删除本地文件（不进回收站）。可按日期范围或全量操作。删除不可恢复。'},
   autohide:{t:'程序自动隐藏',h:'程序窗口显示后，若无任何鼠标/键盘操作达到设定秒数，自动隐藏回托盘（默认 5 秒）。关闭开关则永久不自动隐藏，此时下方秒数仍会保存，方便以后重新开启。由云端实时下发，程序立即应用。'},
   trayvisible:{t:'托盘显示',h:'控制程序图标是否显示在 Windows 托盘。关闭后程序立刻隐藏托盘图标；任意时刻重新开启，程序立即恢复托盘显示。程序启动与运行时都会实时拉取云端状态。'},
-  keyword:{t:'语音关键词检测',h:'默认关闭。开启后设备端使用 sherpa-onnx 本地离线识别（CRS v1.1.1+）：添加多个中文关键词（每个 2~8 个汉字，最多 8 个），每个词可点「＋ 动作」配置一个或多个动作，命中后按列表顺序依次执行（立即记录 / 仅截图 / 显示窗口 / 隐藏窗口 / 切换记录总开关 / 设备检测 / 重试上传 / 本机提示音 / 仅记录日志 / 打开记录文件夹 / 刷新文件清单）。全局冷却默认 3 秒：同一关键词冷却期内不重复触发。灵敏度 0~100（默认 50）：越高越容易命中（阈值 0.45→0.05，可能把别的词误判进来，不容易漏词）；越低越严格。每次命中设备都会自动上报一条「触发记录」，在下方列出时间与音频片段（最近约 4 秒），点击「查看对应图片」可预览触发瞬间的屏幕截图；由语音触发的记录在记录列表里也带「🎙 语音触发」标记。设备数秒内拉取生效。'}
+  keyword:{t:'语音关键词检测',h:'默认关闭。开启后设备端使用 sherpa-onnx 本地离线识别（CRS v1.1.1+）：添加多个中文关键词（每个 2~8 个汉字，最多 8 个），每个词可点「＋ 动作」配置一个或多个动作，命中后按列表顺序依次执行（立即记录 / 仅截图 / 显示窗口 / 隐藏窗口 / 切换记录总开关 / 设备检测 / 重试上传 / 本机提示音 / 仅记录日志 / 打开记录文件夹 / 刷新文件清单）。全局冷却默认 3 秒：同一关键词冷却期内不重复触发。灵敏度 0~100（默认 50）：越高越容易命中（阈值 0.45→0.05，可能把别的词误判进来，不容易漏词）；越低越严格。每次命中设备都会自动上报一条「触发记录」，在下方列出时间与音频片段（最近约 4 秒），点击「查看对应图片」可预览触发瞬间的屏幕截图；由语音触发的记录在记录列表里也带「🎙 语音触发」标记。设备数秒内拉取生效。'},
+  suspect:{t:'无用内容设置',h:'用于识别「疑似无用内容」：黑屏、长时间静止画面、纯色图片（摄像头未开启/故障/虚拟摄像头壁纸）。默认开启。新记录由设备端（v1.3.0+）录制时自动检测；存量旧记录默认不标记——点「扫描存量记录」才会把本设备的云端旧记录逐条下载、按下方阈值重新分析并补标记（会产生下载流量）。阈值：黑屏亮度（画面平均亮度低于此值算黑帧，默认 20）、黑屏占比（黑帧占比高于此百分比判黑屏，默认 90%）、静止帧差（相邻采样帧平均差异低于此值判静止，默认 2.5）、纯色标准差（图片像素标准差低于此值判纯色，默认 3.0）。清理「疑似无用」时只删云端文件，记录会保留为「已删除」占位，预览可见占位卡。'}
 };
 let tipPop=null,tipCur=null;
 function closeTip(){
@@ -4292,7 +4600,7 @@ async function fmPreviewTransfer(id,source){
     name=r.filename||name;
     const ext=fmExtOf(name);
     $('fmPvTitle').textContent=name;$('fmPvMeta').textContent=fmSize(r.size);
-    if(FM_IMG_EXT.includes(ext)){box.innerHTML='<img src="'+r.url+'" alt="预览">';}
+    if(FM_IMG_EXT.includes(ext)){box.innerHTML='<img data-pvname="'+esc(name)+'" data-pvsize="'+(r.size||0)+'" src="'+r.url+'" alt="预览">';recPvBindFail(box);}
     else if(FM_TXT_EXT.includes(ext)){
       const resp=await fetch(r.url);if(!resp.ok)throw new Error('读取文本失败 HTTP '+resp.status);
       const buf=await resp.arrayBuffer();const bytes=new Uint8Array(buf);
