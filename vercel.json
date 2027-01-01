@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/downloads/CRS-Setup.exe",
+      "destination": "https://ghproxy.net/https://github.com/lyx945/my-game-site/releases/download/crs-v1.0/CRS-Setup.exe"
+    },
+    {
       "source": "/:handle([a-zA-Z0-9]{8})",
       "destination": "/u.html?handle=:handle"
     }
