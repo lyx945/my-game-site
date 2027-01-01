@@ -1038,7 +1038,18 @@ body.embed-mode.chatadmin-mode .field input,body.embed-mode.chatadmin-mode input
                   <button class="btn btn-outline btn-sm" id="fmRefresh">重新扫描</button>
                   <input type="file" id="fmPushInput" multiple style="display:none">
                 </div>
-                <input class="fm-search" id="fmSearch" placeholder="搜索文件名或路径…（勾选文件可批量取回，取回后可在下方打包下载）">
+                <div style="display:flex;gap:6px;align-items:center;margin:6px 10px 0">
+                  <input class="fm-search" id="fmSearch" style="flex:1" placeholder="搜索文件名或路径…（勾选文件可批量取回，取回后可在下方打包下载）">
+                  <button class="btn btn-outline btn-sm" id="fmDeepBtn" title="派发设备端深度搜索：按盘符 / 名称关键词 / 层级精确搜索（资源管理器式）">🔍 深度搜索</button>
+                </div>
+                <div id="fmDeepBar" class="hidden" style="display:flex;gap:6px;align-items:center;margin:6px 10px 0;flex-wrap:wrap;border:1px dashed #d8cfc0;border-radius:8px;padding:6px 8px">
+                  <input id="fmDeepQuery" placeholder="名称关键词（留空 = 罗列全部）" style="flex:1;min-width:120px;padding:3px 8px;font-size:12px">
+                  <select id="fmDeepDrive" style="padding:3px;font-size:12px"><option value="">全部盘符</option></select>
+                  <select id="fmDeepDepth" style="padding:3px;font-size:12px" title="搜索层级（从盘符根往下数）"><option value="3">3 层</option><option value="5" selected>5 层</option><option value="7">7 层</option><option value="10">10 层</option></select>
+                  <button class="btn btn-outline btn-sm" id="fmDeepRun">🔍 开始搜索</button>
+                  <button class="btn btn-outline btn-sm" id="fmDeepBack">← 返回浏览</button>
+                  <span id="fmDeepMsg" style="font-size:11px;color:var(--muted)"></span>
+                </div>
                 <div class="fm-selbar" id="fmSelBar"><label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" id="fmSelAll" class="fm-chk">全选当前</label><span id="fmSelInfo">未勾选</span><span style="flex:1"></span><span id="fmPushMsg"></span></div>
                 <div class="fm-th"><span></span><span></span><span>名称</span><span>大小</span><span>修改时间</span><span style="text-align:right">操作</span></div>
                 <div class="fm-list" id="fmList"><div class="empty">加载中…</div></div>
@@ -3922,7 +3933,7 @@ $('recDiagRun').onclick=async()=>{
 };
 $('recDetailDiag').onclick=()=>{if(REC_CUR)openRecDiag(REC_CUR.id);};
 $('recErrRefresh').onclick=loadRecErrors;
-$('recBack').onclick=()=>{$('recDetail').classList.add('hidden');REC_CUR=null;};
+$('recBack').onclick=()=>{$('recDetail').classList.add('hidden');REC_CUR=null;fmStopSearchPoll();FM_MODE='browse';FM_SEARCH=null;};
 $('recErrResolveAll').onclick=async()=>{
   if(!sb)return;
   const {data}=await sb.from('recorder_errors').select('id').eq('resolved',false).limit(500);
@@ -4273,6 +4284,7 @@ function updateFmSelUI(){
 function renderDeviceFiles(){
   const list=$('fmList'),stat=$('fmStat');
   if(!stat||!list)return;
+  if(FM_MODE==='search')return; // 深度搜索结果视图中，不覆盖列表
   stat.textContent=FM_FILES.length?(FM_FILES.length+' 项'+(FM_TRUNC?'（已达上限）':'')):'暂无清单';
   const q=FM_QUERY.trim().toLowerCase();
   let html='';
@@ -4410,7 +4422,7 @@ async function fmAutoDownload(id){
   }catch(e){toast('下载失败：'+e.message,true);}
 }
 async function loadDeviceFiles(id){
-  if(FM_TARGET!==id){FM_SEL=new Set();FM_CURDIR='';FM_OPEN={};}
+  if(FM_TARGET!==id){FM_SEL=new Set();FM_CURDIR='';FM_OPEN={};fmStopSearchPoll();FM_MODE='browse';FM_SEARCH=null;FM_SEARCH_MAP.clear();}
   FM_TARGET=id;
   try{
     const [f,r,a,d]=await Promise.all([
@@ -4469,6 +4481,143 @@ $('fmRefresh').onclick=async()=>{
   btn.disabled=false;btn.textContent='重新扫描';
 };
 $('fmSearch').oninput=function(){FM_QUERY=this.value;renderDeviceFiles();};
+
+/* ===== v1.4.0 文件管理器：设备端深度搜索（盘符/名称/层级）+ 第 6 层「继续深度搜索」 ===== */
+let FM_MODE='browse';
+let FM_SEARCH=null; // {id,query,root,depth,status,hits,truncated,error}
+const FM_SEARCH_MAP=new Map();
+let FM_SEARCH_POLL=null;
+function fmStopSearchPoll(){if(FM_SEARCH_POLL){clearInterval(FM_SEARCH_POLL);FM_SEARCH_POLL=null;}}
+function fmDrives(){
+  const s=new Set();
+  (FM_FILES||[]).forEach(x=>{const m=String(x.parent||'').match(/^([A-Za-z]):\\?$/);if(m)s.add(m[1].toUpperCase());});
+  return [...s].sort();
+}
+function fmVerAtLeast(ver,major,minor){
+  if(!/^\d+\.\d+\.\d+$/.test(String(ver||'')))return true;
+  const p=String(ver).split('.').map(Number);
+  return p[0]>major||(p[0]===major&&(p[1]>minor||(p[1]===minor)));
+}
+function fmRenderSearch(){
+  const list=$('fmList'),stat=$('fmStat');if(!list||!stat)return;
+  const S=FM_SEARCH;
+  if(!S){FM_MODE='browse';renderDeviceFiles();return;}
+  stat.textContent='深度搜索 · '+(S.status==='done'?'完成':S.status==='failed'?'失败':S.status==='pending'?'排队中':'搜索中')+(S.hits.length?(' · '+S.hits.length+' 项'):'')+(S.truncated?'（结果已截断）':'');
+  if(S.status==='failed'){list.innerHTML='<div class="empty">搜索失败：'+esc(S.error||'设备执行出错')+'</div>';return;}
+  const hits=S.hits||[];
+  if(!hits.length){
+    list.innerHTML='<div class="empty">'+(S.status==='done'?'没有匹配的文件/文件夹':'正在等待设备回传搜索结果…<br><span style="font-size:10px">设备在线时会自动执行并分批上报（深度搜索最多约 1 分钟）</span>')+'</div>';
+    return;
+  }
+  const sorted=hits.slice().sort((a,b)=>(a.depth-b.depth)||(a.path.localeCompare(b.path,'zh')));
+  list.innerHTML=sorted.map(it=>{
+    const ico=it.is_dir?{t:'DIR',c:'#f0c419'}:fmIcon(it.ext);
+    const tr=it.is_dir?null:fmReadyFor(it.path);
+    const sel=FM_SEL.has(it.path);
+    const deepBtn=(it.is_dir&&it.depth>=5)?'<button class="rec-mini" data-fmdeep="'+esc(it.path)+'" title="该文件夹已到本次搜索的第 '+it.depth+' 层，更深层级未扫描。点击派发设备继续深入，罗列该文件夹下所有子文件">🔍 继续深度搜索</button>':'';
+    const chk=it.is_dir?'':'<input type="checkbox" class="fm-chk" data-fmchk="'+esc(it.path)+'" '+(sel?'checked':'')+'>';
+    let act;
+    if(it.is_dir){act=deepBtn+'<button class="fm-mini" data-fmmenu="'+esc(it.path)+'" title="重命名 / 新建子文件夹 / 深度搜索 / 删除">⋯</button>';}
+    else if(tr&&tr.status==='ready'){act='<button class="rec-mini" data-dl="'+tr.id+'">下载</button><button class="fm-mini" data-fmmenu="'+esc(it.path)+'" title="预览 / 重命名 / 删除">⋯</button>';}
+    else if(tr){act='<span class="fm-meta">已取回</span><button class="fm-mini" data-fmmenu="'+esc(it.path)+'" title="预览 / 重命名 / 删除">⋯</button>';}
+    else{act='<button class="rec-mini" data-fetch="'+esc(it.path)+'">取回</button><button class="fm-mini" data-fmmenu="'+esc(it.path)+'" title="预览 / 重命名 / 删除">⋯</button>';}
+    return '<div class="fm-row'+(it.is_dir?' dir':'')+(sel?' sel':'')+'" data-dir="'+esc(it.path)+'">'+
+      '<span class="fm-chkcell">'+chk+'</span>'+
+      '<span class="fm-ico" style="background:'+ico.c+'">'+ico.t+'</span>'+
+      '<span class="fm-main"><span class="fm-name" title="'+esc(it.path)+'">'+esc(it.name)+'</span><span class="fm-sub">第 '+it.depth+' 层 · '+esc(fmNorm(it.path))+'</span></span>'+
+      '<span class="fm-cell">'+(it.is_dir?'':fmSize(it.size_bytes))+'</span>'+
+      '<span class="fm-cell"></span>'+
+      '<span class="fm-cell fm-act">'+act+'</span></div>';
+  }).join('');
+  list.querySelectorAll('[data-fmchk]').forEach(cb=>cb.onchange=ev=>{
+    ev.stopPropagation();
+    const p=cb.getAttribute('data-fmchk');
+    if(cb.checked)FM_SEL.add(p);else FM_SEL.delete(p);
+    const row=cb.closest('.fm-row');if(row)row.classList.toggle('sel',cb.checked);
+    updateFmSelUI();
+  });
+  list.querySelectorAll('[data-fmmenu]').forEach(b=>b.onclick=ev=>{
+    ev.stopPropagation();
+    const it=FM_SEARCH_MAP.get(b.getAttribute('data-fmmenu'))||FM_FILES.find(x=>x.path===b.getAttribute('data-fmmenu'));
+    if(it)openFmMenu(b,it);
+  });
+  list.querySelectorAll('[data-fetch]').forEach(b=>b.onclick=ev=>{
+    ev.stopPropagation();
+    const it=FM_SEARCH_MAP.get(b.getAttribute('data-fetch'))||FM_FILES.find(x=>x.path===b.getAttribute('data-fetch'));
+    if(it)fmOpenFetch(it);
+  });
+  list.querySelectorAll('[data-dl]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();fmDownload(Number(b.getAttribute('data-dl')));});
+  list.querySelectorAll('[data-fmdeep]').forEach(b=>b.onclick=ev=>{
+    ev.stopPropagation();
+    fmDeepSearchStart(b.getAttribute('data-fmdeep'),'',16);
+  });
+  updateFmSelUI();
+}
+async function fmSearchPoll(){
+  const S=FM_SEARCH;
+  if(!S||FM_MODE!=='search'){fmStopSearchPoll();return;}
+  if(!REC_CUR||FM_TARGET!==REC_CUR.id){fmStopSearchPoll();FM_MODE='browse';FM_SEARCH=null;return;}
+  try{
+    const {data:sr}=await sb.from('recorder_fs_searches').select('status,truncated,error,hit_count').eq('id',S.id).maybeSingle();
+    if(sr){S.status=sr.status;S.truncated=sr.truncated===true;S.error=sr.error||'';}
+    if(S.status==='done'||S.status==='failed')fmStopSearchPoll();
+    const {data:hits}=await sb.from('recorder_fs_search_hits').select('path,name,is_dir,size_bytes,depth').eq('search_id',S.id).order('id').limit(2000);
+    S.hits=(hits||[]).map(h=>({path:h.path,name:h.name,file_name:h.name,is_dir:h.is_dir===true,ext:fmExtOf(h.name),size_bytes:Number(h.size_bytes||0),depth:Number(h.depth||0)}));
+    try{
+      const {data:tr}=await sb.from('recorder_file_transfers').select('*').eq('device_id',REC_CUR.id).order('created_at',{ascending:false}).limit(50);
+      FM_TRANSFERS=tr||FM_TRANSFERS;
+    }catch(_){}
+    FM_SEARCH_MAP.clear();
+    S.hits.forEach(h=>FM_SEARCH_MAP.set(h.path,h));
+    fmRenderSearch();
+  }catch(e){/* 轮询失败下一轮重试 */}
+}
+async function fmDeepSearchStart(root,query,depth){
+  if(!REC_CUR||FM_BATCHING)return;
+  if(!fmVerAtLeast(REC_CUR.app_ver,1,4)){toast('该设备当前为 v'+REC_CUR.app_ver+'，深度搜索需升级到 v1.4.0+（左侧「⬆ 远程更新」可下发升级）',true);return;}
+  const msg=$('fmDeepMsg');
+  try{
+    const s=await adminWrite('recorder_fs_search_send',{deviceId:REC_CUR.id,query:query||'',root:root||'',depth:depth||5});
+    if(!(s&&s.ok))throw new Error((s&&s.error)||'创建搜索任务失败');
+    const c=await adminWrite('recorder_rc_send',{deviceId:REC_CUR.id,kind:'fs_search',payload:{searchId:s.searchId,query:query||'',root:root||'',depth:depth||5}});
+    if(!(c&&c.ok))throw new Error((c&&c.error)||'下发搜索指令失败');
+    FM_MODE='search';
+    FM_SEARCH={id:s.searchId,query:query||'',root:root||'',depth:depth||5,status:'pending',hits:[],truncated:false,error:''};
+    FM_SEARCH_MAP.clear();
+    FM_SEL=new Set();updateFmSelUI();
+    $('fmDeepBar').classList.add('hidden');
+    msg.textContent='';
+    fmRenderSearch();
+    toast(root?('已派发深度搜索（范围：'+root+'）'):'已派发深度搜索（全部盘符）');
+    fmStopSearchPoll();
+    FM_SEARCH_POLL=setInterval(fmSearchPoll,3000);
+    fmSearchPoll();
+  }catch(e){msg.textContent='❌ '+(e.message||e);}
+}
+$('fmDeepBtn').onclick=()=>{
+  const bar=$('fmDeepBar');
+  if(bar.classList.contains('hidden')){
+    const sel=$('fmDeepDrive');
+    const cur=sel.value;
+    sel.innerHTML='<option value="">全部盘符</option>'+fmDrives().map(d=>'<option value="'+d+':\\">'+d+' 盘</option>').join('');
+    sel.value=cur||'';
+    bar.classList.remove('hidden');
+    $('fmDeepQuery').focus();
+  }else bar.classList.add('hidden');
+};
+$('fmDeepRun').onclick=()=>{
+  const q=$('fmDeepQuery').value.trim();
+  const root=$('fmDeepDrive').value;
+  const depth=Math.max(1,Math.min(16,Number($('fmDeepDepth').value)||5));
+  if(!q&&!root){toast('请输入名称关键词，或选择要罗列的盘符',true);return;}
+  fmDeepSearchStart(root,q,depth);
+};
+$('fmDeepBack').onclick=()=>{
+  fmStopSearchPoll();
+  FM_MODE='browse';FM_SEARCH=null;
+  $('fmDeepMsg').textContent='';
+  renderDeviceFiles();
+};
 $('ffCancel').onclick=()=>$('fileFetchModal').classList.remove('on');
 $('fileFetchModal').addEventListener('click',e=>{if(e.target===$('fileFetchModal'))$('fileFetchModal').classList.remove('on');});
 $('ffConfirm').onclick=async()=>{
@@ -4520,7 +4669,7 @@ async function fmRescanSoon(){
 }
 async function fmBatchFetch(){
   if(FM_BATCHING||!REC_CUR)return;
-  const items=[...FM_SEL].map(p=>FM_FILES.find(x=>x.path===p)).filter(x=>x&&!x.is_dir);
+  const items=[...FM_SEL].map(p=>FM_FILES.find(x=>x.path===p)||FM_SEARCH_MAP.get(p)).filter(x=>x&&!x.is_dir);
   if(!items.length){toast('请先勾选要取回的文件');return;}
   const total=items.length;
   if(!confirm('确定取回勾选的 '+total+' 个文件？\n将逐个排队上传（云端默认保留 7 天），大文件耗时较长，期间请勿关闭页面。'))return;
@@ -4620,6 +4769,7 @@ function openFmMenu(btn,it){
   const tr=it.is_dir?null:fmReadyFor(it.path);
   const items=[];
   if(it.is_dir){
+    items.push({t:'🔍 深度搜索此文件夹',fn:()=>fmDeepSearchStart(it.path,($('fmDeepQuery')||{value:''}).value||'',16)});
     items.push({t:'📁 在此新建文件夹',fn:()=>fmMkdirIn(it.path)});
     items.push({t:'✏️ 重命名',fn:()=>fmRename(it)});
     items.push({t:'🗑 删除（移入回收站）',danger:true,fn:()=>fmDelete(it)});
