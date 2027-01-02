@@ -2648,7 +2648,14 @@ window.addEventListener('online',function(){loadProjectCfg();loadNotices();});
   var NY_TARGET = new Date(2027,0,1,0,0,0).getTime();   // 2027 元旦零点
   function inWindow(){ var t=Date.now(); return t>=NY_START && t<NY_END; }
   if(!inWindow()){
-    try{ if(location.search.indexOf('wb_code=') < 0) location.replace('index.html' + location.search + location.hash); }catch(e){}
+    try{
+      if(location.search.indexOf('wb_code=') < 0){
+        var go = function(){ location.replace('index.html' + location.search + location.hash); };
+        if(window.__wbExchangePromise && typeof window.__wbExchangePromise.then === 'function'){
+          window.__wbExchangePromise.then(go, go);
+        } else { go(); }
+      }
+    }catch(e){}
     return;
   }
 

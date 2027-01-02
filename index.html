@@ -697,7 +697,14 @@ footer{border-top:1px solid var(--border);padding:2.5rem 0}
     var start = new Date(2026,11,31,0,0,0).getTime();
     var end   = new Date(2027,0,15,0,0,0).getTime();
     if(now >= start && now < end && location.search.indexOf('wb_code=') < 0){
-      location.replace('index-newyear.html' + location.search + location.hash);
+      /* 登录回跳时会先 removeState 清掉 wb_code 并异步换票；必须等换票结束再跳转，
+         否则 location.replace 会中断 exchange 请求导致登录失败（2027-01-02 修复） */
+      var go = function(){ location.replace('index-newyear.html' + location.search + location.hash); };
+      if(window.__wbExchangePromise && typeof window.__wbExchangePromise.then === 'function'){
+        window.__wbExchangePromise.then(go, go);
+      } else {
+        go();
+      }
     }
   }catch(e){}
 })();
