@@ -2006,7 +2006,7 @@ async function loadAnnouncements(){
       $('prevTitle').textContent=a.title||'公告';
       $('prevTime').textContent=String(a.created_at||'').replace('T',' ').slice(0,16);
       $('prevBody').innerHTML=sanitizeNoticeHtml(a.content||'');
-      $('annPreviewModal').classList.add('show');
+      $('annPreviewModal').classList.add('on');
     });
     document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=function(){
       const a=(data||[]).find(function(x){return x.id===+b.dataset.edit;});
@@ -2128,11 +2128,11 @@ function sanitizeNoticeHtml(html){
 /* ===== 图片双击放大（后台预览 / 编辑器） ===== */
 (function(){
   var modal=document.getElementById('imgZoomModal'),im=document.getElementById('imgZoomEl');
-  function open(src){if(!src)return;im.src=src;modal.classList.add('show');}
-  function close(){modal.classList.remove('show');im.src='';}
+  function open(src){if(!src)return;im.src=src;modal.classList.add('on');}
+  function close(){modal.classList.remove('on');im.src='';}
   document.getElementById('imgZoomClose').addEventListener('click',close);
   modal.addEventListener('click',function(e){if(e.target===modal||e.target.tagName==='IMG'&&e.target===im)close();});
-  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&modal.classList.contains('show'))close();});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&modal.classList.contains('on'))close();});
   document.addEventListener('dblclick',function(e){
     if(!e.target||e.target.tagName!=='IMG')return;
     // 只处理公告预览 / 富文本编辑器里的图，别影响其他图片
@@ -2144,10 +2144,10 @@ function sanitizeNoticeHtml(html){
 
 /* ===== 公告编辑 / 预览 ===== */
 let editingAnnId=null;
-$('annPrevClose').onclick=function(){$('annPreviewModal').classList.remove('show');};
-$('annPreviewModal').addEventListener('click',function(e){if(e.target===this)this.classList.remove('show');});
+$('annPrevClose').onclick=function(){$('annPreviewModal').classList.remove('on');};
+$('annPreviewModal').addEventListener('click',function(e){if(e.target===this)this.classList.remove('on');});
 document.addEventListener('keydown',function(e){
-  if(e.key==='Escape'&&$('annPreviewModal').classList.contains('show'))$('annPreviewModal').classList.remove('show');
+  if(e.key==='Escape'&&$('annPreviewModal').classList.contains('on'))$('annPreviewModal').classList.remove('on');
 });
 
 /* ===== 公告富文本编辑器（Quill 2.0） ===== */
